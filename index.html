@@ -1,0 +1,2534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Game Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #060403;
+    --surface: #120f0d;
+    --surface-2: #1a1512;
+    --line: rgba(255, 238, 220, 0.12);
+    --line-strong: rgba(255, 238, 220, 0.24);
+    --cream: #fff7ed;
+    --muted: rgba(255, 240, 224, 0.66);
+    --dim: rgba(255, 240, 224, 0.45);
+    --accent: #f0a46e;
+    --accent-hover: #f5b687;
+    --accent-ink: #120b06;
+    --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html {
+    background: var(--bg);
+    color: var(--cream);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--cream);
+    overflow-x: hidden;
+  }
+  h1, h2, h3, h4 {
+    margin: 0;
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  button, input, a { font-family: inherit; }
+  a { color: inherit; text-decoration: none; }
+  button:focus-visible, a:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Cosmic black-hole background */
+  #cosmos {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(
+      circle at 50% 40%,
+      rgba(6, 4, 3, 0.1) 0%,
+      rgba(6, 4, 3, 0.58) 68%,
+      rgba(4, 2, 1, 0.88) 100%
+    );
+  }
+
+  /* Hide the easy editable HTML games table once parsed */
+  #game-table, #game-source, table.game { display: none; }
+
+  /* Sticky 3-zone header */
+  header.topbar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 40;
+    height: 64px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(6, 4, 3, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .topbar-inner {
+    max-width: 1152px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+  }
+  .brand {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .nav-links a {
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 160ms ease;
+  }
+  .nav-links a:hover { color: var(--cream); }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 9px 16px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 160ms ease;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: rgba(18, 15, 13, 0.85);
+    color: var(--cream);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 9px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+  }
+  .btn-ghost:hover {
+    border-color: rgba(240, 164, 110, 0.55);
+    background: var(--surface-2);
+  }
+  .btn-ghost.active {
+    border-color: rgba(240, 164, 110, 0.65);
+    background: rgba(240, 164, 110, 0.16);
+    color: var(--accent);
+  }
+
+  /* Featured carousel hero */
+  main { position: relative; z-index: 10; }
+  section#featured {
+    min-height: 82vh;
+    padding: 96px 0 42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .hero-head {
+    text-align: center;
+    padding: 0 16px;
+    margin-bottom: 18px;
+  }
+  .hero-kicker {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .hero-title {
+    margin-top: 8px;
+    font-size: clamp(2rem, 4.4vw, 3.2rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  #stage {
+    position: relative;
+    width: 100%;
+    height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+    touch-action: pan-y;
+  }
+  #stage.grabbing { cursor: grabbing; }
+  #carousel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .edge-whisper {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 120px;
+    pointer-events: none;
+    z-index: 140;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .edge-whisper.left { left: 0; background: linear-gradient(to right, rgba(240, 164, 110, 0.18), transparent); }
+  .edge-whisper.right { right: 0; background: linear-gradient(to left, rgba(240, 164, 110, 0.18), transparent); }
+
+  .tile-wrap {
+    --charge: 0;
+    position: absolute;
+    width: clamp(280px, 28vw, 360px);
+    height: clamp(188px, 18vw, 224px);
+    transform-origin: center center;
+    will-change: transform, opacity, filter;
+  }
+  .tile-card {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 26px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 238, 218, 0.24);
+    box-shadow: 0 26px 64px -18px rgba(0, 0, 0, 0.88);
+    transition: border-color 220ms ease, box-shadow 220ms ease;
+  }
+  .tile-wrap.active .tile-card {
+    border-color: rgba(255, 238, 218, 0.5);
+    box-shadow: 0 34px 86px -18px rgba(0, 0, 0, 0.92), 0 0 60px -16px rgba(217, 119, 87, 0.54);
+  }
+  .tile-card canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .tile-scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(9, 6, 4, 0.92) 0%, rgba(9, 6, 4, 0.35) 52%, transparent 100%);
+  }
+  .tile-glass {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(146deg, rgba(255,248,238,0.14) 0%, rgba(255,224,196,0.02) 40%, rgba(240,152,98,0.12) 100%);
+    box-shadow: inset 0 2px 1.5px rgba(255,255,255,0.52), inset 0 -3px 8px rgba(240,148,92,0.32);
+  }
+  .tile-meta {
+    position: relative;
+    z-index: 4;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 20px;
+  }
+  .tile-kicker {
+    font-size: 0.72rem;
+    color: rgba(255, 238, 218, 0.76);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .tile-name {
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--cream);
+  }
+  .tile-caustic {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    bottom: -36px;
+    height: 40px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(240, 164, 110, 0.48) 0%, rgba(217, 119, 87, 0.18) 52%, transparent 78%);
+    filter: blur(16px);
+    opacity: 0.22;
+    transition: opacity 260ms ease;
+  }
+  .tile-wrap.active .tile-caustic { opacity: 0.92; }
+
+  @keyframes singularityDive {
+    0% { transform: perspective(1200px) scale(1.12) rotate(0deg); filter: brightness(1.08); opacity: 1; }
+    65% { transform: perspective(1200px) scale(0.9, 0.44) rotate(140deg) skewX(-22deg); filter: brightness(2.1); opacity: 0.92; }
+    100% { transform: perspective(1200px) scale(0.04, 0.04) rotate(420deg); filter: brightness(3.4) blur(6px); opacity: 0; }
+  }
+  .tile-wrap.launch-selected {
+    z-index: 999 !important;
+    animation: singularityDive 760ms cubic-bezier(0.55, 0.02, 0.85, 0.2) forwards !important;
+  }
+
+  .hero-actions {
+    margin-top: 14px;
+    padding: 0 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+  .hero-tagline {
+    margin: 0;
+    max-width: 560px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .track {
+    width: 210px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 238, 220, 0.12);
+    border: 1px solid rgba(255, 238, 220, 0.16);
+    overflow: hidden;
+  }
+  .thumb {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--cream), var(--accent));
+    will-change: transform;
+  }
+
+  /* Main lower portal workspace */
+  .portal-body {
+    position: relative;
+    z-index: 10;
+    border-top: 1px solid var(--line);
+    background: rgba(8, 6, 5, 0.96);
+  }
+  .container {
+    max-width: 1152px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .toolbar-wrap { padding: 38px 0 22px; }
+  .toolbar {
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: rgba(18, 15, 13, 0.94);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .toolbar-top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .search-box {
+    position: relative;
+    flex: 1 1 280px;
+    max-width: 440px;
+  }
+  .search-box input {
+    width: 100%;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: #0a0807;
+    color: var(--cream);
+    font-size: 0.9rem;
+    padding: 0 38px 0 38px;
+  }
+  .search-box input::placeholder { color: var(--dim); }
+  .search-icon {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--dim);
+    pointer-events: none;
+    font-size: 0.95rem;
+  }
+  .search-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: none;
+  }
+  .search-clear.show { display: block; }
+  .search-clear:hover { background: rgba(255,255,255,0.08); color: var(--cream); }
+
+  .segmented {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: #0a0807;
+  }
+  .seg-btn {
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 7px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 150ms ease, color 150ms ease;
+  }
+  .seg-btn:hover { color: var(--cream); }
+  .seg-btn.active { background: var(--accent); color: var(--accent-ink); }
+
+  .toolbar-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .genre-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .genre-btn {
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 6px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 150ms ease, color 150ms ease;
+  }
+  .genre-btn:hover { background: rgba(255,238,220,0.08); color: var(--cream); }
+  .genre-btn.active { background: rgba(255,238,220,0.18); color: var(--cream); }
+
+  .reset-link {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px;
+  }
+  .reset-link:hover { text-decoration: underline; }
+
+  .section-block {
+    padding: 36px 0 44px;
+    scroll-margin-top: 76px;
+  }
+  .section-divider { border-top: 1px solid var(--line); }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .section-kicker { font-size: 0.75rem; font-weight: 500; color: var(--muted); margin: 0; }
+  .section-title { margin-top: 4px; font-size: clamp(1.5rem, 2.5vw, 1.95rem); font-weight: 700; }
+  .section-note { font-size: 0.76rem; color: var(--dim); margin: 0; }
+
+  /* Card grid */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+  @media (max-width: 1024px) { .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .card-grid { grid-template-columns: 1fr; } .nav-links { display: none; } }
+
+  .game-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: rgba(18, 15, 13, 0.94);
+    transition: border-color 180ms ease, background 180ms ease;
+  }
+  .game-card:hover {
+    border-color: rgba(240, 164, 110, 0.42);
+    background: var(--surface-2);
+  }
+  .card-media {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 10;
+    background: #0a0807;
+    overflow: hidden;
+  }
+  .card-media canvas { width: 100%; height: 100%; display: block; transition: transform 280ms ease; }
+  .game-card:hover .card-media canvas { transform: scale(1.03); }
+  .card-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+  }
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .card-rank { font-family: var(--font-mono); color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card-title {
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--cream);
+  }
+  .card-desc {
+    margin: 8px 0 0;
+    flex: 1;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .card-foot {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+  }
+  .icon-btn:hover { border-color: var(--line-strong); color: var(--cream); }
+  .icon-btn.saved {
+    border-color: rgba(240, 164, 110, 0.55);
+    background: rgba(240, 164, 110, 0.14);
+    color: var(--accent);
+  }
+  .quiet-btn {
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  .quiet-btn:hover { background: rgba(255,238,220,0.08); color: var(--cream); }
+
+  /* Automatic A-Z directory */
+  .letter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    margin-bottom: 28px;
+  }
+  .letter-btn {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--cream);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+  }
+  .letter-btn:hover:not(:disabled) { background: rgba(255,238,220,0.12); }
+  .letter-btn.active { background: var(--accent); color: var(--accent-ink); }
+  .letter-btn:disabled { color: rgba(255,238,220,0.2); cursor: default; }
+
+  .az-groups { display: flex; flex-direction: column; gap: 28px; }
+  .az-group {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 640px) { .az-group { grid-template-columns: 1fr; gap: 8px; } }
+  .az-letter {
+    font-family: var(--font-display);
+    font-size: 1.9rem;
+    font-weight: 800;
+    color: var(--accent);
+    padding-top: 6px;
+  }
+  .az-list { border-top: 1px solid var(--line); }
+  .az-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .az-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .az-thumb {
+    width: 96px;
+    height: 58px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    flex-shrink: 0;
+    background: #0a0807;
+  }
+  .az-thumb canvas { width: 100%; height: 100%; display: block; }
+  .az-actions { display: flex; align-items: center; gap: 8px; }
+
+  /* Saved / Recent shelf */
+  .shelf-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+  }
+  @media (max-width: 820px) { .shelf-grid { grid-template-columns: 1fr; } }
+  .shelf-box {
+    margin-top: 14px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 6px 18px;
+  }
+  .shelf-empty {
+    margin-top: 14px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 22px;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .shelf-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .shelf-row:last-child { border-bottom: 0; }
+
+  .empty-state {
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 46px 24px;
+    text-align: center;
+  }
+
+  footer.portal-foot {
+    border-top: 1px solid var(--line);
+    padding: 28px 0;
+  }
+  .foot-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 0.78rem;
+    color: var(--dim);
+  }
+  .foot-links { display: flex; gap: 18px; align-items: center; }
+  .foot-links a:hover, .foot-links button:hover { color: var(--cream); }
+
+  /* Modal dialog */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(0, 0, 0, 0.76);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-panel {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    border-radius: 18px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    overflow: hidden;
+    box-shadow: 0 36px 90px -20px rgba(0, 0, 0, 0.92);
+  }
+  .modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 4;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: rgba(12, 9, 7, 0.85);
+    color: var(--cream);
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  .modal-hero {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #080605;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal-hero canvas { width: 100%; height: 100%; display: block; }
+  .modal-hero-text {
+    position: absolute;
+    inset: auto 24px 18px 24px;
+    z-index: 2;
+  }
+  .modal-body { padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .info-box {
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    padding: 14px 16px;
+  }
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 600px) { .info-grid { grid-template-columns: 1fr; } }
+
+  /* Launch flash */
+  @keyframes supernovaFlash {
+    0% { opacity: 0; transform: scale(0.45); }
+    65% { opacity: 0.25; transform: scale(1.1); }
+    85% { opacity: 0.85; transform: scale(1.38); }
+    100% { opacity: 0; transform: scale(1.65); }
+  }
+  #launchFlash {
+    position: fixed;
+    inset: -12%;
+    z-index: 1200;
+    pointer-events: none;
+    display: none;
+    background: radial-gradient(circle at 50% 50%, #fff 0%, #fff3df 24%, #f0a46e 52%, rgba(217,119,87,0.18) 76%, transparent 100%);
+  }
+  #launchFlash.on { display: block; animation: supernovaFlash 980ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile-wrap.launch-selected, #launchFlash.on { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+  <!--
+    ==========================================================================
+    ADD OR EDIT GAMES RIGHT HERE
+    ==========================================================================
+    This big table (#game-table) holds all your games in ANY order.
+    Each game is its own small <table class="game"> with clear rows:
+      name        -> Game title (automatically sorted A–Z by the portal!)
+      description -> Full description shown in the Info popup
+      info        -> Little info line (genre · mode · time, or short note)
+      link        -> Full website URL (starts with https://)
+      animation   -> Paste A618:... code from home618animsoft.html (leave blank for rainbow "NO IMAGE" placeholder)
+
+    Optional extra rows if you want them:
+      genre, popular (1 = #1), clip (tetris/2048/wordle/geoguessr/slowroads/lichess/sandspiel/quickdraw/arcade),
+      mode, time, tagline, controls.
+
+    TO ADD A NEW GAME: copy one <tr><td> ... </td></tr> block below and paste it right above </table>.
+    ==========================================================================
+  -->
+  <table id="game-table">
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Tetris</td></tr>
+        <tr><td>description</td><td>The timeless spatial puzzle game. Drop seven distinct shapes into a ten-column well, chain back-to-back Tetrises, and keep up as fall speed climbs.</td></tr>
+        <tr><td>info</td><td>Puzzle · Solo · Endless · 3–15 min</td></tr>
+        <tr><td>link</td><td>https://tetris.com/play-tetris</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>1</td></tr>
+        <tr><td>clip</td><td>tetris</td></tr>
+        <tr><td>tagline</td><td>Rotate falling tetrominoes and clear full lines before the stack hits the top.</td></tr>
+        <tr><td>controls</td><td>Arrow keys to move &amp; rotate · Space to hard drop · C to hold</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>2048</td></tr>
+        <tr><td>description</td><td>Every swipe shifts the entire board in one direction. Combine matching tiles toward 2048 and beyond before the board locks up.</td></tr>
+        <tr><td>info</td><td>Puzzle · Solo · Score Chase · 2–10 min</td></tr>
+        <tr><td>link</td><td>https://play2048.co/</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>4</td></tr>
+        <tr><td>clip</td><td>2048</td></tr>
+        <tr><td>tagline</td><td>Slide numbered tiles across a 4×4 grid to merge matching powers of two.</td></tr>
+        <tr><td>controls</td><td>Arrow keys, WASD, or swipe in any direction</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Wordle</td></tr>
+        <tr><td>description</td><td>A crisp daily deduction challenge. Each guess lights exact matches green, misplaced letters amber, and misses slate.</td></tr>
+        <tr><td>info</td><td>Word · Solo · Daily · 2–5 min</td></tr>
+        <tr><td>link</td><td>https://www.nytimes.com/games/wordle/index.html</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>2</td></tr>
+        <tr><td>clip</td><td>wordle</td></tr>
+        <tr><td>tagline</td><td>Crack a hidden five-letter word in six tries using color tile feedback.</td></tr>
+        <tr><td>controls</td><td>Type letters on keyboard · Enter to submit · Backspace to erase</td></tr>
+      </table>
+    </td></tr>
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>H.618A.S.</td></tr>
+        <tr><td>description</td><td>Launch H.618A.S. directly from this portal.</td></tr>
+        <tr><td>info</td><td>Home 618 Anim Software</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/home-618-animation-software/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjBhNDZlIiwiI2ZmZjVlOSIsIiMxNzEyMTQiLCIjZTA2YzRlIiwiIzM4YmRmOCJdLCJmcmFtZXMiOlsiMzAuN2ExNy4zYWJhYmExNy4zYWJhYmExNy43YTE3LmEuYS5hLmExNy5hMy5hMTkuMTFjMTMuYzkuYzEzLmM5LmMxMy5jMi5kZTUuYzEzLmMuNGQ0LmMxMy5jLmMyLmM0LmMxMy4xMWMzMS4iLCIzMC43YTE3LjNhYmFiYTE3LjNhYmFiYTE3LjdhMTcuYS5hLmEuYTE5LmEzLmExNy4xMWMxMy5jOS5jMTMuYzkuYzEzLmMzLmRlNC5jMTMuYzIuNGQzLmMxMy5jMi5jMi5jMy5jMTMuMTFjMzEuIiwiMzAuN2ExNy4zYWJhYmExNy4zYWJhYmExNy43YTE3LmEuYS5hLmExNy5hMy5hMTkuMTFjMTMuYzkuYzEzLmM5LmMxMy5jNC5kZTMuYzEzLmMzLjRkMi5jMTMuYzMuYzIuYzIuYzEzLjExYzMxLiIsIjMwLjdhMTcuM2FiYWJhMTcuM2FiYWJhMTcuN2ExNy5hLmEuYS5hMTkuYTMuYTE3LjExYzEzLmM5LmMxMy5jOS5jMTMuYzUuZGUyLmMxMy5jNC40ZC5jMTMuYzQuYzIuYy5jMTMuMTFjMzEuIiwiMzAuN2ExNy4zYWJhYmExNy4zYWJhYmExNy43YTE3LmEuYS5hLmExNy5hMy5hMTkuMTFjMTMuYzkuYzEzLmM5LmMxMy5jNi5kZS5jMTMuYzUuNGRjMTMuYzUuYzIuMmMxMy4xMWMzMS4iLCIzMC43YTE3LjNhYmFiYTE3LjNhYmFiYTE3LjdhMTcuYS5hLmEuYTE5LmEzLmExNy4xMWMxMy5jOS5jMTMuYzkuYzEzLmM3LmRlYzEzLmNkNS4zZGMxMy4yYzUuYzIuYzEzLjExYzMxLiIsIjMwLjdhMTcuM2FiYWJhMTcuM2FiYWJhMTcuN2ExNy5hLmEuYS5hMTcuYTMuYTE5LjExYzEzLmM5LmMxMy5jOS5jMTMuY2U3LmRjMTMuYzJkNS4yZGMxMy5jLmM1LmMuYzEzLjExYzMxLiIsIjMwLjdhMTcuM2FiYWJhMTcuM2FiYWJhMTcuN2ExNy5hLmEuYS5hMTkuYTMuYTE3LjExYzEzLmM5LmMxMy5jOS5jMTMuY2RlNy5jMTMuYzNkNS5kYzEzLmMyLmM1LjJjMTMuMTFjMzEuIiwiMzAuN2ExNy4zYWJhYmExNy4zYWJhYmExNy43YTE3LmEuYS5hLmExOS5hMy5hMTcuMTFjMTMuYzkuYzEzLmM5LmMxMy5jLmRlNi5jMTMuYzRkNS5jMTMuMmMyLmM1LmMxMy4xMWMzMS4iXX0</td></tr>
+      </table>
+    </td></tr>
+
+        <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>NTiTube</td></tr>
+        <tr><td>description</td><td>NTi based video collection</td></tr>
+        <tr><td>info</td><td>Visual</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/ntitube/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZmYwMDAwIiwiI2YwYTQ2ZSIsIiNmZmY1ZTkiXSwiZnJhbWVzIjpbIjEwNi44YTcuN2IuNGFjNWE2LjNiY2JjMmI0YTJjNGE2LjNiY2JjMmI0YTNjM2E2LjdiLjRhMmM0YTYuYi5iLmIuYi40YWM1YTYuYi5iLmIuYjIuOGExMDIuIiwiMTA2LjhhNy43Yi40YWM1YTYuM2JjYmMzYjNhMmM0YTYuM2JjYmMzYjNhM2MzYTYuN2IuNGEyYzRhNi5iLmIuYi5iLjRhYzVhNi5iLmIuYi5iMi44YTEwMi4iLCIxMDYuOGE3LjdiLjRhYzVhNi4zYmNiYzJiNGEyYzRhNi4zYmNiYzJiNGEzYzNhNi43Yi40YTJjNGE2LmIuYi5iLmIuNGFjNWE2LmIuYi5iLmIyLjhhMTAyLiIsIjEwNi44YTcuN2IuNGFjNWE2LjNiY2JjM2IzYTJjNGE2LjNiY2JjM2IzYTNjM2E2LjdiLjRhMmM0YTYuYi5iLmIuYi40YWM1YTYuYi5iLmIuYjIuOGExMDIuIiwiMTA2LjhhNy43Yi40YWM1YTYuM2JjYmMyYjRhMmM0YTYuM2JjYmMyYjRhM2MzYTYuN2IuNGEyYzRhNi5iLmIuYi5iLjRhYzVhNi5iLmIuYi5iMi44YTEwMi4iLCIxMDYuOGE3LjdiLjRhYzVhNi45YjNhMmM0YTYuOWIzYTNjM2E2LjdiLjRhMmM0YTYuYi5iLmIuYi40YWM1YTYuYi5iLmIuYjIuOGExMDIuIl19</td></tr>
+      </table>
+    </td></tr>
+
+        <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>NTi AI</td></tr>
+        <tr><td>description</td><td>Launch NTi AI directly from this portal.</td></tr>
+        <tr><td>info</td><td>AI</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/nti-ai-assistant/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjBhNDZlIiwiI2MwODRmYyIsIiNmZmY1ZTkiXSwiZnJhbWVzIjpbIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTMuNGMuN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTMuNGMuN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2EuNGMzLmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTMuNGMuN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2EuNGMzLmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hMy40Yy5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiMTIxLjdhMy40Yy43YjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYS40YzMuYmNiYzNiMi43YTguN2IyLmEuYS5hLmEzLjRjLmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCIxMjEuN2E4LjdiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhLjRjMy5iY2JjM2IyLjdhOC43YjIuYS5hLmEuYTMuNGMuYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hMy40Yy5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIl19</td></tr>
+      </table>
+    </td></tr>
+
+        <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Donkey Kong</td></tr>
+        <tr><td>description</td><td>Launch Donkey Kong directly from this portal.</td></tr>
+        <tr><td>info</td><td>Game</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/emoji-kong/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjYzA4NGZjIiwiI2YwYTQ2ZSIsIiNmZmY1ZTkiLCIjOGI1YTJiIiwiI2ZmMDAwMCJdLCJmcmFtZXMiOlsiMTIxLjdhOC43YjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYTguYmNiYzNiMi43YTguN2IyLmEuYS5hLmE4LmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCI3OS4yZGVkMjAuZGUyZDE0LjdhLmE2LjdiMi4zYWNhYzJhNy5iY2JjM2IyLjNhY2FjYTguYmNiYzNiMi43YTguN2IyLmEuYS5hLmE4LmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCIxMjEuN2E4LjdiMi4zYWNhYzJhNy5iY2JjM2IyLjNhY2FjYS5hNi5iY2JjM2IyLjdhOC43YjIuYS5hLmEuYTIuMmRlZDIuYi5iLmIuYjIuYS5hLmEuYTIuZGUyZDIuYi5iLmIuYjk3LiIsIjg4LjdiMTcuYmNiYzNiMi43YTguYmNiYzNiMi4zYWNhYzJhNy43YjIuM2FjYWNhLmE2LmIuYi5iLmIyLjdhOC5iLmIuYi5iMi5hLmEuYS5hMi4yZGVkMTEuYS5hLmEuYTIuZGUyZDEwNi4iLCI2NC43YjE3LmJjYmMzYjE3LmJjYmMzYjIuN2E4LjdiMi4zYWNhYzJhNy5iLmIuYi5iMi4zYWNhY2EuYTYuYi5iLmIuYjIuN2ExNy5hLmEuYS5hNi4yZGVkNy5hLmEuYS5hNi5kZTJkMTAyLiIsIjg4LjdiMTcuYmNiYzNiMi43YTguN2IyLjNhY2FjMmE3LjdiMi4zYWNhY2E4LmIuYi5iLmIyLjdhOC5iLmIuYi5iMi5hLmEuYS5hMTIuMmRlZC5hLmEuYS5hMTIuZGUyZDk2LiIsIjExMi43YjIuN2E4LmJjYmMzYjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYTguN2IyLjdhOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hMTEyLiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+        <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Mafia++</td></tr>
+        <tr><td>description</td><td>A game like mafia but with 15 roles</td></tr>
+        <tr><td>info</td><td>Strategy</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/mafia/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjBhNDZlIiwiI2MwODRmYyIsIiNmZmY1ZTkiLCIjNjQ3NDhiIiwiI2ZhY2MxNSIsIiNmZmZmMDAiXSwiZnJhbWVzIjpbIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiMTIxLjdhOC43YjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYTguYmNiYzNiMi43YTcuOGIyLmEuYS5hLmE4LmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCIxMjEuN2E4LjdiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhOC5iY2JjM2IyLjdhNC4zZDhiMi5hLmEuYS5hNi5kLmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCIxMjEuN2E4LjdiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhOC5iY2JjM2IyLjdhLmVjLjNkOGIyLmEuYS5hLmE2LmQuYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYi5mYzEwLjNkOGIyLmEuYS5hLmE2LmQuYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjEzLjNkOGIyLmEuYS5hLmE2LmQuYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjE2LjhiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiMTM2LjdiMi43YTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhNy44YjIuYS5hLmEuYTguYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjEzNi43YjIuN2E4LmJjYmMzYjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYTguN2IyLmEuYS5hLmE4LmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCI1LmEyNC5hMjQuYTgwLjdiMi43YTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhOC43YjIuYS5hLmEuYTguYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjUuYTI0LmEyNC5hODAuN2IyLjdhOC5iY2JjM2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiMy5hMjQuYTI0LmEyNC5hMjQuYTMyLjdiMi43YTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhOC43YjIuYS5hLmEuYTguYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIi5hMjQuYTI0LmEyNC5hMjQuYTI0LjJhOC43YjIuN2E4LmJjYmMzYjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYTguN2IyLmEuYS5hLmE4LmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCI0OS5hMjQuYTI0LmEyNC40YTguN2IyLjdhOC5iY2JjM2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiOTcuYTI0LjZhOC43YjIuN2E4LmJjYmMzYjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYTguN2IyLmEuYS5hLmE4LmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCIxMjEuN2E4LjdiMi43YTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiMTIxLjdhOC43YjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYTguYmNiYzNiMi43YTguN2IyLmEuYS5hLmE4LmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCIxMjEuN2E4LjdiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhOC5iY2JjM2IyLjdhOC43YjIuYS5hLmEuYTguYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIl19</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>GeoGuessr</td></tr>
+        <tr><td>description</td><td>Read road signs, architecture, vegetation, and sunlight angles to deduce where in the world you landed.</td></tr>
+        <tr><td>info</td><td>Exploration · Solo &amp; Multiplayer · 5–20 min</td></tr>
+        <tr><td>link</td><td>https://www.geoguessr.com/</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>3</td></tr>
+        <tr><td>clip</td><td>geoguessr</td></tr>
+        <tr><td>tagline</td><td>Drop into street views worldwide and pinpoint your exact location on the map.</td></tr>
+        <tr><td>controls</td><td>Drag to look · Click arrows to move · Click map to place pin</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>5D Chess</td></tr>
+        <tr><td>description</td><td>Launch 5D Chess directly from this portal.</td></tr>
+        <tr><td>info</td><td>Let me THINK!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/5d-chess/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjMsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjQ3MmI2IiwiI2YwYTQ2ZSIsIiNmZmY1ZTkiXSwiZnJhbWVzIjpbIjU1LjNhMjEuM2EyMS4zYTE3LjExYjEzLmIuMmJjYmMyYi5iMTMuMTFiMTUuYi5iLmIuYjE3LmIuYi5iLmIxMzIuIiwiNTUuM2EyMC41YTIwLjNhMTcuMTFiMTMuYi4yYmNiYzJiLmIxMy4xMWIxNS5iLmIuYi5iMTcuYi5iLmIuYjEzMi4iXX0</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Slow Roads</td></tr>
+        <tr><td>description</td><td>A calm driving sandbox rendered right in the browser with switchable terrain, weather, and golden-hour lighting.</td></tr>
+        <tr><td>info</td><td>Relaxing · Solo · Endless · 5–30 min</td></tr>
+        <tr><td>link</td><td>https://slowroads.io/</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>5</td></tr>
+        <tr><td>clip</td><td>slowroads</td></tr>
+        <tr><td>tagline</td><td>Cruise an endless procedurally generated scenic highway at your own pace.</td></tr>
+        <tr><td>controls</td><td>WASD or Arrow keys to steer · F for cruise control · R to reset</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>JSCraft</td></tr>
+        <tr><td>description</td><td>Mine and Place</td></tr>
+        <tr><td>info</td><td>Game</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/live-player-map-count/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjUsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZmZmNWU5IiwiIzhmNjczOSIsIiNmMGE0NmUiLCIjNjQ3NDhiIiwiIzM4YmRmOCIsIiM4ZjY3MzgiXSwiZnJhbWVzIjpbIjU5LjNhMjAuYS5iLmEyMS5iMTUuN2MuYjE1LjNjYWNhYy5jLjVkOS4zY2FjYTJjMi4yZDJlZDkuN2MzLjVkOS5jLmMuYy5jMy5kMmUyZDkuYy5jLmMuYzMuNWQxMDEuIiwiNjEuMmEyNC5hMjIuZi5hLmE5LjdjMi5mMi5hMTEuM2NhY2FjLmYuNWQ5LjNjYWNhM2MuMmQyZWQ5LjdjMy41ZDkuYy5jLmMuYzMuZDJlMmQ5LmMuYy5jLmMzLjVkMTAxLiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Lichess</td></tr>
+        <tr><td>description</td><td>Open-source chess featuring bullet, blitz, rapid, and classical formats plus full engine analysis and tactical puzzles.</td></tr>
+        <tr><td>info</td><td>Strategy · Solo &amp; Multiplayer · 5–30 min</td></tr>
+        <tr><td>link</td><td>https://lichess.org/</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>6</td></tr>
+        <tr><td>clip</td><td>lichess</td></tr>
+        <tr><td>tagline</td><td>Play fast, ad-free chess against players worldwide, bots, or daily puzzles.</td></tr>
+        <tr><td>controls</td><td>Click or drag pieces to move · Right-click to draw arrows</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Sandspiel</td></tr>
+        <tr><td>description</td><td>A tactile cellular-physics toy where every element reacts organically with its neighbors.</td></tr>
+        <tr><td>info</td><td>Creative · Solo · Sandbox · 3–20 min</td></tr>
+        <tr><td>link</td><td>https://sandspiel.club/</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>7</td></tr>
+        <tr><td>clip</td><td>sandspiel</td></tr>
+        <tr><td>tagline</td><td>Paint with falling sand, water, fire, seeds, and acid to build tiny worlds.</td></tr>
+        <tr><td>controls</td><td>Left-click &amp; drag to paint · Select elements from toolbar</td></tr>
+      </table>
+    </td></tr>
+
+   
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Pac-Man</td></tr>
+        <tr><td>description</td><td>Launch Pac-Man directly from this portal.</td></tr>
+        <tr><td>info</td><td>Let him run!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/part-man/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjNjM2NmYxIiwiI2Y0NzJiNiIsIiNmYWNjMTUiLCIjZmZmNWU5Il0sImZyYW1lcyI6WyI0OC4yNGEyNi4zYjQuN2M5LmJkYmRiMy4zY2RjZGM5LmJkYmRiMy4zY2RjZGMuMmQyLjJkMi41YjMuN2MuMmQyLjJkMi5iLmIuYjMuYy5jLmMuYzkuYi5iLmIzLmMuYy5jLmMzMi4yNGE3Mi4iLCI0OC4yNGEyOC4zYjQuN2M5LmJkYmRiMy4zY2RjZGM2LmQyLmJkYmRiMy4zY2RjZGMuMmQyLjJkMi41YjMuN2MuMmQyLmQzLmIuYi5iMy5jLmMuYy5jOS5iLmIuYjMuYy5jLmMuYzMwLjI0YTcyLiIsIjQ4LjI0YTMwLjNiNC43YzkuYmRiZGIzLjNjZGNkYzUuMmQyLmJkYmRiMy4zY2RjZGMuMmQyLjJkMi41YjMuN2MuMmQ2LmIuYi5iMy5jLmMuYy5jOS5iLmIuYjMuYy5jLmMuYzI4LjI0YTcyLiIsIjQ4LjI0YTMyLjNiNC43YzkuYmRiZGIzLjNjZGNkYzIuZDIuMmQyLmJkYmRiMy4zY2RjZGMuMmQyLjJkMi41YjMuN2MuZDcuYi5iLmIzLmMuYy5jLmM5LmIuYi5iMy5jLmMuYy5jMjYuMjRhNzIuIiwiNDguMjRhMzQuM2I0LjdjOS5iZGJkYjMuM2NkY2RjLjJkMi4yZDIuYmRiZGIzLjNjZGNkYy4yZDIuMmQyLjViMy43YzkuYi5iLmIzLmMuYy5jLmM5LmIuYi5iMy5jLmMuYy5jMjQuMjRhNzIuIiwiNDguMjRhMjQuMmMxMC4zYjQuNWNkYzkuYmRiZGIzLjNjZGNkYy4yZDIuMmQyLmJkYmRiMy4zY2QzYy4yZDIuMmQyLjViMy41Yy5jOS5iLmIuYjMuYy5jLmMuYzkuYi5iLmIzLmMuYy5jMjQuMjRhNzIuIiwiNDguMjRhMjQuNGMxMC4zYjQuM2NkY2RjOS5iZGJkYjMuM2NkY2RjLjJkMi4yZDIuYmRiZGIzLjdjLjJkMi4yZDIuNWIzLjNjLmMuYzkuYi5iLmIzLmMuYy5jLmM5LmIuYi5iMy5jLmMyNC4yNGE3Mi4iLCI0OC4yNGEyNC42YzEwLjNiNC4zY2RjZGM5LmJkYmRiMy4zY2RjZGMuMmQyLjJkMi5iZGJkYjMuN2MuMmQyLjJkMi41YjMuYy5jLmMuYzkuYi5iLmIzLmMuYy5jLmM5LmIuYi5iMy5jMjQuMjRhNzIuIiwiNDguMjRhMjUuN2MxMC4zYjQuM2NkY2RjOS5iZGJkYjMuM2NkY2RjLjJkMi4yZDIuYmRiZGIzLjdjLjJkMi4yZDIuNWIzLmMuYy5jLmM5LmIuYi5iMy5jLmMuYy5jOS5iLmIuYjI2LjI0YTcyLiIsIjQ4LjI0YTI3LjdjMTAuM2I0LjNjZGNkYzkuYmRiZGIzLjNjZGNkYy4yZDIuMmQyLmJkYmRiMy43Yy4yZDIuMmQyLjViMy5jLmMuYy5jOS5iLmIuYjMuYy5jLmMuYzkuYi5iLmIyNC4yNGE3Mi4iLCI0OC4yNGEyNC5iNC43YzEwLjJiZGIzLjNjZGNkYzkuYmRiZGIzLjNjZGNkYy4yZDIuMmQyLmJkM2IzLjdjLjJkMi4yZDIuM2IuYjMuYy5jLmMuYzkuYi5iLmIzLmMuYy5jLmM5LmIuYjI0LjI0YTcyLiIsIjQ4LjI0YTI0LjNiNC43YzEwLmRiZGIzLjNjZGNkYzkuYmRiZGIzLjNjZGNkYy4yZDIuMmQyLjViMy43Yy4yZDIuMmQyLmIuYi5iMy5jLmMuYy5jOS5iLmIuYjMuYy5jLmMuYzkuYjI0LjI0YTcyLiIsIjQ4LjI0YTI2LjNiNC43YzkuYmRiZGIzLjNjZGNkYzkuYmRiZGIzLjNjZGNkYy4yZDIuMmQyLjViMy43Yy4yZDIuMmQyLmIuYi5iMy5jLmMuYy5jOS5iLmIuYjMuYy5jLmMuYzMyLjI0YTcyLiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Quick, Draw!</td></tr>
+        <tr><td>description</td><td>Six rapid-fire drawing prompts challenge how fast you can capture recognizable silhouettes.</td></tr>
+        <tr><td>info</td><td>Creative · Solo · 20s Rounds · 2–5 min</td></tr>
+        <tr><td>link</td><td>https://quickdraw.withgoogle.com/</td></tr>
+        <tr><td>animation</td><td></td></tr>
+        <tr><td>popular</td><td>8</td></tr>
+        <tr><td>clip</td><td>quickdraw</td></tr>
+        <tr><td>tagline</td><td>Sketch everyday objects in twenty seconds while a classifier guesses them live.</td></tr>
+        <tr><td>controls</td><td>Mouse or touch drag to draw · Click eraser or skip anytime</td></tr>
+      </table>
+    </td></tr>
+
+<table class="game">
+<tr><td>name</td><td>Clod AI</td></tr>
+<tr><td>description</td><td>A little local free AI capable of not much but some</td></tr>
+<tr><td>info</td><td>Our Brand AI</td></tr>
+<tr><td>link</td><td>https://www.newtabinc.com/clod-ai/</td></tr>
+<tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMwMDAwMDAiLCIjNjQyYzE2IiwiIzAwMDAwMCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjBhNDZlIiwiI2ZmZjVlOSIsIiMyZDFjMTYiLCIjMmMxYzE2IiwiIzE3MTAwZSJdLCJmcmFtZXMiOlsiMjczLjdhMTUuM2FiMmFiNGE2LjZjZDExYTE1Y2FjYWNhY2E4YyIsIjIwMi41YTE4LjdhMTUuM2FiYWI1YTEzLjNhYmFiNWExNS43YTguOWNhZWFlYWNhMTdjYWNhY2FjYThjIiwiMTc4LjVhMTkuYWJhYmExOC43YTE3LjdhMTguYS5hLmExOS5hLmEuYTkuOWNlYWVhZWEzM2MiLCIxNTQuNWExOS5hYmFiYTE5LjVhMTguN2ExOC5hLmEuYTE5LmEuYS5hMzMuOWM2ZTMzYyIsIjEwNi5hYmFiYTE5LjVhMTkuNWExOC43YTE3LjJhLmEuMmExOC5hLmEuYTgxLjljNmUzM2MiLCI1OC41YTE4LjJhYmFiMmExNy4yYWJhYjJhMTguNWExOS5hLmEuYTE1My45YzZlMzNjIiwiMTAuYS5hLmExOC4yYS5hLjJhMTguNWExOS41YTE5LjVhMTkuYWJhYmExNzcuOWM2ZTMzYyIsIjU4LmEuYS5hMTkuYS5hLmExOS5hLmEuYTE3LmEuYS5hLmEuYTE3LjVhMTkuNWExOS41YTE5LjVhMjAuYi5iNTguMTBjNGUzNGMiXX0</td></tr>
+</table>
+</td></tr>
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Lemon adventure</td></tr>
+        <tr><td>description</td><td>Steal, sell, earn: cows!</td></tr>
+        <tr><td>info</td><td>Steal cows!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/lemon-adventure/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjMzhiZGY4IiwiIzY0NzQ4YiIsIiM4NmVmYWMiLCIjZmZmNWU5IiwiIzE3MTIxNCJdLCJmcmFtZXMiOlsiMzEuMmEyMS4zYTE5LjViMjAuNWIxOS4yYzIxLjRjMTkuNWMxOS42YzcuZGU4LjdjNC5kZTNkOC44YzMuM2RlMTAuNmM0LmUyLmQ3OS4iLCIzMy4yYTIxLjNhMTkuNWIyMC41YjE5LjJjMjEuNGMxOS41YzE5LjZjNy5kZTguN2M0LmRlM2Q4LjhjMy4zZGUxMC42YzQuZTIuZDc3LiIsIjM1LjJhMjEuM2ExOS41YjIwLjViMTkuMmMyMS40YzE5LjVjMTkuNmM3LmRlOC43YzQuZGUzZDguOGMzLjNkZTEwLjZjNC5lMi5kNzUuIiwiMzcuMmEyMS4zYTE5LjViMjAuNWIxOS4yYzIxLjRjMTkuNWMxOS42YzcuZGU4LjdjNC5kZTNkOC44YzMuM2RlMTAuNmM0LmUyLmQ3My4iLCIzOS4yYTIxLjNhMTkuNWIyMC41YjE5LjJjMjEuNGMxOS41YzguZGU5LjZjNy4yZDguN2M0LmRlZGU5LjhjMy40ZDEwLjZjNC5lNzQuIiwiNDEuMmEyMS4zYTE5LjViMjAuNWIxOS4yYzIxLjRjMTkuNWM4LmRlOS42YzUuZTNkOC43YzQuM2RlOS44YzMuZDIuZDEwLjZjNC5lNzIuIiwiNDMuMmEyMS4zYTE5LjViMjAuNWIxOS4yYzIxLjRjMTkuNWM4LmRlOS42YzQuZGUzZDguN2M0LjNkZTkuOGMzLmUyLmQxMC42Yzc1LiIsIjQ1LjJhMjEuM2ExOS41YjIwLjViMTkuMmMyMS40YzE5LjVjOC5kZTkuNmM0LmRlM2Q4LjdjNC4zZGU5LjhjMy5lMi5kMTAuNmM3My4iLCIyNC5hMjIuMmEyMS4yYWIxOS42YjE5LjNiMjEuMmMyMS40YzE5LjZjNy5kZTkuNmM0LmRlM2Q4LjhjMy4zZGU5LjdjNC5lMi5kMTAuNWM3Mi4iLCIyNS4yYTIxLjNhMjEuM2IxOS42YjE5LmJjMjIuM2MyMC40YzE5LjZjNy5kZTkuNmM0LmRlM2Q4LjhjMy4zZGU5LjdjNC5lMi5kMTAuM2M3Mi4iLCIyNy4yYTIxLjNhMTkuNWIyMC41YjE5LjJjMjEuNGMyMC40YzE5LjZjNy5kZTkuNmM0LmRlM2Q4LjhjMy4zZGU5LjdjNC5lMi5kMTAuYzcyLiIsIjI5LjJhMjEuM2ExOS41YjIwLjViMTkuMmMyMS40YzE5LjVjMTkuNmM3LmRlOC43YzQuZGUzZDguOGMzLjNkZTEwLjZjNC5lMi5kODEuIl19</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Out Of Law Sugar</td></tr>
+        <tr><td>description</td><td>Cook illegal in this town sugar</td></tr>
+        <tr><td>info</td><td>Out of law!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/out-of-law-sugar/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjN2EzZDFjIiwiIzRlMjcxMyIsIiNmMGE0NmUiLCIjZmZmNWU5IiwiI2VjZTNkOSIsIiNlMDZjNGUiLCIjNjM2NmYxIiwiIzE3MTIxNCIsIiM3YTNkMWQiLCIjNGEyNTEzIl0sImZyYW1lcyI6WyI1OS5hYjIxLjRhMTEuN2MuY2EyYjJhMTAuM2NkY2QyYzJhM2IyYTkuM2NkY2RjNC5kMTIuN2MzLjJkZTExLmMuYy5jLmMyLmRlM2QxMC5jLmMuYy5jMy4zZDEzMC4iLCIyLmZnMjEuNGgzMC5hYjIxLjRhMTEuN2MyLmEyYjJhMTAuM2NkY2QzY2EzYjJhOS4zY2RjZGMuN2k5LjdjLjdpOS5jLmMuYy5jMi5kZTNkMTAuYy5jLmMuYzMuM2QxMzAuIiwiNi5nZjIxLjRoMjYuYWIyMS40YTExLjdjMi5hMmIyYTEwLjNjZGNkMmMuYTNiMmE5LjNjZGNkYy5jNmk5LjdjLjNpamlqaTkuYy5jLmMuYy5pajNpamk5LmMuYy5jLmM5aTEyNy4iLCI4LmZnMjEuNGgyNC5hYjIxLjRhMTEuN2MyLmEyYjJhMTAuM2NkY2QzY2EzYjJhOS4zY2RjZGMuN2k5LjdjLjNpamlqaTkuYy5jLmMuYy5pajNpamk5LmMuYy5jLmM5aTEyNy4iLCIxMS5nZjIxLjRoMjEuYWIyMS40YTExLjdjLmNhMmIyYTEwLjNjZGNkMmMuYTNiMmE5LjNjZGNkYy43aTkuN2MuM2lqaWppOS5jLmMuYy5jLmlqM2lqaTkuYy5jLmMuYzlpMTI3LiIsIjEzLmZnMjEuNGgxOS5hYjIxLjRhMTEuN2MuY2EyYjJhMTAuM2NkY2QyYzJhM2IyYTkuM2NkY2RjLjdpOS43Yy4zaWppamk5LmMuYy5jLmMuaWozaWppOS5jLmMuYy5jOWkxMjcuIiwiMTYuZ2YyMS40aDE2LmFiMjEuNGExMS43Yy5jYTJiMmExMC4zY2RjZDJjMmEzYjJhOS4zY2RjZGMuN2k5LjdjLjNpamlqaTkuYy5jLmMuYy5pajNpamk5LmMuYy5jLmM5aTEyNy4iLCIxOS5mZzIxLjRoMTMuYWIyMS40YTExLjdjLmNhMmIyYTEwLjNjZGNkMmMyYTNiMmE5LjNjZGNkYy43aTkuN2MuM2lqaWppOS5jLmMuYy5jLmlqM2lqaTkuYy5jLmMuYzlpMTI3LiIsIjIyLmdmMjEuM2gxMS5hYjIxLjRhMTEuN2MuY2EyYjJhMTAuM2NkY2QyYzJhM2IyYTkuM2NkY2RjLjdpOS43Yy4zaWppamk5LmMuYy5jLmMuaWozaWppOS5jLmMuYy5jOWkxMjcuIiwiNTkuYWIyMS40YTExLjdjLmNhMmIyYTEwLjNjZGNkMmMyYTNiMmE5LjNjZGNkYy43aTkuN2MuM2lqaWppOS5jLmMuYy5jMi41ZDEwLmMuYy5jLmMzLjNkMTMwLiIsIjU5LmFiMjEuNGExMS43Yy5jYTJiMmExMC4zY2RjZDJjMmEzYjJhOS4zY2RjZGM0LmQxMi43YzMuM2QxMS5jLmMuYy5jMi41ZDEwLmMuYy5jLmMzLjNkMTMwLiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Map of Players</td></tr>
+        <tr><td>description</td><td>Live player tracking map</td></tr>
+        <tr><td>info</td><td>Look where are people</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/live-player-map-count/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjODZlZmFjIiwiI2UwNmM0ZSJdLCJmcmFtZXMiOlsiMzAuMmEyMC40YS4yYWIuMTFhMi42YS4zYS4zYWI0YWIyYTIuM2FiMmEuMmEzLjEwYTQuNGE2LjEwYTQuNGE4LjdhNS4zYTYuM2EyLjVhNi4yYTYuYWJhMTQuYTYuNGEyLmJhOS40YTMuNGE1LmFiNi41YTIuNGE1LjJhNi42YTEwLjJhNi4zYWIzYTEwLmE3LjZhMTEuIiwiMzAuMmEyMC40YS4zYS4xMWEyLjVhYi4zYS4xMWEyLjZhLjJhMy4xMGE0LjRhNi4xMGE0LjRhOC4yYWI0YTUuM2E2LjNhMi41YTYuMmE2LjNhMTQuYTYuNGEyLjJhOS40YTMuYWIyYTUuMmE2LjVhMi40YTUuMmE2LjZhMTAuMmE2LjJhYjRhMTAuYTcuNmExMS4iLCIzMC4yYTIwLjRhLjNhLjExYTIuYWI0YS4zYS4xMWEyLjZhLjJhMy4xMGE0LjRhNi4xMGE0LjRhOC43YTUuM2E2LmIyYTIuNGFiNi4yYTYuM2ExNC5hNi40YTIuMmE5LjRhMy40YTUuMmE2LjVhMi40YTUuMmE2LjVhYjEwLjJhNi43YTEwLmI3LjZhMTEuIl19</td></tr>
+      </table>
+    </td></tr>
+
+<tr><td>
+<table class="game">
+<tr><td>name</td><td>MotionForge 2D</td></tr>
+<tr><td>description</td><td>Our Free Animation Software</td></tr>
+<tr><td>info</td><td>Animation Software</td></tr>
+<tr><td>link</td><td>https://www.newtabinc.com/motionforge/</td></tr>
+<tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZmZmNWU5IiwiIzYzNjZmMSJdLCJmcmFtZXMiOlsiNzkuM2EuOGIxNi5iMmE1YjExLjNhLjJiM2EzYjE2LmI1YTJiMTEuM2EuMmI0YTJiMTYuYjRhM2IxNS4yYjJhNGIxNC4xMGIxMDQuIiwiODEuM2EuOGIxNi5iMmE1YjExLjNhLjJiM2EzYjE2LmI1YTJiMTEuM2EuMmI0YTJiMTYuYjRhM2IxNS4yYjJhNGIxNC4xMGIxMDIuIiwiODMuM2EuOGIxNi5iMmE1YjExLjNhLjJiM2EzYjE2LmI1YTJiMTEuM2EuMmI0YTJiMTYuYjRhM2IxNS4yYjJhNGIxNC4xMGIxMDAuIiwiNzIuYjEyLjNhLjhiMTYuYjJhNGIxMi4zYS4yYjNhM2IxNi5iNWEyYjExLjNhLjJiNGEyYjE2LmI0YTNiMTUuMmIyYTRiMTQuMTBiOTguIiwiNzIuM2IxMi4zYS44YjE2LmIyYTRiMTIuM2EuMmIzYTNiMTYuYjVhYjEyLjNhLjJiNGEyYjE2LmI0YTJiMTYuMmIyYTRiMTQuMTBiOTYuIiwiNzIuNWIxMi4zYS44YjE2LmIzYTNiMTIuM2EuMmI0YTJiMTYuYjRhMmIxMi4zYS4yYjNhM2IxNi5iNGEyYjE2LjJiMmE0YjE0LjhiOTYuIiwiNzIuN2IxMi4zYS5iMmE1YjE2LmIzYTNiMTIuM2EuMmI0YTJiMTYuYjRhMmIxMi4zYS4yYjNhM2IxNi5iMmE0YjE2LjJiMmE0YjE0LjZiOTYuIiwiNzMuOGIxMi4zYS5iMmE1YjE1LjJiM2EzYjEyLjNhLmI1YTJiMTYuYjRhMmIxMi4zYS5iNGEzYjE2LmIyYTRiMTYuOGIxNC40Yjk2LiIsIjcyLjJhLjhiMTIuYTMuYjJhNWIxMy5hLjJiM2EzYjEyLjJhMi5iNWEyYjE1LjJiNGEyYjEyLjNhLmI0YTNiMTUuMmIyYTRiMTYuOGIxNC4yYjk2LiIsIjczLjNhLjhiMTYuYjJhNWIxMS4zYS4yYjNhM2IxNi5iNWEyYjEyLjJhLjJiNGEyYjEyLmEzLmI0YTNiMTUuMmIyYTRiMTQuMTBiMTEwLiIsIjc1LjNhLjhiMTYuYjJhNWIxMS4zYS4yYjNhM2IxNi5iNWEyYjExLjNhLjJiNGEyYjE2LmI0YTNiMTUuMmIyYTRiMTQuMTBiMTA4LiIsIjc3LjNhLjhiMTYuYjJhNWIxMS4zYS4yYjNhM2IxNi5iNWEyYjExLjNhLjJiNGEyYjE2LmI0YTNiMTUuMmIyYTRiMTQuMTBiMTA2LiIsIjc5LjNhLjhiMTYuYjJhNWIxMS4zYS4yYjNhM2IxNi5iNWEyYjExLjNhLjJiNGEyYjE2LmI0YTNiMTUuMmIyYTRiMTQuMTBiMTA0LiJdfQ</td></tr>
+</table>
+</td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>RPS</td></tr>
+        <tr><td>description</td><td>Launch RPS directly from this portal.</td></tr>
+        <tr><td>info</td><td>Rock Paper Scissors</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/rock-paper-scissors-rps/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjQsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZmZmNWU5IiwiI2YwYTQ2ZSIsIiM2NDc0OGIiXSwiZnJhbWVzIjpbIjQxLjRhMjAuNGEyMS40YTQuN2I5LjRhNC4zYmFiYWIxNy4zYmFiYTJiMTYuN2IxNy5iLmIuYi5iMTcuYi5iLmIuYjEzNS4iLCI2My40YTIwLjRhNy43YjcuNGE2LjNiYWJhYjcuNGE2LjNiYWJhMmIxNi43YjE3LmIuYi5iLmIxNy5iLmIuYi5iMTM1LiIsIjg2LjRhOC43YjUuNGE4LjNiYWJhYi5jLmEyLjRhNy4zYmFiYTJiLmMzLjRhNy43Yi5jLmExMy5iLmIuYi5iMTcuYi5iLmIuYjEzNS4iLCIyMC5jMjIuMmMyMi4zYzE3LjJhOS43YjUuYTIuYTguM2JhYmFiLmMuYTIuM2E4LjNiYWJhMmIuYzQuYS5hNy43Yi5jLmExMy5iLmIuYi5iMTcuYi5iLmIuYjEzNS4iLCI2NS5jMjIuMmM4LjdiNy4zYzcuM2JhYmFiLjJhMTQuM2JhYmEyYjJhMTQuN2IuMmExNC5iLmIuYi5iMTcuYi5iLmIuYjEzNS4iLCI2NS5jMzIuN2I4LmM4LjNiYWJhYi4yYTE0LjNiYWJhMmIyYTE0LjdiLjJhMTQuYi5iLmIuYjE3LmIuYi5iLmIxMzUuIiwiNjUuYzIyLmM5LjdiNS4yYTNjNy4zYmFiYWIuYzUuYTkuM2JhYmEyYjJjNC5hOS43Yi5jMTUuYi5iLmIuYjE3LmIuYi5iLmIxMzUuIiwiNjUuYzMyLjdiNS5hLmMuYzcuM2JhYmFiLmMxNS4zYmFiYTJiMmM0LmE5LjdiLmMxNS5iLmIuYi5iMTcuYi5iLmIuYjEzNS4iLCI5OC43YjE3LjNiYWJhYjE3LjNiYWJhMmIxNi43YjE3LmIuYi5iLmIxNy5iLmIuYi5iMTM1LiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Music Studio</td></tr>
+        <tr><td>description</td><td>A music studio with multiple styles like chrome music lab</td></tr>
+        <tr><td>info</td><td>Make music with NTi</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/music-maker/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMwYjBkMWYiLCIjMmQxYzYzIiwiIzBlYTVlOSJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZmZmNWU5Il0sImZyYW1lcyI6WyI4Ni5hMTguNmExOC5hNC5hMTguYTQuYTE4LmE0LmExOC5hNC4zYTE2LjNhMi4zYTE2LjNhMTA4LiIsIjgxLmEyMy42YTE4LmE0LmExOC5hNC5hMTguYTQuYTE4LjNhMi5hMTguM2EyLjNhMjEuM2ExMDMuIl19</td></tr>
+      </table>
+    </td></tr>
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Time lab</td></tr>
+        <tr><td>description</td><td>Launch Time lab directly from this portal.</td></tr>
+        <tr><td>info</td><td>Let me THINK!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/time-lab/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZmFjYzE1IiwiI2ZmZjVlOSIsIiMxNzEyMTQiLCIjZjBhNDZlIl0sImZyYW1lcyI6WyIxMi40YTE5LmE0YmExNy5hNmJhMTYuYTZiYTE2LmEzYmMyYmExNi5hNGJjYmE4LjNkYmRiZDIuYTRiYTkuM2RiZGJkMy40YTEwLjdkMTcuN2QxNy5kLmQuZC5kMTcuZC5kLmQuZDg3LiIsIjEyLjRhMTkuYTRiYTE3LmE2YmExNi5hNmJhMTYuYTJiYzNiYTE2LmFiYzRiYTguM2RiZGJkMi5hNGJhOS4zZGJkYmQzLjRhMTAuN2QxNy43ZDE3LmQuZC5kLmQxNy5kLmQuZC5kODcuIiwiMTIuNGExOS5hNGJhMTcuYWJjNGJhMTYuYTJiYzNiYTE2LmE2YmExNi5hNmJhOC4zZGJkYmQyLmE0YmE5LjNkYmRiZDMuNGExMC43ZDE3LjdkMTcuZC5kLmQuZDE3LmQuZC5kLmQ4Ny4iLCIxMi40YTE5LmE0YmExNy5hNGJjYmExNi5hM2JjMmJhMTYuYTZiYTE2LmE2YmE4LjNkYmRiZDIuYTRiYTkuM2RiZGJkMy40YTEwLjdkMTcuN2QxNy5kLmQuZC5kMTcuZC5kLmQuZDg3LiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>My NTi Life</td></tr>
+        <tr><td>description</td><td>A simulator game of My NTi workflow</td></tr>
+        <tr><td>info</td><td>Simulator of ME</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/my-ordinary-nti-life/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjYzA4NGZjIiwiI2ZmZjVlOSIsIiM2NDc0OGIiXSwiZnJhbWVzIjpbIjEzMS43YTE3LmFiYWIzYTEwLmMzLjRhYmFiM2ExMS5jNS43YTEyLmM0LjdhMTMuM2MuYS5hLmEuYTE3LmEuYS5hLmE3OC4iLCIxMzEuN2ExNy5hYmFiM2ExMC5jNS4yYWJhYjNhMTEuYzIuMmEuN2ExMi5jNC43YTEzLjNjLmEuYS5hLmExNy5hLmEuYS5hNzguIiwiMTI4LmIyLjdhMTEuYy5iMy5hYmFiM2ExMS5jLjJiLjJhYmFiM2ExMi5jMi5hLjdhMTIuYy5hMi43YTEzLjNjLmEuYS5hLmExNy5hLmEuYS5hNzguIiwiMTI4LmIyLjdhMTMuYjMuYWJhYjNhMTAuYzUuMmFiYWIzYTExLmMyLjJhLjdhMTIuYzQuN2ExMy4zYy5hLmEuYS5hMTcuYS5hLmEuYTc4LiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Redstone Studio PRO</td></tr>
+        <tr><td>description</td><td>Launch Redstone Studio PRO directly from this portal.</td></tr>
+        <tr><td>info</td><td>Beat it!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/rock-paper-scissors-rps/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjYjUxYTAwIiwiI2YwYTQ2ZSIsIiMxNzEyMTQiLCIjZmZmNWU5IiwiIzU1MDAwMCIsIiNlMzI0MDAiLCIjNjQ3NDhiIiwiI2UyMjQwMCIsIiMzOGJkZjgiXSwiZnJhbWVzIjpbIjExMy42YTIuN2I5LjJjZDNjMi4zYmRiZGI5LmQ0Y2QyLjNiZGJkYjkuZGNkMmNkMi43YjQuZS5lLmVkY2QyY2QyLmIuYi5iLmIzLmUuZS5lLjZhMi5iLmIuYi5iMTEyLiIsIjExMy42YTIuN2I5LjJjZDNjMi4zYmRiZDJiOC5kNGNkMi4zYmRiZGI5LmRjZDJjZDIuN2I0LmUuZS5lZGNkMmNkMi5iLmIuYi5iMy5lLmUuZS42YTIuYi5iLmIuYjExMi4iLCI4MS5mMjMuZzcuNmEyLjdiLmc3LjJjZDNjMi4zYmRiZDJiZzcuZDRjZDIuM2JkYmRiOS5kY2QyY2QyLjdiNC5lLmUuZWRjZDJjZDIuYi5iLmIuYjMuZS5lLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmUuZS5lZGNkMmNkMi5iLmIuYi5iMi5nZi5lLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguZS5lZGNkMmNkMi5iLmIuYi5iMi5nZi5lLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguZS5lZGNkMmNkMi5iLmIuYi5iMi5nZi5oLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguaC5lZGNkMmNkMi5iLmIuYi5iMi5nZi5oLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguaC5lZGNkMmNkMi5iLmIuYi5iMi5nZi5oLmguNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZkMi43YjkuNmQyLjNiZGJkYjIuZjYuNmQyLjNiZGJkMmIuZzYuNmQyLjdiMi5nLmguaC5oNmQyLmIuYi5iLmIyLmdmLmguaC42ZDIuYi5iLmIuYjExMi4iLCIxMTMuNmEyLjdiOS4yY2QzYzIuM2JkYmRiMi5mNi5kNGNkMi4zYmRiZDJiLmc2LmRjZDJjZDIuN2IyLmcuaC5oLmhkY2QyY2QyLmIuYi5iLmIyLmdmLmguaC42YTIuYi5iLmIuYjExMi4iLCIxMTMuNmQyLjdiOS42ZDIuM2JkYmRiMi5mNi42ZDIuM2JkYmQyYi5nNi42ZDIuN2IyLmcuaC5oLmg2ZDIuYi5iLmIuYjIuZ2YuaC5oLjZkMi5iLmIuYi5iMTEyLiIsIjExMy42YTIuN2I5LjJjZDNjMi4zYmRiZGIyLmY2LmQ0Y2QyLjNiZGJkMmIuZzYuZGNkMmNkMi43YjIuZy5oLmguaGRjZDJjZDIuYi5iLmIuYjIuZ2YuaC5oLjZhMi5iLmIuYi5iMTEyLiIsIjE3LjNkMjAuMmQuNGQxMy4xMGQuZDEyLjZkLjVkMTEuNGQuOGQuN2IzLjEzZC4zYmRiZGIyLmY0ZC44ZC4zYmRiZDJiLmQyLjExZC43YjIuZC5oZGg5ZC5iLmIuYi5iMi5kZi4xMWQuYi5iLmIuYjIuNWQuOGQxNS45ZDE1LjdkMTguNGQyOC4iLCIzZC5kMTIuM2Q0LmQ1LjdkMy4yZC40ZC5kNi4yZDIuMTFkLjJkMy41ZC44ZC43ZC4yZDIuMTdkLmIyZDNiZC4xNWQuMzVkLjEyZGIzZGI4ZGgxMGRiNGQuYjE3ZGI0ZC5iLjE2ZDIuNGQyLjE1ZC4yZC4xOGQ3LjdkMi44ZDkuNGQ0LmQzLjRkLiIsIjM2MGQiLCIxMjEuN2kxNy5pMmJkYmRpMTcuM2JkYmRiMTcuN2kxNy5pLmkuaS5pMTcuaS5pLmkuaTExMi4iLCIxMjEuN2kxNy5pMmJkYmRpMTcuM2JkYmRiMTcuN2kxNy5pLmkuaS5pMTcuaS5pLmkuaTExMi4iLCIxMjEuN2IxNy4zYmRiZGIxNy4zYmRiZGIxNy43aTE3LmkuaS5pLmkxNy5pLmkuaS5pMTEyLiIsIjEyMS43YjE3LjNiZGJkYjE3LjNiZGJkYjE3LjdiMTcuYi5iLmIuYjE3LmIuYi5iLmIxMTIuIiwiMTIxLjdiMTcuM2JkYmRiMTcuM2JkYmRiMTcuN2IxNy5iLmIuYi5iMTcuYi5iLmIuYjExMi4iXX0</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Snake Game</td></tr>
+        <tr><td>description</td><td>Veteran of games! Eat Apples, get longer, beat your friends!</td></tr>
+        <tr><td>info</td><td>Snake Game</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/snake-game-no-wall-hitbox/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjODZlZmFjIiwiI2UwNmM0ZSJdLCJmcmFtZXMiOlsiMTA1LjVhMTkuYTMuYTE5LmEuYi5hMjMuYTIwLjRhMTU0LiIsIjEwNS41YTE5LmEzLmExOS5hLmIuYTE5LmEzLmExOS5hMi4yYTE1NC4iLCIxMDUuNWExOS5hMy5hMTkuYS5iLmExOS5hMy5hMTkuM2ExNTYuIiwiMTA1LjVhMTkuYTMuYTE5LmEuYjIxLmEyMy41YTE1NC4iLCIxMDUuNGEyMC5hMjMuYS5iLmExOS5hMy5hMTkuNWExNTQuIiwiMTA1LjJhMi5hMTkuYTMuYTE5LmEuYi5hMTkuYTMuYTE5LjVhMTU0LiIsIjEwNy4zYTE5LmEzLmExOS5hLmIuYTE5LmEzLmExOS41YTE1NC4iLCIxMDUuNWEyMy5hMjEuYi5hMTkuYTMuYTE5LjVhMTU0LiJdfQ</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>GTA 6.1</td></tr>
+        <tr><td>description</td><td>Our BUDGET Version Of GTA 6</td></tr>
+        <tr><td>info</td><td>Our BUDGET Version Of GTA 6</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/gta-6-1/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjBhNDZlIiwiI2ZmZjVlOSIsIiNlMDZjNGUiLCIjMzhiZGY4IiwiIzE3MTIxNCJdLCJmcmFtZXMiOlsiMTI1LjdhMTcuM2FiYWJhMTcuM2FiYWJhMTcuN2E0LmNkMTEuYS5hLmEuYTMuNGMxMC5hLmEuYS5hMy5lMi5lMTAxLiIsIjgwLjVhMTguMmFiYWJhMTcuM2FiYWJhMTcuN2ExNi5hLmEuYS5hMTcuYS5hLmEuYTQuY2QyMS40YzIwLmUyLmUxMDEuIiwiODEuYS5hLmEyMC41YTE5LjVhMTguM2FiYWI0OS5jZDIxLjRjMjAuZTIuZTEwMS4iLCIxMzIuYS5hMjAuNWEyMC5hYmFiMjQuY2QyMS40YzIwLmUyLmUxMDEuIiwiMTU5LmEyMi4yYTI0LmNkMjEuNGMyMC5lMi5lMTAxLiIsIjIwOC5jZDIxLjRjMjAuZTIuZTEwMS4iLCIyMTEuY2QyMS40YzIwLmUyLmU5OC4iLCIxOTIuZDIyLjNjMjAuMmMuZTIwLmU5Ny4iLCIxOTUuY2QyMS40YzIwLmUyLmUxMTQuIiwiMTk5LmNkMjEuNGMyMC5lMi5lMTEwLiIsIjIwMy5jZDIxLjRjMjAuZTIuZTEwNi4iLCIyMDEuYTYuY2QxNC4zYTQuNGMyMC5lMi5lMTAxLiIsIjE1MC5hYmFiYTE4LjJhYmFiMmExNy43YTQuY2QxMS5hLmEuYS5hMy40YzEwLmEuYS5hLmEzLmUyLmUxMDEuIl19</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Portal Playground</td></tr>
+        <tr><td>description</td><td>Sandbox filled with portal fun!</td></tr>
+        <tr><td>info</td><td>Portal Sandbox</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/portal-playground/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjNjM2NmYxIiwiI2YwYTQ2ZSIsIiNlMDZjNGUiLCIjZmZmNWU5Il0sImZyYW1lcyI6WyI5My5hMTEuN2I2LmEzLmM2LjNiZGJkYjYuYTIuYzcuM2JkYmRiNi5hMi5jNy43YjYuYTIuYzcuYi5iLmIuYjYuYTMuYzYuYi5iLmIuYjYuYTIzLmEyMi5hNzQuIiwiOTMuYTEzLjdiNC5hMy5jOC4zYmRiZGI0LmEyLmM5LjNiZGJkYjQuYTIuYzkuN2I0LmEyLmM5LmIuYi5iLmI0LmEzLmM4LmIuYi5iLmI0LmEyMy5hMjIuYTc0LiIsIjkzLmExNS43YjIuYTMuYzEwLjNiZGJkYjIuYTIuYzExLjNiZGJkYjIuYTIuYzExLjdiMi5hMi5jMTEuYi5iLmIuYjIuYTMuYzEwLmIuYi5iLmIyLmEyMy5hMjIuYTc0LiIsIjkzLmExNy43YmEzLmMxMi4zYmRiZGJhMi5jMTMuM2JkYmRiYTIuYzEzLjdiYTIuYzEzLmIuYi5iLmJhMy5jMTIuYi5iLmIuYmEyMy5hMjIuYTc0LiIsIjkzLmExOS41YmEzLmMxNC4zYmRiYTIuYzE1LjNiZGJhMi5jMTUuNWJhMi5jMTUuYi5iLmJhMy5jMTQuYi5iLmJhMjMuYTIyLmE3NC4iLCI5My5hMjEuM2JhMy5jMTYuM2JhMi5jMTcuM2JhMi5jMTcuM2JhMi5jMTcuYi5iYTMuYzE2LmIuYmEyMy5hMjIuYTc0LiIsIjkzLmEyMy5iYTMuYzE4LmJhMi5jMTkuYmEyLmMxOS5iYTIuYzE5LmJhMy5jMTguYmEyMy5hMjIuYTc0LiIsIjkzLmEyNC5hMy5jMTkuYTIuYzJiZDE3LmEyLmMyYmQxNy5hMi5jYi5iMTcuYTMuYzE5LmEyMy5hMjIuYTc0LiIsIjkzLmEyNC5hMy5jMTkuYTIuYy4yYmQxNi5hMi5jLjJiZDE2LmEyLmMuYi5iMTYuYTMuYzE5LmEyMy5hMjIuYTc0LiIsIjkzLmEyNC5hMy5jMTkuYTIuYzIuMmJkMTUuYTIuYzIuMmJkMTUuYTIuYzIuYi5iMTUuYTMuYzE5LmEyMy5hMjIuYTc0LiIsIjkzLmEyNC5hMy5jMTkuYTIuYzIuMmJkMTUuYTIuYzIuMmJkMTUuYTIuYzIuYi5iMTUuYTMuYzE5LmEyMy5hMjIuYTc0LiIsIjkzLmEyNC5hMy5jMTkuYTIuYzIuZDJiMTUuYTIuYzIuZDJiMTUuYTIuYzIuYi5iMTUuYTMuYzE5LmEyMy5hMjIuYTc0LiIsIjkzLmEyNC5hMy5jMTkuYTIuYzIuMmJkMTUuYTIuYzIuMmJkMTUuYTIuYzIuYi5iMTUuYTMuYzE5LmEyMy5hMjIuYTc0LiIsIjkzLmEyNC5hMy5jMTkuYTIuYzJiMTguYTIuYzJiMTguYTIuYy5iMTguYTMuYzE5LmEyMy5hMjIuYTc0LiIsIjkzLmEyMC40YmEzLmMxNS5iZGJkYTIuYzE2LmJkYmRhMi5jMTYuNGJhMi5jMTYuYi5iLmEzLmMxNS5iLmIuYTIzLmEyMi5hNzQuIiwiOTMuYTE4LjZiYTMuYzEzLmJkYmQyYmEyLmMxNC5iZGJkMmJhMi5jMTQuNmJhMi5jMTQuYi5iLmIuYTMuYzEzLmIuYi5iLmEyMy5hMjIuYTc0LiIsIjkzLmExNC43YjMuYTMuYzkuYmRiZDNiMy5hMi5jMTAuYmRiZDNiMy5hMi5jMTAuN2IzLmEyLmMxMC5iLmIuYi5iMy5hMy5jOS5iLmIuYi5iMy5hMjMuYTIyLmE3NC4iLCI5My5hMTEuN2I2LmEzLmM2LmJkYmQzYjYuYTIuYzcuYmRiZDNiNi5hMi5jNy43YjYuYTIuYzcuYi5iLmIuYjYuYTMuYzYuYi5iLmIuYjYuYTIzLmEyMi5hNzQuIl19</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Connect-4</td></tr>
+        <tr><td>description</td><td>Launch Connect-4 directly from this portal.</td></tr>
+        <tr><td>info</td><td>Let him cook!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/connect-4/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjNjQ3NDhiIiwiI2UwNmM0ZSIsIiNmYWNjMTUiLCIjNjM2NmYxIiwiIzE3MTIxNCIsIiNmMGE0NmUiLCIjYzA4NGZjIiwiI2ZmZjVlOSJdLCJmcmFtZXMiOlsiMjcuYWIxNC5jYTYuYTJiMTIuMmNhNi5hMTYuYTYuYTMuOWQ0LmExMC5kN2VkOC43ZmQ3ZWQuN2c3ZmQzZWMzZWQuZ2hnaDNnM2ZoZmhmZDNlYjNlZC5naGdoM2c3ZmRlYzJiM2VkLjdnZi5mLmYuZmRjM2IzY2QuZy5nLmcuZ2YuZi5mLmY5ZC5nLmcuZy5nNzIuIiwiMjcuYWIxNC5jYTYuYTJiMTIuMmNhNi5hMTYuYTYuYTMuOWQ0LmExMC5kN2VkOC43ZmQ3ZWQuN2c3ZmQzZWMzZWQyZ2hnaDNnM2ZoZmhmZDNlYjNlZC5naGdoM2c3ZmRlYzJiM2VkLjdnZi5mLmYuZmRjM2IzY2QuZy5nLmcuZ2YuZi5mLmY5ZC5nLmcuZy5nNzIuIiwiMjcuYWI1LmM4LmNhNi5hMmIxMi4yY2E2LmExNi5hNi5hMy45ZDQuYTEwLmQ3ZWQ4LjdmZDdlZC43ZzdmZDNlYzNlZDJnaGdoM2czZmhmaGZkM2ViM2VkLmdoZ2gzZzdmZGVjMmIzZWQuN2dmLmYuZi5mZGMzYjNjZC5nLmcuZy5nZi5mLmYuZjlkLmcuZy5nLmc3Mi4iLCIyNy5hYjE0LmNhNi5hMmI0LmM3LjJjYTYuYTE2LmE2LmEzLjlkNC5hMTAuZDdlZDguN2ZkN2VkLjdnN2ZkM2VjM2VkMmdoZ2gzZzNmaGZoZmQzZWIzZWQuZ2hnaDNnN2ZkZWMyYjNlZC43Z2YuZi5mLmZkYzNiM2NkLmcuZy5nLmdmLmYuZi5mOWQuZy5nLmcuZzcyLiIsIjI3LmFiMTQuY2E2LmEyYjEyLjJjYTYuYTE2LmE2LmEzLjlkNC5hMTAuZDJlYzRlZDguN2ZkN2VkLjdnN2ZkM2VjM2VkMmdoZ2gzZzNmaGZoZmQzZWIzZWQuZ2hnaDNnN2ZkZWMyYjNlZC43Z2YuZi5mLmZkYzNiM2NkLmcuZy5nLmdmLmYuZi5mOWQuZy5nLmcuZzcyLiIsIjI3LmFiMTQuY2E2LmEyYjEyLjJjYTYuYTE2LmE2LmEzLjlkNC5hMTAuZDdlZDguN2ZkMmVjNGVkLjdnN2ZkM2VjM2VkMmdoZ2gzZzNmaGZoZmQzZWIzZWQuZ2hnaDNnN2ZkZWMyYjNlZC43Z2YuZi5mLmZkYzNiM2NkLmcuZy5nLmdmLmYuZi5mOWQuZy5nLmcuZzcyLiIsIjI3LmFiMTQuY2E2LmEyYjEyLjJjYTYuYTE2LmE2LmEzLjlkNC5hMTAuZDdlZDguN2ZkN2VkLjdnN2ZkMmUyYzNlZDJnaGdoM2czZmhmaGZkM2ViM2VkLmdoZ2gzZzdmZGVjMmIzZWQuN2dmLmYuZi5mZGMzYjNjZC5nLmcuZy5nZi5mLmYuZjlkLmcuZy5nLmc3Mi4iLCIyNy5hYjE0LmNhNi5hMmIxMi4yY2E2LmExNi5hNi5hMy45ZDQuYTEwLmQ3ZWQ4LjdmZDdlZC43ZzdmZDNlYzNlZDJnaGdoM2czZmhmaGZkMmVjYjNlZC5naGdoM2c3ZmRlYzJiM2VkLjdnZi5mLmYuZmRjM2IzY2QuZy5nLmcuZ2YuZi5mLmY5ZC5nLmcuZy5nNzIuIiwiMjcuYWIxNC5jYTYuYTJiMTIuMmNhNi5hMTYuYTYuYTMuOWQ0LmExMC5kN2VkOC43ZmQ3ZWQuN2c3ZmQzZWgzZWQyZ2hnaDNnM2ZoZmhmZDJlaGIzZWQuZ2hnaDNnN2ZkZWgyYjNlZC43Z2YuZi5mLmZkaDNiM2NkLmcuZy5nLmdmLmYuZi5mOWQuZy5nLmcuZzcyLiIsIjI3LmFiMTQuY2E2LmEyYjEyLjJjYTYuYTE2LmE2LmEzLjlkNC5hMTAuZDdlZDguM2JoYmhiZDdlZC43ZzNiaGJoYmQzZWMzZWQyZ2hnaDNnM2JoYmhiZDJlY2IzZWQuZ2hnaDNnN2JkZWMyYjNlZC43Z2IuYi5iLmJkYzNiM2NkLmcuZy5nLmdiLmIuYi5iOWQuZy5nLmcuZzcyLiIsIjI3LmFiMTQuY2E2LmEyYjEyLjJjYTYuYTE2LmExMC45ZDExLmguaC5kN2VkOC4zYmhiaGJkN2VkLjdnM2JoYmhiZDNlaDNlZDJnaGdoM2czYmhiaGJkMmVoYjNlZC5naGdoM2c3YmRlaDJiM2VkLjdnYi5iLmIuYmRoM2IzY2QuZy5nLmcuZ2IuYi5iLmI5ZC5nLmcuZy5nNzIuIiwiMjcuYWIxNC5jYTYuYTJiMTIuMmNhMzAuaC5oLjlkMTEuaC5oLmQ3ZWQ4LjNiaGJoYmQ3ZWQuN2czYmhiaGJkM2VjM2VkNGdoM2czYmhiaGJkMmVjYjNlZC5naGdoM2c3YmRlYzJiM2VkLjdnYi5iLmIuYmRjM2IzY2QuZy5nLmcuZ2IuYi5iLmI5ZC5nLmcuZy5nNzIuIiwiMTAzLjlkMTUuZDdlZDguM2JoYmhiZDdlZC43ZzNiaGJoYmQzZWgzZWQ0Z2gzZzNiaGJoYmQyZWhiM2VkLmdoZ2gzZzdiZGVoMmIzZWQuN2diLmIuYi5iZGgzYjNjZC5nLmcuZy5nYi5iLmIuYjlkLmcuZy5nLmc3Mi4iLCIxMDMuOWQxNS5kN2VkOC4zZjRiZDdlZC43ZzNmaGJoYmQzZWMzZWQyZ2hnaDNnM2ZoYmhiZDJlY2IzZWQuZ2hnaDNnM2Y0YmRlYzJiM2VkLjdnZi5mLmIuYmRlM2IzY2QuZy5nLmcuZ2YuZi5iLmI5ZC5nLmcuZy5nNzIuIiwiMTAzLjlkMTUuZDdlZDguN2ZkN2VkLjdnM2ZoZmhmZDNlYzNlZDJnaGdoM2czZmhmaGZkM2ViM2VkLmdoZ2gzZzdmZGVjMmIzZWQuN2dmLmYuZi5mZGMzYjNjZC5nLmcuZy5nZi5mLmYuZjlkLmcuZy5nLmc3Mi4iXX0</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Splatpen 3D</td></tr>
+        <tr><td>description</td><td>Launch Splatpen 3D directly from this portal.</td></tr>
+        <tr><td>info</td><td>Let him INK!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/splakaplakatoon/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjODZlZmFjIiwiIzY0NzQ4YiIsIiNmMGE0NmUiLCIjZmZmNWU5IiwiIzY1YjY4NCJdLCJmcmFtZXMiOlsiNjQuYTExLjJiN2MyLmEuYTEwLjJhM2NkY2RjLmIyLjJhOS4yYTNjZGNkMmMzLjNhOC4yYjdjMi4yZTJhZWEyZTcuYy5jLmMuYy4zZWFlM2EyZTYuYy5jLmMuYy4yZWEyZWFlYTJlMTQuMTBlMTUuOGU5Ny4iLCI2My5hMTEuMmI3YzIuYS5hMTAuMmEzY2RjZGMuYjIuMmE5LjJhM2NkY2QyYzMuM2E4LjJiN2MyLjJlMmFlYTNlNi5jLmMuYy5jLjNlYWUzYTNlNS5jLmMuYy5jLjJlYTJlYWVhM2UxMy4xMWUxNC45ZTk3LiIsIjYyLmExMS4yYjdjMi5hLmExMC4yYTNjZGNkYy5iMi4yYTkuMmEzY2RjZDJjMy4zYTguMmI3YzIuMmUyYWVhNGU1LmMuYy5jLmMuM2VhZTNhNGU0LmMuYy5jLmMuMmVhMmVhZWE0ZTEyLjEyZTEzLjEwZTk3LiIsIjYxLmExMS4yYjdjMi5hLmExMC4yYTNjZGNkYy5iMi4yYTkuMmEzY2RjZDJjMy4zYTguMmI3YzIuMmUyYWVhNWU0LmMuYy5jLmMuM2VhZTNhNWUzLmMuYy5jLmMuMmVhMmVhZWE1ZTExLjEzZTEyLjExZTk3LiIsIjYwLmExMS4yYjdjMi5hLmExMC4yYTNjZGNkYy5iMi4yYTkuMmEzY2RjZDJjMy4zYTguMmI3YzIuMmUyYWVhNmUzLmMuYy5jLmMuM2VhZTNhNmUyLmMuYy5jLmMuMmVhMmVhZWE2ZTEwLjE0ZTExLjEyZTk3LiIsIjU5LmExMi5iN2MyLmEuYTExLmEzY2RjZGMuYjIuMmExMC5hM2NkY2QyYzMuM2E5LmI3YzIuMmUyYWVhN2UyLmMuYy5jLmMuM2VhZTNhN2UuYy5jLmMuYy4yZWEyZWFlYTdlOS4xNWUxMC4xM2U5Ny4iLCI1OC5hMTMuN2MyLmEuYTEyLjNjZGNkYy5iMi4yYTExLjNjZGNkMmMzLjNhMTAuN2MyLjJlMmFlYThlLmMuYy5jLmMuM2VhZTNhOGVjLmMuYy5jLjJlYTJlYWVhOGU4LjE2ZTkuMTRlOTcuIiwiNTcuYTE0LjZjMi5hLmExMy4yY2RjZGMuYjIuMmExMi4yY2RjZDJjMy4zYTExLjZjMi4yZTJhZWE5ZTIuYy5jLmMuM2VhZTNhOWUuYy5jLmMuMmVhMmVhZWE5ZTcuMTdlOC4xNWU5Ny4iLCI1Ni5hMTUuNWMyLmEuYTE0LmNkY2RjLmIyLjJhMTMuY2RjZDJjMy4zYTEyLjVjMi4yZTJhZWExMGUuYy5jLmMuM2VhZTNhMTBlYy5jLmMuMmVhMmVhZWExMGU2LjE4ZTcuMTZlOTcuIiwiNTUuYTE2LjRjMi5hLmExNS5kY2RjLmIyLjJhMTQuZGNkMmMzLjNhMTMuNGMyLjJlMmFlYTExZTIuYy5jLjNlYWUzYTExZS5jLmMuMmVhMmVhZWExMWU1LjE5ZTYuMTdlOTcuIiwiNTQuYTE3LjNjMi5hLmExNi5jZGMuYjIuMmExNS5jZDJjMy4zYTE0LjNjMi4yZTJhZWExMmUuYy5jLjNlYWUzYTEyZWMuYy4yZWEyZWFlYTEyZTQuMjBlNS4xOGU5Ny4iLCI1My5hMTguMmMyLmEuYTE3LmRjLmIyLjJhMTYuZDJjMy4zYTE1LjJjMi4yZTJhZWExM2UyLmMuM2VhZTNhMTNlLmMuMmVhMmVhZWExM2UzLjIxZTQuMTllOTcuIiwiNTIuYTE5LmMyLmEuYTE4LmMuYjIuMmExNy4yYzMuM2ExNi5jMi4yZTJhZWExNGUuYy4zZWFlM2ExNGVjLjJlYTJlYWVhMTRlMi4yMmUzLjIwZTk3LiIsIjUxLmEyMi5hLmEyMC5iMi4yYTE4LmMzLjNhMTkuMmUyYWVhMTVlMi4zZWFlM2ExNWUuMmVhMmVhZWExNWUuMjNlMi4yMWU5Ny4iLCI1MC5hMjIuYS5hMjAuYjIuMmEyMi4zYTE5LjJlMmFlYTE2ZS4zZWFlM2ExOGVhMmVhZWE0MGUuMjJlOTcuIiwiNDguYTI0LmEyMy4yYTIyLjNhMjAuZTJhZWExOGUuZWFlM2ExOGVhMmVhZWE2NWU5Ny4iLCI5Ni5hMjMuMmEyMi5hZWEyMGUuZTNhMjFlYWVhNjdlOTcuIiwiMTQ0LmEyMmUuMmEyM2VhNjllOTcuIiwiMTQ0LjIzZS45NWU5Ny4iLCI3Ni4yYjdjMTUuMmEzY2RjZGMxNS4yYTNjZGNkYzE1LjJiN2MxNy5jLmMuYy5jMTEuNzFlOTcuIiwiNzYuMmI3YzE1LjJhM2NkY2RjMTUuMmEzY2RjZDJjMTQuMmI3YzE3LmMuYy5jLmMxNy5jLmMuYy5jMzUuMjNlOTcuIl19</td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td>
+      <table class="game">
+        <tr><td>name</td><td>Multiplayer 3.0</td></tr>
+        <tr><td>description</td><td>Multiplayer modes on NTi!</td></tr>
+        <tr><td>info</td><td>Play together!</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/multiplayer-3-0/</td></tr>
+        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjBhNDZlIiwiI2ZmZjVlOSIsIiNjMDg0ZmMiXSwiZnJhbWVzIjpbIjEyMi43YTE3LjNhYmFiYTE3LjNhYmFiYTE3LjdhMTcuYS5hLmEuYTE3LmEuYS5hLmExMTEuIiwiMTIyLjdhNC43YjYuM2FiYWJhNC43YjYuM2FiYWJhNC43YjYuN2E0LjdiNi5hLmEuYS5hNC5iLmIuYi5iNi5hLmEuYS5hNC5iLmIuYi5iMTAwLiIsIjEyMi43YTE3LjNhYmFiYTE3LjNhYmFiYTE3LjdhMTcuYS5hLmEuYTE3LmEuYS5hLmExMTEuIiwiMTIyLjdhNC43YjYuN2E0LjdiNi43YTQuN2I2LjdhNC43YjYuYS5hLmEuYTQuYi5iLmIuYjYuYS5hLmEuYTQuYi5iLmIuYjEwMC4iLCIxMjIuN2ExNy4zYWJhYmExNy4zYWJhYmExNy43YTE3LmEuYS5hLmExNy5hLmEuYS5hMTExLiIsIjEyMi43YTQuN2M2LjNhYmFiYTQuY2JjYjNjNi4zYWJhYmE0LmNiY2IzYzYuN2E0LjdjNi5hLmEuYS5hNC5jLmMuYy5jNi5hLmEuYS5hNC5jLmMuYy5jMTAwLiIsIjEyMi43YTQuN2M2LjNhYmFiYTQuY2JjYjNjNi4zYWJhYmE0LmNiY2IzYzYuN2E0LjdjNi5hLmEuYS5hNC5jLmMuYy5jNi5hLmEuYS5hNC5jLmMuYy5jMTAwLiIsIjEyMi43YTQuN2M2LjdhNC43YzYuN2E0LjdjNi43YTQuN2M2LmEuYS5hLmE0LmMuYy5jLmM2LmEuYS5hLmE0LmMuYy5jLmMxMDAuIiwiMTIyLjdhNC43YzYuN2E0LjdjNi43YTQuN2M2LjdhNC43YzYuYS5hLmEuYTQuYy5jLmMuYzYuYS5hLmEuYTQuYy5jLmMuYzEwMC4iLCIxMjIuN2E0LjdjNi4zYWJhYmE0LmNiY2IzYzYuM2FiYWJhNC5jYmNiM2M2LjdhNC43YzYuYS5hLmEuYTQuYy5jLmMuYzYuYS5hLmEuYTQuYy5jLmMuYzEwMC4iLCIxMjIuN2E0LjdjNi4zYWJhYmE0LmNiY2IzYzYuM2FiYWJhNC5jYmNiM2M2LjdhNC43YzYuYS5hLmEuYTQuYy5jLmMuYzYuYS5hLmEuYTQuYy5jLmMuYzEwMC4iLCIxMjIuN2E0LjdiNi4zYWJhYmE0LjdiNi4zYWJhYmE0LjdiNi43YTQuN2I2LmEuYS5hLmE0LmIuYi5iLmI2LmEuYS5hLmE0LmIuYi5iLmIxMDAuIiwiMTIyLjdhMTcuM2FiYWJhMTcuM2FiYWJhMTcuN2ExNy5hLmEuYS5hMTcuYS5hLmEuYTExMS4iLCIxMjIuN2ExNy4zYWJhYmExNy4zYWJhYmExNy43YTE3LmEuYS5hLmExNy5hLmEuYS5hMTExLiIsIjEyMi43YTE3LjNhYmFiYTE3LjNhYmFiYTE3LjdhMTcuYS5hLmEuYTE3LmEuYS5hLmExMTEuIiwiMTIyLjdhMTcuM2FiYWJhMTcuM2FiYWJhMTcuN2ExNy5hLmEuYS5hMTcuYS5hLmEuYTExMS4iXX0</td></tr>
+      </table>
+    </td></tr>
+
+
+
+  <canvas id="cosmos" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="launchFlash" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <nav class="nav-links" aria-label="Primary navigation" style="display:flex">
+        <a href="#featured">Featured</a>
+        <a href="#popular">Popular</a>
+        <a href="#directory">A–Z</a>
+        <a href="#saved" id="savedNavLink">Saved</a>
+      </nav>
+      <button type="button" class="btn-primary" id="openPortalInfoBtn">Info</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="featured" aria-label="Featured games carousel">
+      <div class="hero-head">
+        <p class="hero-kicker" id="heroKicker">Featured Game Portal · Live Previews</p>
+        <h1 class="hero-title">Pick a world. Jump straight in.</h1>
+      </div>
+
+      <div id="stage">
+        <div class="edge-whisper left" id="leftEdge" aria-hidden="true"></div>
+        <div class="edge-whisper right" id="rightEdge" aria-hidden="true"></div>
+        <div id="carousel"></div>
+      </div>
+
+      <div class="hero-actions">
+        <p class="hero-tagline" id="heroTagline"></p>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="heroPlayBtn">Play Game</button>
+          <button type="button" class="btn-ghost" id="heroInfoBtn">Info</button>
+          <button type="button" class="btn-ghost" id="heroSaveBtn">Save</button>
+        </div>
+        <div class="track" aria-hidden="true"><div class="thumb" id="thumb"></div></div>
+      </div>
+    </section>
+
+    <div class="portal-body">
+      <div class="container">
+        <div class="toolbar-wrap">
+          <div class="toolbar">
+            <div class="toolbar-top">
+              <div class="search-box">
+                <span class="search-icon" aria-hidden="true">&#8981;</span>
+                <label for="searchInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Search games</label>
+                <input id="searchInput" type="search" placeholder="Search games by name, genre, or style..." />
+                <button type="button" class="search-clear" id="searchClearBtn" aria-label="Clear search">&times;</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <div class="segmented" role="group" aria-label="Sort games">
+                  <button type="button" class="seg-btn active" data-sort="popular">Popular</button>
+                  <button type="button" class="seg-btn" data-sort="az">A–Z</button>
+                  <button type="button" class="seg-btn" data-sort="za">Z–A</button>
+                  <button type="button" class="seg-btn" data-sort="recent">Recent</button>
+                </div>
+                <button type="button" class="btn-ghost" id="pauseBtn" aria-pressed="false">Pause</button>
+                <button type="button" class="btn-ghost" id="muteBtn" aria-pressed="false">Sound On</button>
+              </div>
+            </div>
+            <div class="toolbar-bottom">
+              <div class="genre-bar" id="genreBar" role="group" aria-label="Filter by genre"></div>
+              <button type="button" class="reset-link" id="resetFiltersBtn" style="display:none">Reset filters</button>
+            </div>
+          </div>
+        </div>
+
+        <section id="popular" class="section-block">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker" id="popularKicker">Most Played</p>
+              <h2 class="section-title" id="popularTitle">Popular</h2>
+            </div>
+            <p class="section-note">Live animated clips · Click Info for controls</p>
+          </div>
+          <div id="popularContainer"></div>
+        </section>
+
+        <section id="directory" class="section-block section-divider">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">Auto-Sorted Alphabetically</p>
+              <h2 class="section-title">A–Z Directory</h2>
+            </div>
+            <p class="section-note">Automatically sorted no matter how you enter names in code</p>
+          </div>
+          <div class="letter-bar" id="letterBar" role="group" aria-label="Filter directory by first letter"></div>
+          <div class="az-groups" id="azContainer"></div>
+        </section>
+
+        <section id="saved" class="section-block section-divider">
+          <div class="shelf-grid">
+            <div>
+              <p class="section-kicker">Your Shelf</p>
+              <h2 class="section-title">Saved Favorites</h2>
+              <div id="savedContainer"></div>
+            </div>
+            <div>
+              <p class="section-kicker">History</p>
+              <h2 class="section-title">Recently Played</h2>
+              <div id="recentContainer"></div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="portal-foot">
+          <div class="foot-inner" style="justify-content:center">
+            <div class="foot-links">
+              <a href="#featured">Featured</a>
+              <a href="#popular">Popular</a>
+              <a href="#directory">A–Z</a>
+              <button type="button" id="footerInfoBtn" style="border:0;background:transparent;color:inherit;cursor:pointer;padding:0;font-size:inherit">Info</button>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+    <div class="modal-panel" id="modalPanel">
+      <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close modal">&times;</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+  const VALID_CLIPS = new Set(['tetris','2048','wordle','geoguessr','slowroads','lichess','sandspiel','quickdraw','arcade','gradient']);
+  const ANIM_PREFIX = 'A618:';
+  const DEFAULT_BG = ['#120b0a', '#4f2419', '#c96f44'];
+  const PAL_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+  const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
+  const SAVED_KEY = 'astral-hub-saved-v1';
+  const RECENT_KEY = 'astral-hub-recent-v1';
+
+  function readIds(key) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : [];
+    } catch { return []; }
+  }
+  function writeIds(key, list) {
+    try { localStorage.setItem(key, JSON.stringify(list)); } catch {}
+  }
+
+  function safeHex(v, fallback) {
+    return typeof v === 'string' && HEX_RE.test(v.trim()) ? v.trim() : fallback;
+  }
+  function fromBase64Url(str) {
+    const padded = str.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (padded.length % 4)) % 4;
+    const bin = atob(padded + '='.repeat(padLen));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function rleDecodeCells(encoded, len) {
+    const out = [];
+    let numStr = '';
+    for (let i = 0; i < encoded.length && out.length < len; i++) {
+      const ch = encoded[i];
+      if (ch >= '0' && ch <= '9' && numStr.length < 4) { numStr += ch; continue; }
+      const count = numStr ? Math.min(len - out.length, parseInt(numStr, 10)) : 1;
+      numStr = '';
+      const idx = ch === '.' ? 0 : PAL_CHARS.indexOf(ch) + 1;
+      const safe = idx >= 0 ? idx : 0;
+      for (let k = 0; k < count && out.length < len; k++) out.push(safe);
+    }
+    while (out.length < len) out.push(0);
+    return out;
+  }
+  const animCache = new Map();
+  function decodeAnim(code) {
+    if (!code || typeof code !== 'string') return null;
+    const trimmed = code.trim();
+    if (!trimmed.startsWith(ANIM_PREFIX)) return null;
+    if (animCache.has(trimmed)) return animCache.get(trimmed);
+    try {
+      const body = trimmed.slice(ANIM_PREFIX.length).trim();
+      if (!body || body.length > 180000) throw new Error('Size');
+      const p = JSON.parse(fromBase64Url(body));
+      if (!p || p.v !== 1) throw new Error('Version');
+      const w = Math.max(8, Math.min(48, Math.round(p.w || 24)));
+      const h = Math.max(6, Math.min(32, Math.round(p.h || 15)));
+      const fps = Math.max(1, Math.min(30, Math.round(p.fps || 8)));
+      const bg = Array.isArray(p.bg) && p.bg.length >= 2
+        ? p.bg.slice(0, 3).map((c, i) => safeHex(c, DEFAULT_BG[i] || '#c96f44'))
+        : [...DEFAULT_BG];
+      const pal = Array.isArray(p.pal) ? p.pal.slice(0, PAL_CHARS.length).map((c) => safeHex(c, '#f0a46e')) : [];
+      const frames = Array.isArray(p.frames)
+        ? p.frames.filter((f) => typeof f === 'string').slice(0, 64).map((f) => rleDecodeCells(f, w * h))
+        : [];
+      const entry = { w, h, fps, bg, pal, frames };
+      animCache.set(trimmed, entry);
+      return entry;
+    } catch {
+      animCache.set(trimmed, null);
+      return null;
+    }
+  }
+  function drawMovingGradient(ctx, w, h, t, colors) {
+    const col = colors && colors.length >= 2 ? colors : DEFAULT_BG;
+    const c0 = col[0] || DEFAULT_BG[0], c1 = col[1] || DEFAULT_BG[1], c2 = col[2] || c1;
+    const angle = t * 0.35 + Math.sin(t * 0.22) * 0.6;
+    const cx = w * 0.5, cy = h * 0.5, reach = Math.hypot(w, h) * 0.62;
+    const grad = ctx.createLinearGradient(
+      cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach,
+      cx - Math.cos(angle) * reach, cy - Math.sin(angle) * reach
+    );
+    grad.addColorStop(0, c0); grad.addColorStop(0.52, c1); grad.addColorStop(1, c2);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+    const ox = w * (0.5 + Math.sin(t * 0.55) * 0.28), oy = h * (0.5 + Math.cos(t * 0.42) * 0.24);
+    const orb = ctx.createRadialGradient(ox, oy, 0, ox, oy, Math.max(w, h) * 0.68);
+    orb.addColorStop(0, 'rgba(255,244,228,0.22)'); orb.addColorStop(0.42, 'rgba(240,164,110,0.14)'); orb.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = orb; ctx.fillRect(0, 0, w, h);
+    const sx = w * (0.5 - Math.cos(t * 0.38) * 0.32), sy = h * (0.5 + Math.sin(t * 0.48) * 0.26);
+    const sheen = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.55);
+    sheen.addColorStop(0, 'rgba(255,225,195,0.14)'); sheen.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sheen; ctx.fillRect(0, 0, w, h);
+  }
+  function drawNoPreviewRainbow(ctx, w, h, t) {
+    // Smooth moving multi-stop rainbow gradient
+    const shift = (t * 28) % 360;
+    const angle = Math.PI * 0.18 + Math.sin(t * 0.35) * 0.25;
+    const cx = w * 0.5, cy = h * 0.5, reach = Math.hypot(w, h) * 0.6;
+    const g = ctx.createLinearGradient(
+      cx - Math.cos(angle) * reach, cy - Math.sin(angle) * reach,
+      cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach
+    );
+    g.addColorStop(0.0, `hsl(${shift}, 72%, 50%)`);
+    g.addColorStop(0.25, `hsl(${(shift + 68) % 360}, 74%, 52%)`);
+    g.addColorStop(0.5, `hsl(${(shift + 138) % 360}, 68%, 48%)`);
+    g.addColorStop(0.75, `hsl(${(shift + 212) % 360}, 72%, 52%)`);
+    g.addColorStop(1.0, `hsl(${(shift + 286) % 360}, 74%, 50%)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle soft dark veil so placeholder marks stay crisp and card titles remain readable
+    const veil = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.1, cx, cy, Math.max(w, h) * 0.72);
+    veil.addColorStop(0, 'rgba(10, 8, 12, 0.26)');
+    veil.addColorStop(1, 'rgba(10, 8, 12, 0.54)');
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, w, h);
+
+    // Slowly drifting diagonal placeholder stripes
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+    ctx.lineWidth = Math.max(4, Math.min(w, h) * 0.05);
+    const step = ctx.lineWidth * 3.2;
+    const offset = (t * 16) % step;
+    for (let x = -h - step + offset; x < w + h + step; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + h * 0.6, h);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Corner viewfinder / placeholder marks
+    const m = Math.max(6, Math.min(w, h) * 0.08);
+    const arm = Math.max(6, Math.min(w, h) * 0.1);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    // top-left & top-right
+    ctx.moveTo(m, m + arm); ctx.lineTo(m, m); ctx.lineTo(m + arm, m);
+    ctx.moveTo(w - m - arm, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + arm);
+    // bottom-left & bottom-right
+    ctx.moveTo(m, h - m - arm); ctx.lineTo(m, h - m); ctx.lineTo(m + arm, h - m);
+    ctx.moveTo(w - m - arm, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - arm);
+    ctx.stroke();
+
+    // Centered minimal "no image" icon (frame + mountains + sun + slash)
+    const showLabel = w >= 135 && h >= 78;
+    const iconSize = Math.max(16, Math.min(w * 0.16, h * 0.34, 42));
+    const iw = iconSize * 1.28;
+    const ih = iconSize * 0.94;
+    const iy = showLabel ? cy - ih * 0.68 : cy - ih * 0.5;
+    const ix = cx - iw * 0.5;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 250, 245, 0.92)';
+    ctx.fillStyle = 'rgba(10, 8, 12, 0.36)';
+    ctx.lineWidth = Math.max(1.5, iconSize * 0.075);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    rrPath(ctx, ix, iy, iw, ih, Math.max(3, iconSize * 0.14));
+    ctx.fill();
+    ctx.stroke();
+
+    // Tiny mountain silhouette + sun dot
+    ctx.beginPath();
+    ctx.moveTo(ix + iw * 0.14, iy + ih * 0.8);
+    ctx.lineTo(ix + iw * 0.4, iy + ih * 0.46);
+    ctx.lineTo(ix + iw * 0.58, iy + ih * 0.66);
+    ctx.lineTo(ix + iw * 0.74, iy + ih * 0.42);
+    ctx.lineTo(ix + iw * 0.88, iy + ih * 0.8);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 250, 245, 0.9)';
+    ctx.beginPath();
+    ctx.arc(ix + iw * 0.3, iy + ih * 0.28, Math.max(1.4, iconSize * 0.08), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clean diagonal slash through the image icon
+    ctx.strokeStyle = 'rgba(255, 250, 245, 0.95)';
+    ctx.lineWidth = Math.max(1.8, iconSize * 0.085);
+    ctx.beginPath();
+    ctx.moveTo(ix - iw * 0.06, iy + ih * 1.06);
+    ctx.lineTo(ix + iw * 1.06, iy - ih * 0.06);
+    ctx.stroke();
+
+    // Optional label on medium & large cards
+    if (showLabel) {
+      const fs = Math.max(9, Math.min(12, Math.round(h * 0.078)));
+      ctx.font = `700 ${fs}px "JetBrains Mono", ui-monospace, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = 'rgba(255, 250, 245, 0.92)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 4;
+      ctx.fillText('NO IMAGE', cx, iy + ih + Math.max(6, h * 0.045));
+    }
+    ctx.restore();
+  }
+  function drawCustomAnim(ctx, animCode, w, h, t) {
+    const entry = decodeAnim(animCode);
+    if (!entry) { drawNoPreviewRainbow(ctx, w, h, t); return; }
+    drawMovingGradient(ctx, w, h, t, entry.bg);
+    if (entry.frames.length > 0 && entry.pal.length > 0) {
+      const grid = entry.frames[Math.floor(t * entry.fps) % entry.frames.length];
+      const cw = w / entry.w, ch = h / entry.h;
+      for (let r = 0; r < entry.h; r++) {
+        const y = r * ch;
+        for (let c = 0; c < entry.w; c++) {
+          const pi = grid[r * entry.w + c];
+          if (!pi) continue;
+          const hex = entry.pal[pi - 1];
+          if (!hex) continue;
+          ctx.fillStyle = hex;
+          ctx.fillRect(c * cw - 0.35, y - 0.35, cw + 0.7, ch + 0.7);
+        }
+      }
+    }
+  }
+
+  function slugify(str) {
+    return str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'game';
+  }
+  function inferClip(explicit, name, animCode) {
+    if (animCode && animCode.trim()) return 'gradient';
+    if (explicit && VALID_CLIPS.has(explicit)) return explicit;
+    const low = name.toLowerCase();
+    if (low.includes('tetris') || low.includes('block')) return 'tetris';
+    if (low.includes('2048') || low.includes('merge')) return '2048';
+    if (low.includes('word')) return 'wordle';
+    if (low.includes('geo') || low.includes('map')) return 'geoguessr';
+    if (low.includes('road') || low.includes('drive') || low.includes('race')) return 'slowroads';
+    if (low.includes('chess') || low.includes('check')) return 'lichess';
+    if (low.includes('sand') || low.includes('fall')) return 'sandspiel';
+    if (low.includes('draw') || low.includes('sketch')) return 'quickdraw';
+    if (low.includes('brick') || low.includes('arcade') || low.includes('breakout')) return 'arcade';
+    return 'gradient';
+  }
+  function getLetter(name) {
+    const ch = name.trim().charAt(0).toUpperCase();
+    return /^[A-Z]$/.test(ch) ? ch : '#';
+  }
+
+  function safeGameUrl(raw) {
+    const s = (raw || '').trim();
+    if (/^https?:\/\//i.test(s)) return s;
+    return '#';
+  }
+
+  // Parse every <table class="game"> anywhere in the file (even if pasted outside
+  // #game-table or without <tr><td> wrappers) plus any legacy <a class="game-entry">.
+  const gameTables = Array.from(document.querySelectorAll('table.game'));
+  const GAMES = gameTables.map((tbl, idx) => {
+    const fields = {};
+    const rows = Array.from(tbl.rows && tbl.rows.length ? tbl.rows : tbl.querySelectorAll(':scope > tbody > tr, :scope > tr'));
+    rows.forEach((tr) => {
+      const cells = tr.cells && tr.cells.length ? tr.cells : tr.querySelectorAll(':scope > td, :scope > th');
+      if (cells.length < 2) return;
+      const key = cells[0].textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const val = cells[1].textContent.trim();
+      if (key) fields[key] = val;
+    });
+
+    const name = fields.name || fields.title || `Game ${idx + 1}`;
+    const url = safeGameUrl(fields.link || fields.url || fields.href || '');
+    const infoText = fields.info || fields.littleinfo || fields.meta || '';
+    const infoParts = infoText.split('·').map((s) => s.trim()).filter(Boolean);
+    const anim = (fields.animation || fields.anim || '').trim();
+    const popNum = fields.popular ? parseInt(fields.popular, 10) : NaN;
+    const genre = fields.genre || (infoParts[0] && infoParts[0].length <= 18 ? infoParts[0] : 'Game');
+    const mode = fields.mode || (infoParts.length >= 2 ? infoParts.slice(1).join(' · ') : (infoText || 'Browser Game'));
+    const sessionLength = fields.time || fields.session || '';
+    const description = fields.description || fields.desc || `Launch ${name} directly from this portal.`;
+    const tagline = fields.tagline || (description.length <= 110 ? description : infoText || `Jump straight into ${name}.`);
+
+    return {
+      id: fields.id || `${slugify(name)}-${idx}`,
+      name,
+      url,
+      genre,
+      popularRank: Number.isFinite(popNum) ? popNum : undefined,
+      clip: inferClip(fields.clip, name, anim),
+      anim,
+      info: infoText,
+      mode,
+      sessionLength,
+      tagline,
+      description,
+      controls: fields.controls || 'Mouse or keyboard controls inside the game window'
+    };
+  });
+
+  // Also pick up any legacy <a class="game-entry"> lines if pasted in
+  Array.from(document.querySelectorAll('a.game-entry')).forEach((a, i) => {
+    const idx = GAMES.length + i;
+    const name = a.textContent.trim() || `Game ${idx + 1}`;
+    const anim = (a.getAttribute('data-anim') || '').trim();
+    const popRaw = a.getAttribute('data-popular');
+    const popNum = popRaw ? parseInt(popRaw, 10) : NaN;
+    const description = a.getAttribute('data-desc') || `Launch ${name} directly from this portal.`;
+    GAMES.push({
+      id: a.getAttribute('data-id') || `${slugify(name)}-${idx}`,
+      name,
+      url: safeGameUrl(a.getAttribute('href') || ''),
+      genre: a.getAttribute('data-genre') || 'Game',
+      popularRank: Number.isFinite(popNum) ? popNum : undefined,
+      clip: inferClip(a.getAttribute('data-clip'), name, anim),
+      anim,
+      info: a.getAttribute('data-genre') || '',
+      mode: a.getAttribute('data-mode') || 'Browser Game',
+      sessionLength: a.getAttribute('data-time') || '',
+      tagline: a.getAttribute('data-tagline') || (description.length <= 110 ? description : `Jump straight into ${name}.`),
+      description,
+      controls: a.getAttribute('data-controls') || 'Mouse or keyboard controls inside the game window'
+    });
+  });
+  const animById = new Map(GAMES.map((g) => [g.id, g.anim]));
+
+  function sortAZ(list) {
+    return [...list].sort((a, b) => collator.compare(a.name.trim(), b.name.trim()));
+  }
+  function sortZA(list) {
+    return [...list].sort((a, b) => collator.compare(b.name.trim(), a.name.trim()));
+  }
+  function sortPopular(list) {
+    return [...list].sort((a, b) => {
+      const ra = a.popularRank ?? Infinity;
+      const rb = b.popularRank ?? Infinity;
+      if (ra !== rb) return ra - rb;
+      return collator.compare(a.name.trim(), b.name.trim());
+    });
+  }
+  function groupByLetter(list) {
+    const map = new Map();
+    for (const g of sortAZ(list)) {
+      const l = getLetter(g.name);
+      if (!map.has(l)) map.set(l, []);
+      map.get(l).push(g);
+    }
+    return Array.from(map.keys()).sort((a, b) => a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b))
+      .map((letter) => ({ letter, games: map.get(letter) }));
+  }
+
+  // App state
+  const popularAll = sortPopular(GAMES);
+  const availableLetters = new Set(GAMES.map((g) => getLetter(g.name)));
+  const genres = ['All', ...Array.from(new Set(GAMES.map((g) => g.genre))).sort((a, b) => collator.compare(a, b))];
+
+  let savedIds = readIds(SAVED_KEY);
+  let recentIds = readIds(RECENT_KEY);
+  let query = '';
+  let selectedGenre = 'All';
+  let sortMode = 'popular';
+  let selectedLetter = null;
+  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let muted = false;
+  let modalGameId = null;
+
+  // Web Audio effects
+  let audioCtx = null;
+  function getAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function playTick() {
+    const c = getAudio(); if (!c) return;
+    const now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(280, now); o.frequency.exponentialRampToValueAtTime(480, now + 0.055);
+    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.015, now + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.095);
+  }
+  function playLaunch() {
+    const c = getAudio(); if (!c) return;
+    const now = c.currentTime, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(220, now); f.frequency.exponentialRampToValueAtTime(2200, now + 0.45);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(64, now); o.frequency.exponentialRampToValueAtTime(240, now + 0.45);
+    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.04, now + 0.36); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+    o.connect(f); f.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.7);
+  }
+
+  // === LIVE MOVING GAMEPLAY CLIP RENDERERS ===
+  function rrPath(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function drawTetris(ctx, w, h, t) {
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#0f131b'); bg.addColorStop(1, '#19141d');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const cols = 10, rows = 12, cell = Math.floor(Math.min((w * 0.52) / cols, (h * 0.88) / rows));
+    const bw = cell * cols, bh = cell * rows, bx = Math.round((w - bw) * 0.44), by = Math.round((h - bh) * 0.5);
+    ctx.fillStyle = '#090c12'; rrPath(ctx, bx - 2, by - 2, bw + 4, bh + 4, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,240,224,0.16)'; ctx.lineWidth = 1; ctx.stroke();
+    const block = (gx, gy, col, a = 1) => {
+      if (gy < 0 || gy >= rows || gx < 0 || gx >= cols) return;
+      ctx.globalAlpha = a; ctx.fillStyle = col;
+      ctx.fillRect(bx + gx * cell + 1, by + gy * cell + 1, cell - 2, cell - 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.26)';
+      ctx.fillRect(bx + gx * cell + 1, by + gy * cell + 1, cell - 2, Math.max(1.5, cell * 0.2));
+      ctx.globalAlpha = 1;
+    };
+    const stack = [
+      ['#38bdf8','#38bdf8','#38bdf8','#38bdf8','#f59e0b','#f59e0b','#34d399','#34d399','#fb7185','#fb7185'],
+      ['#f97316','#f97316','#e879f9','#e879f9','#f59e0b','#f59e0b','#34d399','#34d399','#facc15','#fb7185'],
+      ['#f97316','#38bdf8','#e879f9','#34d399','#34d399','#fb7185',null,'#facc15','#facc15','#fb7185'],
+      ['#f97316','#38bdf8','#e879f9','#34d399',null,null,null,'#facc15','#38bdf8',null]
+    ];
+    const cyc = t % 4.2, clr = cyc > 3.25 && cyc < 3.85;
+    const fa = clr ? Math.max(0.2, Math.sin(((cyc - 3.25) / 0.6) * Math.PI * 5) * 0.5 + 0.5) : 1;
+    for (let s = 0; s < stack.length; s++) for (let c = 0; c < cols; c++) {
+      if (stack[s][c]) block(c, rows - 1 - s, clr && s === 0 ? '#fff7ed' : stack[s][c], clr && s === 0 ? fa : 1);
+    }
+    const pieces = [
+      { cells: [[0,0],[1,0],[2,0],[1,1]], col: '#e879f9', x: 3 },
+      { cells: [[0,0],[0,1],[1,1],[2,1]], col: '#f97316', x: 4 },
+      { cells: [[0,0],[1,0],[1,1],[2,1]], col: '#34d399', x: 3 }
+    ];
+    const p = pieces[Math.floor(t / 4.2) % 3], fr = Math.floor(Math.min(1, cyc / 3.2) * (rows - 5));
+    for (const [dx, dy] of p.cells) block(p.x + dx, rows - 5 + dy, p.col, 0.22);
+    if (!clr) for (const [dx, dy] of p.cells) block(p.x + dx, fr + dy, p.col, 1);
+  }
+
+  function draw2048(ctx, w, h, t) {
+    ctx.fillStyle = '#181410'; ctx.fillRect(0, 0, w, h);
+    const sz = Math.min(w * 0.72, h * 0.84), bx = (w - sz) * 0.5, by = (h - sz) * 0.5;
+    const gap = Math.max(3, sz * 0.04), cell = (sz - gap * 5) / 4;
+    ctx.fillStyle = '#2d251f'; rrPath(ctx, bx, by, sz, sz, 8); ctx.fill();
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      ctx.fillStyle = 'rgba(255,244,232,0.08)';
+      rrPath(ctx, bx + gap + c * (cell + gap), by + gap + r * (cell + gap), cell, cell, 4); ctx.fill();
+    }
+    const cols = { 2:'#efe4d7', 4:'#ead4b4', 8:'#f0a46e', 16:'#e58052', 32:'#d96342', 64:'#c84b31', 128:'#eab308', 256:'#f59e0b' };
+    const fg = { 2:'#3b3129', 4:'#3b3129', 128:'#1e160d', 256:'#1e160d' };
+    const step = Math.floor(t * 0.9) % 3, ease = 1 - Math.pow(1 - Math.min(1, ((t * 0.9) % 1) * 2.2), 3);
+    const sets = [
+      [{ v:2,r:0,c:0,er:0,ec:2 },{ v:16,r:1,c:0,er:1,ec:0 },{ v:64,r:1,c:2,er:1,ec:2 },{ v:8,r:2,c:1,er:2,ec:3 },{ v:256,r:3,c:3,er:3,ec:3 },{ v:4,r:3,c:0,er:3,ec:1 }],
+      [{ v:4,r:0,c:2,er:0,ec:2 },{ v:16,r:1,c:0,er:2,ec:0 },{ v:64,r:1,c:2,er:2,ec:2 },{ v:8,r:2,c:3,er:3,ec:3 },{ v:256,r:3,c:3,er:3,ec:3 },{ v:32,r:0,c:0,er:1,ec:0 }],
+      [{ v:4,r:0,c:2,er:0,ec:0 },{ v:128,r:2,c:2,er:2,ec:1 },{ v:16,r:1,c:0,er:1,ec:0 },{ v:256,r:3,c:3,er:3,ec:2 },{ v:8,r:3,c:1,er:3,ec:0 }]
+    ];
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const tile of sets[step]) {
+      const cr = tile.r + (tile.er - tile.r) * ease, cc = tile.c + (tile.ec - tile.c) * ease;
+      const px = bx + gap + cc * (cell + gap), py = by + gap + cr * (cell + gap);
+      ctx.fillStyle = cols[tile.v] || '#fbbf24'; rrPath(ctx, px, py, cell, cell, 4); ctx.fill();
+      ctx.fillStyle = fg[tile.v] || '#fff7ed';
+      ctx.font = `800 ${Math.max(8, Math.round(cell * (tile.v >= 100 ? 0.32 : 0.4)))}px "Bricolage Grotesque", sans-serif`;
+      ctx.fillText(String(tile.v), px + cell * 0.5, py + cell * 0.52);
+    }
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawWordle(ctx, w, h, t) {
+    ctx.fillStyle = '#121213'; ctx.fillRect(0, 0, w, h);
+    const words = [
+      { w:'CRANE', s:['m','m','n','m','h'] }, { w:'STALE', s:['n','m','n','m','h'] },
+      { w:'SHADE', s:['h','m','n','m','h'] }, { w:'SOLVE', s:['h','h','h','h','h'] }
+    ];
+    const rows = 4, cols = 5, gap = Math.max(3, Math.min(w, h) * 0.035);
+    const cell = Math.min((w * 0.68 - gap * 4) / cols, (h * 0.78 - gap * 3) / rows);
+    const ox = (w - (cols * cell + gap * 4)) * 0.5, oy = (h - (rows * cell + gap * 3)) * 0.5;
+    const prog = (t * 0.72) % (rows + 1.2);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const d = prog - (r + c * 0.14);
+      let fill = '#121213', stroke = '#3a3a3c', sy = 1;
+      if (d >= 0 && d < 0.3) {
+        const p = d / 0.3; sy = Math.max(0.08, Math.abs(Math.cos(p * Math.PI)));
+        if (p > 0.5) { fill = words[r].s[c] === 'h' ? '#538d4e' : words[r].s[c] === 'n' ? '#b59f3b' : '#3a3a3c'; stroke = fill; }
+      } else if (d >= 0.3) { fill = words[r].s[c] === 'h' ? '#538d4e' : words[r].s[c] === 'n' ? '#b59f3b' : '#3a3a3c'; stroke = fill; }
+      ctx.save(); ctx.translate(ox + c * (cell + gap) + cell * 0.5, oy + r * (cell + gap) + cell * 0.5); ctx.scale(1, sy);
+      ctx.fillStyle = fill; rrPath(ctx, -cell * 0.5, -cell * 0.5, cell, cell, 3); ctx.fill();
+      ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke();
+      if (prog > r - 0.15) {
+        ctx.fillStyle = '#fff7ed'; ctx.font = `700 ${Math.max(8, Math.round(cell * 0.52))}px "DM Sans", sans-serif`;
+        ctx.fillText(words[r].w[c], 0, 0.5);
+      }
+      ctx.restore();
+    }
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawGeoGuessr(ctx, w, h, t) {
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+    sky.addColorStop(0, '#2a4564'); sky.addColorStop(1, '#e8bc8f');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#384c60'; ctx.beginPath(); ctx.moveTo(0, h * 0.62);
+    for (let x = 0; x <= w + 20; x += 18) ctx.lineTo(x, h * 0.48 - Math.sin((x + t * 8) * 0.025) * h * 0.11);
+    ctx.lineTo(w, h * 0.65); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#324a35'; ctx.fillRect(0, h * 0.56, w, h * 0.44);
+    ctx.fillStyle = '#474340'; ctx.beginPath(); ctx.moveTo(w * 0.44, h * 0.56); ctx.lineTo(w * 0.56, h * 0.56);
+    ctx.lineTo(w * 0.86, h); ctx.lineTo(w * 0.14, h); ctx.closePath(); ctx.fill();
+    const mw = Math.min(w * 0.36, 90), mh = mw * 0.66, mx = w - mw - 10, my = h - mh - 10;
+    ctx.fillStyle = 'rgba(18,28,36,0.9)'; rrPath(ctx, mx, my, mw, mh, 6); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,240,224,0.4)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#5c8a68'; ctx.beginPath();
+    ctx.ellipse(mx + mw * 0.28, my + mh * 0.44, mw * 0.14, mh * 0.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(mx + mw * 0.62, my + mh * 0.4, mw * 0.15, mh * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+    const px = mx + mw * (0.3 + Math.sin(t * 0.8) * 0.14 + 0.14), py = my + mh * (0.4 + Math.cos(t * 0.6) * 0.12);
+    const p = (t * 0.6) % 1;
+    ctx.strokeStyle = `rgba(240,164,110,${1 - p})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, py, 3 + p * 11, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawSlowRoads(ctx, w, h, t) {
+    const hy = h * 0.46, sky = ctx.createLinearGradient(0, 0, 0, hy);
+    sky.addColorStop(0, '#1f2438'); sky.addColorStop(0.6, '#6e4948'); sky.addColorStop(1, '#f0a46e');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy + 2);
+    ctx.fillStyle = 'rgba(255,240,210,0.85)'; ctx.beginPath(); ctx.arc(w * 0.5 + Math.sin(t * 0.25) * 16, hy - h * 0.04, h * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2d2424'; ctx.fillRect(0, hy, w, h - hy);
+    const strips = 24, curve = Math.sin(t * 0.7) * w * 0.16;
+    for (let i = 0; i < strips; i++) {
+      const z1 = i / strips, z2 = (i + 1) / strips, y1 = hy + z1 * z1 * (h - hy), y2 = hy + z2 * z2 * (h - hy);
+      const cx1 = w * 0.5 + curve * Math.pow(1 - z1, 1.5), cx2 = w * 0.5 + curve * Math.pow(1 - z2, 1.5);
+      const rw1 = w * (0.015 + z1 * 0.42), rw2 = w * (0.015 + z2 * 0.42);
+      ctx.fillStyle = Math.floor(i - t * 14) % 2 === 0 ? '#2b2826' : '#23201e';
+      ctx.beginPath(); ctx.moveTo(cx1 - rw1, y1); ctx.lineTo(cx1 + rw1, y1); ctx.lineTo(cx2 + rw2, y2 + 1); ctx.lineTo(cx2 - rw2, y2 + 1); ctx.closePath(); ctx.fill();
+      if (Math.floor(i - t * 14) % 3 === 0) {
+        ctx.strokeStyle = 'rgba(255,244,224,0.82)'; ctx.lineWidth = Math.max(1, z2 * 2.5);
+        ctx.beginPath(); ctx.moveTo(cx1, y1); ctx.lineTo(cx2, y2); ctx.stroke();
+      }
+    }
+  }
+
+  function drawLichess(ctx, w, h, t) {
+    ctx.fillStyle = '#191714'; ctx.fillRect(0, 0, w, h);
+    const sz = Math.min(w * 0.72, h * 0.86), bx = (w - sz) * 0.5, by = (h - sz) * 0.5, sq = sz / 8;
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      ctx.fillStyle = (r + c) % 2 === 0 ? '#e8d7bc' : '#9c724c';
+      ctx.fillRect(bx + c * sq, by + r * sq, sq + 0.4, sq + 0.4);
+    }
+    const moves = [{ f:[6,4],to:[4,4] },{ f:[1,4],to:[3,4] },{ f:[7,6],to:[5,5] },{ f:[0,1],to:[2,2] }];
+    const idx = Math.floor((t % 4.8) / 1.2), frac = 1 - Math.pow(1 - Math.min(1, ((t % 1.2) / 0.45)), 3);
+    ctx.fillStyle = 'rgba(240,164,110,0.5)';
+    ctx.fillRect(bx + moves[idx].f[1] * sq, by + moves[idx].f[0] * sq, sq, sq);
+    ctx.fillRect(bx + moves[idx].to[1] * sq, by + moves[idx].to[0] * sq, sq, sq);
+    const pcs = [
+      { r:7,c:4,w:1,l:'K' },{ r:7,c:3,w:1,l:'Q' },{ r:7,c:5,w:1,l:'B' },{ r:6,c:4,w:1,l:'P' },{ r:7,c:6,w:1,l:'N' },
+      { r:0,c:4,w:0,l:'K' },{ r:0,c:3,w:0,l:'Q' },{ r:1,c:4,w:0,l:'P' },{ r:0,c:1,w:0,l:'N' }
+    ];
+    for (let i = 0; i <= idx; i++) {
+      const m = moves[i], k = i === idx ? frac : 1;
+      const p = pcs.find((q) => Math.round(q.r) === m.f[0] && Math.round(q.c) === m.f[1]);
+      if (p) { p.r = m.f[0] + (m.to[0] - m.f[0]) * k; p.c = m.f[1] + (m.to[1] - m.f[1]) * k; }
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const p of pcs) {
+      const px = bx + (p.c + 0.5) * sq, py = by + (p.r + 0.5) * sq;
+      ctx.fillStyle = p.w ? '#fffaf2' : '#1f1b18'; ctx.strokeStyle = p.w ? '#2f241c' : '#e8d7bc';
+      ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(px, py, sq * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = p.w ? '#2b2019' : '#f7ecdc';
+      ctx.font = `700 ${Math.max(8, Math.round(sq * 0.44))}px "Bricolage Grotesque", sans-serif`;
+      ctx.fillText(p.l, px, py + 0.5);
+    }
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawSandspiel(ctx, w, h, t) {
+    ctx.fillStyle = '#0e0c0a'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c89248'; ctx.beginPath(); ctx.moveTo(0, h);
+    for (let x = 0; x <= w; x += 10) ctx.lineTo(x, h * 0.72 + Math.sin(x * 0.032) * 12);
+    ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(56,189,248,0.75)'; ctx.beginPath(); ctx.moveTo(0, h * 0.8);
+    for (let x = 0; x <= w * 0.55; x += 8) ctx.lineTo(x, h * 0.79 + Math.sin(x * 0.08 + t * 4) * 2.5);
+    ctx.lineTo(w * 0.55, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    const ex = w * (0.3 + (Math.sin(t * 0.85) * 0.5 + 0.5) * 0.42), ey = h * 0.16;
+    for (let i = 0; i < 40; i++) {
+      const l = (t * 1.45 + i / 40) % 1;
+      ctx.fillStyle = i % 3 === 0 ? '#38bdf8' : i % 5 === 0 ? '#fb7185' : '#f2c16b';
+      ctx.fillRect(ex + Math.sin(i * 19.3) * 0.11 * w * l, ey + l * l * h * 0.68, 3, 3);
+    }
+  }
+
+  function drawQuickDraw(ctx, w, h, t) {
+    ctx.fillStyle = '#181817'; ctx.fillRect(0, 0, w, h);
+    const shapes = [
+      { label:'rocket', pts:[[0.5,0.16],[0.6,0.34],[0.6,0.62],[0.68,0.72],[0.5,0.78],[0.32,0.72],[0.4,0.62],[0.4,0.34],[0.5,0.16]] },
+      { label:'star', pts:[[0.5,0.16],[0.58,0.39],[0.82,0.39],[0.62,0.54],[0.7,0.78],[0.5,0.63],[0.3,0.78],[0.38,0.54],[0.18,0.39],[0.42,0.39],[0.5,0.16]] }
+    ];
+    const sh = shapes[Math.floor(t / 3.4) % shapes.length];
+    const prog = Math.min(1, (t % 3.4) / 2.3), segs = sh.pts.length - 1, es = prog * segs;
+    ctx.strokeStyle = '#fff7ed'; ctx.lineWidth = Math.max(2, Math.min(w, h) * 0.022);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    for (let i = 0; i < Math.min(segs, Math.floor(es) + 1); i++) {
+      const [x1, y1] = sh.pts[i], [x2, y2] = sh.pts[i + 1];
+      const f = i < Math.floor(es) ? 1 : es - Math.floor(es);
+      if (i === 0) ctx.moveTo(x1 * w, y1 * h);
+      ctx.lineTo((x1 + (x2 - x1) * f) * w, (y1 + (y2 - y1) * f) * h);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,247,237,0.72)';
+    ctx.font = `600 ${Math.max(9, Math.round(h * 0.09))}px "DM Sans", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(prog >= 0.85 ? `"I see ${sh.label}!"` : `Draw: ${sh.label}`, w * 0.5, h * 0.9);
+    ctx.textAlign = 'left';
+  }
+
+  function drawArcade(ctx, w, h, t) {
+    ctx.fillStyle = '#120f17'; ctx.fillRect(0, 0, w, h);
+    const cols = 7, rows = 3, pad = 8, bw = (w - pad * 2 - 24) / cols, bh = Math.max(6, h * 0.08);
+    const pal = ['#f0a46e','#d97757','#e8c49a'];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if ((r + c + Math.floor(t * 0.5)) % 9 === 0) continue;
+      ctx.fillStyle = pal[r % pal.length]; rrPath(ctx, pad + c * (bw + 4), pad + r * (bh + 4), bw, bh, 2); ctx.fill();
+    }
+    const bx = w * 0.5 + Math.sin(t * 2.15) * w * 0.36, by = h * 0.56 + Math.cos(t * 3.1) * h * 0.24;
+    ctx.fillStyle = '#fff7ed'; ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2); ctx.fill();
+    const pw = w * 0.24; ctx.fillStyle = '#f0a46e';
+    rrPath(ctx, Math.max(6, Math.min(w - pw - 6, bx - pw * 0.5)), h - 14, pw, 6, 3); ctx.fill();
+  }
+
+  function renderClip(ctx, clip, w, h, rawT, animCode) {
+    const t = Math.max(0, Number.isFinite(rawT) ? rawT : 0);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+    if (animCode && animCode.trim()) drawCustomAnim(ctx, animCode, w, h, t);
+    else if (clip === 'tetris') drawTetris(ctx, w, h, t);
+    else if (clip === '2048') draw2048(ctx, w, h, t);
+    else if (clip === 'wordle') drawWordle(ctx, w, h, t);
+    else if (clip === 'geoguessr') drawGeoGuessr(ctx, w, h, t);
+    else if (clip === 'slowroads') drawSlowRoads(ctx, w, h, t);
+    else if (clip === 'lichess') drawLichess(ctx, w, h, t);
+    else if (clip === 'sandspiel') drawSandspiel(ctx, w, h, t);
+    else if (clip === 'quickdraw') drawQuickDraw(ctx, w, h, t);
+    else if (clip === 'arcade') drawArcade(ctx, w, h, t);
+    else drawNoPreviewRainbow(ctx, w, h, t);
+    ctx.restore();
+  }
+
+  // Register inline <canvas data-clip="..."> previews for animation loop
+  const clipStart = performance.now();
+  let lastClipFrame = 0;
+  function paintAllClips(now) {
+    const tBase = paused ? 1.5 : (now - clipStart) / 1000;
+    const nodes = document.querySelectorAll('canvas[data-clip]');
+    for (const c of nodes) {
+      const r = c.getBoundingClientRect();
+      if (r.width < 20 || r.height < 20 || r.bottom < -40 || r.top > window.innerHeight + 40) continue;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const tw = Math.round(r.width * dpr), th = Math.round(r.height * dpr);
+      if (c.width !== tw || c.height !== th) { c.width = tw; c.height = th; }
+      const g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const animCode = c.dataset.gameId ? animById.get(c.dataset.gameId) : '';
+      renderClip(g, c.dataset.clip, r.width, r.height, tBase + Number(c.dataset.offset || 0), animCode);
+    }
+  }
+
+  // === COSMOS CANVAS WITH FLOATING MOVING GAMEPLAY CLIPS ===
+  const cosmos = document.getElementById('cosmos');
+  const cctx = cosmos.getContext('2d');
+  let cw = 0, ch = 0, smx = 0.5, smy = 0.5, px = 0.5, py = 0.5, tickT = 0;
+  let stars = [], floating = [];
+  const allPreviews = GAMES.map((g) => ({ clip: g.clip, anim: g.anim }));
+
+  function resizeCosmos() {
+    cw = window.innerWidth; ch = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    cosmos.width = Math.round(cw * dpr); cosmos.height = Math.round(ch * dpr);
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    stars = Array.from({ length: Math.min(180, Math.floor((cw * ch) / 6000)) }, () => ({
+      x: Math.random() * cw, y: Math.random() * ch, r: Math.random() * 1.4 + 0.3,
+      z: Math.random() * 0.85 + 0.15, a: Math.random() * 0.72 + 0.18, ph: Math.random() * Math.PI * 2
+    }));
+    const count = cw < 640 ? 7 : 11;
+    floating = Array.from({ length: count }, (_, i) => {
+      const p = allPreviews[i % Math.max(1, allPreviews.length)] || { clip: 'gradient', anim: '' };
+      return {
+        angle: (i / count) * Math.PI * 2, dist: 0.28 + (i / count) * 0.85,
+        speed: 0.0014 + Math.random() * 0.0008, w: cw < 640 ? 74 : 112,
+        clip: p.clip, anim: p.anim, offset: i * 1.3
+      };
+    });
+  }
+  resizeCosmos();
+  window.addEventListener('resize', resizeCosmos);
+  window.addEventListener('pointermove', (e) => {
+    px = e.clientX / Math.max(1, window.innerWidth);
+    py = e.clientY / Math.max(1, window.innerHeight);
+  }, { passive: true });
+
+  // === CAROUSEL STATE ===
+  const carouselEl = document.getElementById('carousel');
+  const stageEl = document.getElementById('stage');
+  const thumbEl = document.getElementById('thumb');
+  const leftEdge = document.getElementById('leftEdge');
+  const rightEdge = document.getElementById('rightEdge');
+  const heroTagline = document.getElementById('heroTagline');
+  const heroPlayBtn = document.getElementById('heroPlayBtn');
+  const heroInfoBtn = document.getElementById('heroInfoBtn');
+  const heroSaveBtn = document.getElementById('heroSaveBtn');
+  const launchFlash = document.getElementById('launchFlash');
+
+  const maxIdx = Math.max(0, popularAll.length - 1);
+  let pos = Math.min(2, maxIdx), vel = 0, targetPos = null, activeIdx = Math.round(pos);
+  let drag = { on:false, sx:0, sp:0, moved:0, lx:0, lt:0 }, suppressClick = false, launching = false, launchStart = 0;
+  let ptrInsideStage = false, ptrStageX = 0.5, isTouchPtr = false;
+
+  carouselEl.innerHTML = popularAll.map((g, i) => `
+    <div class="tile-wrap" data-idx="${i}">
+      <a class="tile-card" href="${g.url}" target="_blank" rel="noopener noreferrer" data-idx="${i}">
+        <canvas data-clip="${g.clip}" data-game-id="${g.id}" data-offset="${(i * 0.9).toFixed(2)}" aria-label="${g.name} preview"></canvas>
+        <div class="tile-scrim"></div>
+        <div class="tile-glass"></div>
+        <div class="tile-meta">
+          <div class="tile-kicker"><span>${g.genre}</span>${g.popularRank ? `<span aria-hidden="true">·</span><span style="font-family:var(--font-mono)">#${g.popularRank} Popular</span>` : ''}</div>
+          <div class="tile-name">${g.name}</div>
+        </div>
+      </a>
+      <div class="tile-caustic"></div>
+    </div>
+  `).join('');
+
+  const wraps = Array.from(carouselEl.querySelectorAll('.tile-wrap'));
+
+  function syncHeroControls() {
+    const g = popularAll[activeIdx];
+    if (!g) return;
+    document.getElementById('heroKicker').textContent = `Featured Game Portal · ${GAMES.length} Games · Live Previews`;
+    heroTagline.textContent = g.tagline;
+    heroPlayBtn.textContent = `Play ${g.name}`;
+    const isSaved = savedIds.includes(g.id);
+    heroSaveBtn.textContent = isSaved ? 'Saved' : 'Save';
+    heroSaveBtn.classList.toggle('active', isSaved);
+  }
+
+  function launchGame(game, withVortexIndex) {
+    recentIds = [game.id, ...recentIds.filter((id) => id !== game.id)].slice(0, 8);
+    writeIds(RECENT_KEY, recentIds);
+    renderLists();
+    if (typeof withVortexIndex === 'number' && !launching) {
+      launching = true; launchStart = performance.now();
+      playLaunch();
+      launchFlash.classList.remove('on'); void launchFlash.offsetWidth; launchFlash.classList.add('on');
+      wraps[withVortexIndex]?.classList.add('launch-selected');
+      setTimeout(() => {
+        const a = document.createElement('a'); a.href = game.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click();
+      }, 620);
+      setTimeout(() => {
+        launching = false; launchFlash.classList.remove('on');
+        wraps[withVortexIndex]?.classList.remove('launch-selected');
+      }, 1020);
+    } else {
+      const a = document.createElement('a'); a.href = game.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click();
+    }
+  }
+
+  carouselEl.addEventListener('click', (e) => {
+    const link = e.target.closest('a.tile-card');
+    if (!link) return;
+    e.preventDefault();
+    if (suppressClick) return;
+    const idx = Number(link.dataset.idx);
+    if (idx !== activeIdx) { targetPos = idx; return; }
+    launchGame(popularAll[idx], idx);
+  });
+  heroPlayBtn.addEventListener('click', () => { if (popularAll[activeIdx]) launchGame(popularAll[activeIdx], activeIdx); });
+  heroInfoBtn.addEventListener('click', () => { if (popularAll[activeIdx]) openGameModal(popularAll[activeIdx].id); });
+  heroSaveBtn.addEventListener('click', () => { if (popularAll[activeIdx]) toggleSave(popularAll[activeIdx].id); });
+
+  stageEl.addEventListener('pointerenter', () => { ptrInsideStage = true; });
+  stageEl.addEventListener('pointerleave', () => { ptrInsideStage = false; });
+  stageEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    drag = { on:true, sx:e.clientX, sp:pos, moved:0, lx:e.clientX, lt:performance.now() };
+    targetPos = null; stageEl.classList.add('grabbing');
+  });
+  stageEl.addEventListener('pointermove', (e) => {
+    ptrInsideStage = true;
+    isTouchPtr = e.pointerType === 'touch';
+    const r = stageEl.getBoundingClientRect();
+    if (r.width > 0) ptrStageX = (e.clientX - r.left) / r.width;
+  }, { passive: true });
+  stageEl.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
+      e.preventDefault();
+      targetPos = null;
+      vel = Math.max(-0.08, Math.min(0.08, vel + (e.deltaX || e.deltaY) * 0.0005));
+    }
+  }, { passive: false });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag.on) return;
+    const sp = window.innerWidth < 640 ? window.innerWidth * 0.78 : Math.min(390, Math.max(270, window.innerWidth * 0.29));
+    const dx = drag.sx - e.clientX; drag.moved = Math.max(drag.moved, Math.abs(dx));
+    const now = performance.now(), dt = Math.max(8, now - drag.lt);
+    vel = Math.max(-0.085, Math.min(0.085, ((drag.lx - e.clientX) / sp) * (16 / dt)));
+    drag.lx = e.clientX; drag.lt = now;
+    pos = Math.max(-0.2, Math.min(maxIdx + 0.2, drag.sp + dx / sp));
+  });
+  window.addEventListener('pointerup', () => {
+    if (!drag.on) return;
+    drag.on = false; stageEl.classList.remove('grabbing');
+    if (drag.moved > 10) { suppressClick = true; setTimeout(() => suppressClick = false, 90); }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === '/') { e.preventDefault(); document.getElementById('searchInput').focus(); return; }
+    if (e.key === 'Escape') closeModal();
+    if (window.scrollY > 420) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); targetPos = Math.min(maxIdx, (targetPos ?? activeIdx) + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); targetPos = Math.max(0, (targetPos ?? activeIdx) - 1); }
+  });
+
+  // === RENDER PORTAL SECTIONS ===
+  const genreBar = document.getElementById('genreBar');
+  const letterBar = document.getElementById('letterBar');
+  const popularContainer = document.getElementById('popularContainer');
+  const azContainer = document.getElementById('azContainer');
+  const savedContainer = document.getElementById('savedContainer');
+  const recentContainer = document.getElementById('recentContainer');
+  const resetBtn = document.getElementById('resetFiltersBtn');
+  const searchInput = document.getElementById('searchInput');
+  const searchClearBtn = document.getElementById('searchClearBtn');
+
+  function toggleSave(id) {
+    savedIds = savedIds.includes(id) ? savedIds.filter((x) => x !== id) : [id, ...savedIds];
+    writeIds(SAVED_KEY, savedIds);
+    document.getElementById('savedNavLink').textContent = savedIds.length ? `Saved (${savedIds.length})` : 'Saved';
+    syncHeroControls();
+    renderLists();
+    if (modalGameId === id) openGameModal(id);
+  }
+
+  function filteredGames() {
+    const q = query.trim().toLowerCase();
+    return GAMES.filter((g) => {
+      if (selectedGenre !== 'All' && g.genre !== selectedGenre) return false;
+      if (selectedLetter && getLetter(g.name) !== selectedLetter) return false;
+      if (q) {
+        const hay = `${g.name} ${g.genre} ${g.tagline} ${g.description}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderGenres() {
+    genreBar.innerHTML = genres.map((gn) =>
+      `<button type="button" class="genre-btn ${selectedGenre === gn ? 'active' : ''}" data-genre="${gn}">${gn}</button>`
+    ).join('');
+  }
+
+  function renderLetters() {
+    letterBar.innerHTML = `<button type="button" class="letter-btn ${selectedLetter === null ? 'active' : ''}" data-letter="">All</button>` +
+      ALPHABET.map((l) => {
+        const has = availableLetters.has(l);
+        return `<button type="button" class="letter-btn ${selectedLetter === l ? 'active' : ''}" data-letter="${l}" ${has ? '' : 'disabled'}>${l}</button>`;
+      }).join('');
+  }
+
+  function renderLists() {
+    const isFiltering = query.trim().length > 0 || selectedGenre !== 'All' || selectedLetter !== null;
+    resetBtn.style.display = isFiltering ? 'inline-block' : 'none';
+    resetBtn.textContent = `Reset filters (${filteredGames().length} shown)`;
+    searchClearBtn.classList.toggle('show', query.length > 0);
+
+    let mainList = filteredGames();
+    if (sortMode === 'az') mainList = sortAZ(mainList);
+    else if (sortMode === 'za') mainList = sortZA(mainList);
+    else if (sortMode === 'recent') {
+      const ord = new Map(recentIds.map((id, i) => [id, i]));
+      mainList = [...mainList].sort((a, b) => (ord.get(a.id) ?? Infinity) - (ord.get(b.id) ?? Infinity) || collator.compare(a.name, b.name));
+    } else mainList = sortPopular(mainList);
+
+    document.getElementById('popularKicker').textContent = isFiltering ? 'Filtered Catalog' : 'Most Played';
+    document.getElementById('popularTitle').textContent = isFiltering ? `${mainList.length} ${mainList.length === 1 ? 'Match' : 'Matches'}` : 'Popular';
+
+    if (mainList.length === 0) {
+      popularContainer.innerHTML = `<div class="empty-state"><h3>No matching games found</h3><p class="hero-tagline" style="margin:8px auto 16px">Try a different search or clear filters.</p><button type="button" class="btn-primary" id="emptyResetBtn">Show all games</button></div>`;
+      document.getElementById('emptyResetBtn')?.addEventListener('click', resetFilters);
+    } else {
+      popularContainer.innerHTML = `<div class="card-grid">${mainList.map((g, i) => {
+        const isSaved = savedIds.includes(g.id);
+        return `
+          <article class="game-card">
+            <a class="card-media" href="${g.url}" data-launch="${g.id}" aria-label="Play ${g.name}">
+              <canvas data-clip="${g.clip}" data-game-id="${g.id}" data-offset="${(i * 0.65).toFixed(2)}"></canvas>
+            </a>
+            <div class="card-body">
+              <div class="card-top">
+                <div style="min-width:0">
+                  <div class="card-meta">
+                    ${sortMode === 'popular' && !isFiltering && g.popularRank ? `<span class="card-rank">#${g.popularRank}</span><span aria-hidden="true">·</span>` : ''}
+                    <span>${g.genre}</span>
+                  </div>
+                  <h3 class="card-title">${g.name}</h3>
+                </div>
+                <button type="button" class="icon-btn ${isSaved ? 'saved' : ''}" data-save="${g.id}" aria-label="${isSaved ? 'Remove' : 'Save'} ${g.name}">${isSaved ? '&#9829;' : '&#9825;'}</button>
+              </div>
+              <p class="card-desc">${g.tagline}</p>
+              <div class="card-foot">
+                <button type="button" class="quiet-btn" data-info="${g.id}">Info</button>
+                <a class="btn-primary" href="${g.url}" data-launch="${g.id}" style="padding:7px 13px;font-size:0.78rem">Play &#8599;</a>
+              </div>
+            </div>
+          </article>`;
+      }).join('')}</div>`;
+    }
+
+    const groups = groupByLetter(isFiltering ? filteredGames() : GAMES);
+    azContainer.innerHTML = groups.map((gr) => `
+      <div class="az-group">
+        <div class="az-letter">${gr.letter}</div>
+        <div class="az-list">
+          ${gr.games.map((g, idx) => {
+            const isSaved = savedIds.includes(g.id);
+            return `
+              <div class="az-row">
+                <div class="az-left">
+                  <div class="az-thumb"><canvas data-clip="${g.clip}" data-game-id="${g.id}" data-offset="${(idx * 1.1).toFixed(2)}"></canvas></div>
+                  <div style="min-width:0">
+                    <h3 style="font-size:1rem;font-weight:700">${g.name}</h3>
+                    <div class="card-meta" style="margin-top:3px"><span>${g.genre}</span><span aria-hidden="true">·</span><span>${g.mode}</span>${g.sessionLength ? `<span aria-hidden="true">·</span><span>${g.sessionLength}</span>` : ''}</div>
+                  </div>
+                </div>
+                <div class="az-actions">
+                  <button type="button" class="icon-btn ${isSaved ? 'saved' : ''}" data-save="${g.id}" aria-label="${isSaved ? 'Remove' : 'Save'} ${g.name}">${isSaved ? '&#9829;' : '&#9825;'}</button>
+                  <button type="button" class="btn-ghost" data-info="${g.id}" style="padding:7px 12px;font-size:0.78rem">Info</button>
+                  <a class="btn-primary" href="${g.url}" data-launch="${g.id}" style="padding:7px 13px;font-size:0.78rem">Play &#8599;</a>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`).join('');
+
+    const savedList = GAMES.filter((g) => savedIds.includes(g.id));
+    savedContainer.innerHTML = savedList.length === 0
+      ? `<div class="shelf-empty">Tap the heart on any game to keep quick access to it here.</div>`
+      : `<div class="shelf-box">${savedList.map((g) => `
+          <div class="shelf-row">
+            <div><div style="font-family:var(--font-display);font-weight:700;font-size:0.95rem">${g.name}</div><div class="card-meta">${g.genre}</div></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button type="button" class="quiet-btn" data-save="${g.id}">Remove</button>
+              <a class="btn-primary" href="${g.url}" data-launch="${g.id}" style="padding:6px 12px;font-size:0.76rem">Play &#8599;</a>
+            </div>
+          </div>`).join('')}</div>`;
+
+    const byId = new Map(GAMES.map((g) => [g.id, g]));
+    const recentList = recentIds.map((id) => byId.get(id)).filter(Boolean);
+    recentContainer.innerHTML = recentList.length === 0
+      ? `<div class="shelf-empty">Games you launch from this hub will appear here automatically.</div>`
+      : `<div class="shelf-box">${recentList.map((g) => `
+          <div class="shelf-row">
+            <div><div style="font-family:var(--font-display);font-weight:700;font-size:0.95rem">${g.name}</div><div class="card-meta">${g.genre}</div></div>
+            <a class="btn-ghost" href="${g.url}" data-launch="${g.id}" style="padding:6px 12px;font-size:0.76rem">Replay &#8599;</a>
+          </div>`).join('')}</div>`;
+
+    document.getElementById('savedNavLink').textContent = savedIds.length ? `Saved (${savedIds.length})` : 'Saved';
+    paintAllClips(performance.now());
+  }
+
+  function resetFilters() {
+    query = ''; selectedGenre = 'All'; selectedLetter = null;
+    searchInput.value = '';
+    renderGenres(); renderLetters(); renderLists();
+  }
+
+  // Event delegation
+  document.addEventListener('click', (e) => {
+    const saveEl = e.target.closest('[data-save]');
+    if (saveEl) { toggleSave(saveEl.dataset.save); return; }
+    const infoEl = e.target.closest('[data-info]');
+    if (infoEl) { openGameModal(infoEl.dataset.info); return; }
+    const launchEl = e.target.closest('[data-launch]');
+    if (launchEl) {
+      e.preventDefault();
+      const g = GAMES.find((x) => x.id === launchEl.dataset.launch);
+      if (g) launchGame(g);
+      return;
+    }
+    const sortEl = e.target.closest('[data-sort]');
+    if (sortEl) {
+      sortMode = sortEl.dataset.sort;
+      document.querySelectorAll('[data-sort]').forEach((b) => b.classList.toggle('active', b === sortEl));
+      renderLists(); return;
+    }
+    const genreEl = e.target.closest('[data-genre]');
+    if (genreEl) { selectedGenre = genreEl.dataset.genre; renderGenres(); renderLists(); return; }
+    const letterEl = e.target.closest('[data-letter]');
+    if (letterEl && !letterEl.disabled) {
+      const l = letterEl.dataset.letter || null;
+      selectedLetter = l && selectedLetter === l ? null : l;
+      renderLetters(); renderLists();
+    }
+  });
+
+  searchInput.addEventListener('input', () => { query = searchInput.value; renderLists(); });
+  searchClearBtn.addEventListener('click', () => { query = ''; searchInput.value = ''; renderLists(); searchInput.focus(); });
+  resetBtn.addEventListener('click', resetFilters);
+  document.getElementById('pauseBtn').addEventListener('click', (e) => {
+    paused = !paused; e.currentTarget.textContent = paused ? 'Resume' : 'Pause'; e.currentTarget.setAttribute('aria-pressed', String(paused));
+  });
+  document.getElementById('muteBtn').addEventListener('click', (e) => {
+    muted = !muted; e.currentTarget.textContent = muted ? 'Sound Off' : 'Sound On'; e.currentTarget.setAttribute('aria-pressed', String(muted));
+  });
+
+  // === INFO MODAL ===
+  const infoModal = document.getElementById('infoModal');
+  const modalContent = document.getElementById('modalContent');
+  function closeModal() { infoModal.classList.remove('open'); modalGameId = null; }
+  function openGameModal(id) {
+    const g = GAMES.find((x) => x.id === id);
+    if (!g) return;
+    modalGameId = g.id;
+    const isSaved = savedIds.includes(g.id);
+    modalContent.innerHTML = `
+      <div class="modal-hero">
+        <canvas data-clip="${g.clip}" data-game-id="${g.id}" data-offset="0"></canvas>
+        <div class="tile-scrim"></div>
+        <div class="modal-hero-text">
+          <div class="card-meta" style="color:rgba(255,240,224,0.8)"><span>${g.genre}</span><span aria-hidden="true">·</span><span>${g.mode}</span>${g.sessionLength ? `<span aria-hidden="true">·</span><span>${g.sessionLength}</span>` : ''}</div>
+          <h2 id="modalHeading" style="font-size:1.85rem;font-weight:800;margin-top:4px">${g.name}</h2>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:0.95rem;line-height:1.6;color:var(--muted)">${g.description}</p>
+        <div class="info-box">
+          <div style="font-size:0.74rem;font-weight:600;color:var(--dim)">Controls</div>
+          <div style="margin-top:4px;font-size:0.9rem;color:var(--cream)">${g.controls}</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px">
+          <button type="button" class="btn-ghost ${isSaved ? 'active' : ''}" id="modalSaveBtn">${isSaved ? 'Saved' : 'Save to Favorites'}</button>
+          <button type="button" class="btn-primary" id="modalPlayBtn">Play ${g.name} &#8599;</button>
+        </div>
+      </div>`;
+    infoModal.classList.add('open');
+    paintAllClips(performance.now());
+    document.getElementById('modalSaveBtn').onclick = () => toggleSave(g.id);
+    document.getElementById('modalPlayBtn').onclick = () => launchGame(g);
+  }
+  function openPortalModal() {
+    modalGameId = null;
+    modalContent.innerHTML = `
+      <div class="modal-body" style="padding:28px">
+        <div style="padding-right:36px">
+          <p class="section-kicker" style="color:var(--accent)">Game Portal Guide</p>
+          <h2 id="modalHeading" style="font-size:1.75rem;font-weight:800;margin-top:4px">About This Portal</h2>
+          <p style="margin:8px 0 0;font-size:0.92rem;line-height:1.55;color:var(--muted)">A clean standalone game hub featuring ${GAMES.length} games, moving gameplay clips, Popular picks, search, favorites, and an automatic A–Z directory.</p>
+        </div>
+        <div class="info-grid">
+          <div class="info-box">
+            <div style="font-family:var(--font-display);font-weight:700;font-size:0.92rem">Shortcuts</div>
+            <div style="margin-top:8px;font-size:0.8rem;color:var(--muted);display:flex;flex-direction:column;gap:5px">
+              <div style="display:flex;justify-content:space-between"><span>Carousel</span><span style="font-family:var(--font-mono);color:var(--cream)">&larr; / &rarr;</span></div>
+              <div style="display:flex;justify-content:space-between"><span>Search</span><span style="font-family:var(--font-mono);color:var(--cream)">/</span></div>
+              <div style="display:flex;justify-content:space-between"><span>Close modal</span><span style="font-family:var(--font-mono);color:var(--cream)">Esc</span></div>
+            </div>
+          </div>
+          <div class="info-box">
+            <div style="font-family:var(--font-display);font-weight:700;font-size:0.92rem">Easy Editing</div>
+            <p style="margin:8px 0 0;font-size:0.8rem;line-height:1.5;color:var(--muted)">Inside <span style="font-family:var(--font-mono);color:var(--cream)">#game-table</span>, copy one <span style="font-family:var(--font-mono);color:var(--cream)">&lt;table class="game"&gt;</span> block and fill in <strong>name</strong>, <strong>description</strong>, <strong>info</strong>, <strong>link</strong>, and <strong>animation</strong> (from <span style="font-family:var(--font-mono);color:var(--cream)">home618animsoft.html</span>). Leave animation blank for the moving rainbow no-image placeholder.</p>
+          </div>
+        </div>
+      </div>`;
+    infoModal.classList.add('open');
+  }
+  document.getElementById('openPortalInfoBtn').addEventListener('click', openPortalModal);
+  document.getElementById('footerInfoBtn').addEventListener('click', openPortalModal);
+  document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+  infoModal.addEventListener('click', (e) => { if (e.target === infoModal) closeModal(); });
+
+  // Initial render
+  renderGenres();
+  renderLetters();
+  renderLists();
+  syncHeroControls();
+
+  // Main animation loop
+  function frame(now) {
+    if (!paused) tickT += 0.008;
+    smx += (px - smx) * 0.04; smy += (py - smy) * 0.04;
+
+    if (!launching) {
+      let lGlow = 0, rGlow = 0;
+      if (!drag.on) {
+        let aim = 0;
+        if (ptrInsideStage && !isTouchPtr) {
+          if (ptrStageX > 0.68 && pos < maxIdx + 0.08) {
+            const t = Math.min(1, (ptrStageX - 0.68) / 0.32);
+            aim = t * t * 0.02; rGlow = Math.min(1, t * 0.9); targetPos = null;
+          } else if (ptrStageX < 0.32 && pos > -0.08) {
+            const t = Math.min(1, (0.32 - ptrStageX) / 0.32);
+            aim = -t * t * 0.02; lGlow = Math.min(1, t * 0.9); targetPos = null;
+          }
+        }
+        if (aim !== 0) {
+          vel = Math.max(-0.045, Math.min(0.045, vel * 0.88 + aim * 0.34));
+        } else if (targetPos !== null) {
+          const diff = targetPos - pos;
+          vel = (vel + diff * 0.08) * 0.78;
+          if (Math.abs(diff) < 0.004 && Math.abs(vel) < 0.003) { pos = targetPos; vel = 0; targetPos = null; }
+        } else {
+          vel *= 0.86;
+          if (Math.abs(vel) < 0.018) vel = (vel + (Math.max(0, Math.min(maxIdx, Math.round(pos))) - pos) * 0.065) * 0.82;
+        }
+        pos = Math.max(-0.2, Math.min(maxIdx + 0.2, pos + vel));
+      }
+      leftEdge.style.opacity = lGlow.toFixed(2);
+      rightEdge.style.opacity = rGlow.toFixed(2);
+      const rounded = Math.max(0, Math.min(maxIdx, Math.round(pos)));
+      if (rounded !== activeIdx) { activeIdx = rounded; syncHeroControls(); playTick(); }
+      const sp = window.innerWidth < 640 ? window.innerWidth * 0.78 : Math.min(390, Math.max(270, window.innerWidth * 0.29));
+      wraps.forEach((el, i) => {
+        const diff = i - pos, abs = Math.abs(diff);
+        const tx = diff * sp + (abs > 0.001 ? Math.sign(diff) * Math.min(abs, 1) * 34 : 0);
+        const ty = Math.pow(Math.min(abs, 3), 1.3) * 7 + (i === rounded && !paused ? Math.sin(now * 0.0016) * 4 : 0);
+        const sc = Math.max(0.64, 1.1 - Math.min(abs, 2.5) * 0.22);
+        const op = abs > 2.8 ? 0 : Math.max(0.2, 1 - abs * 0.34);
+        const ry = Math.max(-28, Math.min(28, -diff * 16));
+        const bl = abs < 0.28 ? 0 : Math.min(2.4, (abs - 0.28) * 1.05);
+        el.style.transform = `perspective(1200px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotateY(${ry.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+        el.style.opacity = op.toFixed(3);
+        el.style.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : 'none';
+        el.style.zIndex = String(100 - Math.round(abs * 10));
+        el.classList.toggle('active', i === rounded);
+      });
+      if (popularAll.length > 0) {
+        thumbEl.style.width = `${(100 / popularAll.length).toFixed(2)}%`;
+        thumbEl.style.transform = `translateX(${(pos * 100).toFixed(2)}%)`;
+      }
+    }
+
+    // Cosmos black hole render
+    const lp = launching ? Math.min(1, (now - launchStart) / 620) : 0;
+    cctx.globalCompositeOperation = 'source-over';
+    cctx.fillStyle = '#060403'; cctx.fillRect(0, 0, cw, ch);
+    cctx.globalCompositeOperation = 'screen';
+    const base = Math.max(cw, ch);
+    [
+      { x: cw * 0.22, y: ch * 0.26, r: base * 0.48, c: '217,119,87', a: 0.22 },
+      { x: cw * 0.8, y: ch * 0.64, r: base * 0.46, c: '176,78,44', a: 0.2 },
+      { x: cw * 0.5, y: ch * 0.45, r: base * 0.38, c: '240,164,110', a: 0.18 + lp * 0.25 }
+    ].forEach((n) => {
+      const g = cctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r);
+      g.addColorStop(0, `rgba(${n.c},${n.a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      cctx.fillStyle = g; cctx.fillRect(0, 0, cw, ch);
+    });
+
+    const ecX = cw * 0.5 + (smx - 0.5) * -18, ecY = ch * 0.44 + (smy - 0.5) * -12;
+    const ecR = Math.min(cw * 0.36, ch * 0.34) * (1 + lp * 0.35), tilt = -0.17;
+    cctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 5; k++) {
+      const rx = ecR * (1.56 + k * 0.14), ry = ecR * (0.27 + k * 0.032);
+      cctx.beginPath();
+      for (let i = 0; i <= 72; i++) {
+        const a = (i / 72) * Math.PI * 2 + tickT * (0.14 - k * 0.02);
+        const lx = Math.cos(a) * rx, ly = Math.sin(a) * ry;
+        const x = lx * Math.cos(tilt) - ly * Math.sin(tilt) + ecX;
+        const y = lx * Math.sin(tilt) + ly * Math.cos(tilt) + ecY;
+        if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
+      }
+      cctx.lineWidth = k === 0 ? 2.5 : 1.1;
+      cctx.strokeStyle = k === 0 ? 'rgba(255,224,184,0.48)' : 'rgba(217,119,87,0.22)';
+      cctx.stroke();
+    }
+    cctx.globalCompositeOperation = 'source-over';
+    cctx.fillStyle = '#060302'; cctx.beginPath(); cctx.arc(ecX, ecY, ecR * 0.62, 0, Math.PI * 2); cctx.fill();
+    cctx.globalCompositeOperation = 'lighter';
+    cctx.strokeStyle = 'rgba(255,232,198,0.56)'; cctx.lineWidth = 2; cctx.beginPath(); cctx.arc(ecX, ecY, ecR * 0.62, 0, Math.PI * 2); cctx.stroke();
+
+    // Floating framed moving gameplay clips streaming inward
+    const maxReach = Math.hypot(cw, ch) * 0.54;
+    const elapsed = paused ? 1.5 : (now - clipStart) / 1000;
+    cctx.globalCompositeOperation = 'source-over';
+    for (const fc of floating) {
+      if (!paused) {
+        fc.dist -= fc.speed * (0.45 + 0.9 / Math.pow(Math.max(0.28, fc.dist), 1.15)) * (launching ? 1 + lp * lp * 6 : 1);
+        if (fc.dist < 0.2) { fc.dist = 1.08 + Math.random() * 0.14; fc.angle = Math.random() * Math.PI * 2; }
+      }
+      const x = ecX + Math.cos(fc.angle) * maxReach * fc.dist;
+      const y = ecY + Math.sin(fc.angle) * maxReach * fc.dist;
+      const sc = 0.42 + fc.dist * 0.68, w = fc.w * sc, h = w * 0.62;
+      const a = Math.max(0, Math.min(0.6, (1 - Math.max(0, (fc.dist - 0.94) / 0.28)) * Math.max(0, Math.min(1, (fc.dist - 0.2) / 0.22)) * 0.6));
+      if (a <= 0.04) continue;
+      cctx.save(); cctx.globalAlpha = a; rrPath(cctx, x - w * 0.5, y - h * 0.5, w, h, 7); cctx.clip();
+      cctx.translate(x - w * 0.5, y - h * 0.5);
+      renderClip(cctx, fc.clip, w, h, elapsed + fc.offset, fc.anim);
+      cctx.restore();
+      cctx.save(); cctx.globalAlpha = a; rrPath(cctx, x - w * 0.5, y - h * 0.5, w, h, 7);
+      cctx.strokeStyle = 'rgba(255,238,218,0.48)'; cctx.lineWidth = 1.2; cctx.stroke(); cctx.restore();
+    }
+
+    cctx.globalCompositeOperation = 'lighter';
+    for (const s of stars) {
+      const tw = 0.58 + 0.42 * Math.sin(tickT * 3 + s.ph);
+      cctx.fillStyle = `rgba(255,244,228,${(s.a * tw).toFixed(3)})`;
+      cctx.beginPath(); cctx.arc(s.x - (smx - 0.5) * 24 * s.z, s.y - (smy - 0.5) * 14 * s.z, s.r, 0, Math.PI * 2); cctx.fill();
+    }
+
+    // Inline card gameplay clips (~20fps for crisp low-CPU animation)
+    if (now - lastClipFrame >= 50) {
+      paintAllClips(now);
+      lastClipFrame = now;
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
