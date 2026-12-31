@@ -828,6 +828,22 @@
   @media (max-width: 600px) { .topbar-inner { gap: 10px; padding: 0 14px; } .brand { font-size: 0.95rem; } .nav-links { display: flex !important; gap: 11px; font-size: 0.8rem; } #openPortalInfoBtn { display: none; } }
   @media (max-width: 420px) { .nav-links a[href="#featured"] { display: none; } }
   @media (max-width: 360px) { .az-list { grid-template-columns: 1fr; } }
+
+  /* Layout polish */
+  .container { max-width: 1240px; }
+  .toolbar { border: 1px solid var(--line); border-radius: 20px; padding: 14px; background: rgba(22,15,12,0.92); }
+  .toolbar-bottom { min-width: 0; }
+  .genre-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 6px; min-width: 0; max-width: 100%; }
+  .genre-btn { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; }
+  .genre-btn.active { background: var(--accent); color: var(--accent-ink); }
+  .section-block { scroll-margin-top: 90px; }
+  .section-title { letter-spacing: -0.02em; }
+  .card-grid { gap: 18px; }
+  .game-card { border-radius: 18px; transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
+  .game-card:hover { transform: translateY(-5px); border-color: var(--accent); box-shadow: 0 14px 34px rgba(0,0,0,0.45); }
+  .az-list > * { transition: border-color 150ms ease, background 150ms ease; }
+  .az-list > *:hover { border-color: var(--accent); background: rgba(255,238,220,0.06); }
+  .hero-actions .btn-primary { padding: 13px 30px; font-size: 1rem; }
 </style>
 </head>
 <body>
@@ -852,47 +868,8 @@
     ==========================================================================
   -->
   <table id="game-table">
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Tetris</td></tr>
-        <tr><td>description</td><td>The timeless spatial puzzle game. Drop seven distinct shapes into a ten-column well, chain back-to-back Tetrises, and keep up as fall speed climbs.</td></tr>
-        <tr><td>info</td><td>Puzzle · Solo · Endless · 3–15 min</td></tr>
-        <tr><td>link</td><td>https://tetris.com/play-tetris</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>1</td></tr>
-        <tr><td>clip</td><td>tetris</td></tr>
-        <tr><td>tagline</td><td>Rotate falling tetrominoes and clear full lines before the stack hits the top.</td></tr>
-        <tr><td>controls</td><td>Arrow keys to move &amp; rotate · Space to hard drop · C to hold</td></tr>
-      </table>
-    </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>2048</td></tr>
-        <tr><td>description</td><td>Every swipe shifts the entire board in one direction. Combine matching tiles toward 2048 and beyond before the board locks up.</td></tr>
-        <tr><td>info</td><td>Puzzle · Solo · Score Chase · 2–10 min</td></tr>
-        <tr><td>link</td><td>https://play2048.co/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>4</td></tr>
-        <tr><td>clip</td><td>2048</td></tr>
-        <tr><td>tagline</td><td>Slide numbered tiles across a 4×4 grid to merge matching powers of two.</td></tr>
-        <tr><td>controls</td><td>Arrow keys, WASD, or swipe in any direction</td></tr>
-      </table>
-    </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Wordle</td></tr>
-        <tr><td>description</td><td>A crisp daily deduction challenge. Each guess lights exact matches green, misplaced letters amber, and misses slate.</td></tr>
-        <tr><td>info</td><td>Word · Solo · Daily · 2–5 min</td></tr>
-        <tr><td>link</td><td>https://www.nytimes.com/games/wordle/index.html</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>2</td></tr>
-        <tr><td>clip</td><td>wordle</td></tr>
-        <tr><td>tagline</td><td>Crack a hidden five-letter word in six tries using color tile feedback.</td></tr>
-        <tr><td>controls</td><td>Type letters on keyboard · Enter to submit · Backspace to erase</td></tr>
-      </table>
-    </td></tr>
     <tr><td>
       <table class="game">
         <tr><td>name</td><td>H.618A.S.</td></tr>
@@ -913,15 +890,6 @@
       </table>
     </td></tr>
 
-        <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>NTi AI</td></tr>
-        <tr><td>description</td><td>Launch NTi AI directly from this portal.</td></tr>
-        <tr><td>info</td><td>AI</td></tr>
-        <tr><td>link</td><td>https://www.newtabinc.com/nti-ai-assistant/</td></tr>
-        <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZjBhNDZlIiwiI2MwODRmYyIsIiNmZmY1ZTkiXSwiZnJhbWVzIjpbIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTMuNGMuN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTMuNGMuN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2EuNGMzLmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hOC5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiODEuNGMzNi43YTMuNGMuN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2EuNGMzLmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hMy40Yy5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIiwiMTIxLjdhMy40Yy43YjIuM2FjYWNhOC5iY2JjM2IyLjNhY2FjYS40YzMuYmNiYzNiMi43YTguN2IyLmEuYS5hLmEzLjRjLmIuYi5iLmIyLmEuYS5hLmE4LmIuYi5iLmI5Ny4iLCIxMjEuN2E4LjdiMi4zYWNhY2E4LmJjYmMzYjIuM2FjYWNhLjRjMy5iY2JjM2IyLjdhOC43YjIuYS5hLmEuYTMuNGMuYi5iLmIuYjIuYS5hLmEuYTguYi5iLmIuYjk3LiIsIjEyMS43YTguN2IyLjNhY2FjYTguYmNiYzNiMi4zYWNhY2E4LmJjYmMzYjIuN2E4LjdiMi5hLmEuYS5hMy40Yy5iLmIuYi5iMi5hLmEuYS5hOC5iLmIuYi5iOTcuIl19</td></tr>
-      </table>
-    </td></tr>
 
         <tr><td>
       <table class="game">
@@ -943,19 +911,6 @@
       </table>
     </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>GeoGuessr</td></tr>
-        <tr><td>description</td><td>Read road signs, architecture, vegetation, and sunlight angles to deduce where in the world you landed.</td></tr>
-        <tr><td>info</td><td>Exploration · Solo &amp; Multiplayer · 5–20 min</td></tr>
-        <tr><td>link</td><td>https://www.geoguessr.com/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>3</td></tr>
-        <tr><td>clip</td><td>geoguessr</td></tr>
-        <tr><td>tagline</td><td>Drop into street views worldwide and pinpoint your exact location on the map.</td></tr>
-        <tr><td>controls</td><td>Drag to look · Click arrows to move · Click map to place pin</td></tr>
-      </table>
-    </td></tr>
 
     <tr><td>
       <table class="game">
@@ -967,19 +922,6 @@
       </table>
     </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Slow Roads</td></tr>
-        <tr><td>description</td><td>A calm driving sandbox rendered right in the browser with switchable terrain, weather, and golden-hour lighting.</td></tr>
-        <tr><td>info</td><td>Relaxing · Solo · Endless · 5–30 min</td></tr>
-        <tr><td>link</td><td>https://slowroads.io/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>5</td></tr>
-        <tr><td>clip</td><td>slowroads</td></tr>
-        <tr><td>tagline</td><td>Cruise an endless procedurally generated scenic highway at your own pace.</td></tr>
-        <tr><td>controls</td><td>WASD or Arrow keys to steer · F for cruise control · R to reset</td></tr>
-      </table>
-    </td></tr>
 
     <tr><td>
       <table class="game">
@@ -991,33 +933,7 @@
       </table>
     </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Lichess</td></tr>
-        <tr><td>description</td><td>Open-source chess featuring bullet, blitz, rapid, and classical formats plus full engine analysis and tactical puzzles.</td></tr>
-        <tr><td>info</td><td>Strategy · Solo &amp; Multiplayer · 5–30 min</td></tr>
-        <tr><td>link</td><td>https://lichess.org/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>6</td></tr>
-        <tr><td>clip</td><td>lichess</td></tr>
-        <tr><td>tagline</td><td>Play fast, ad-free chess against players worldwide, bots, or daily puzzles.</td></tr>
-        <tr><td>controls</td><td>Click or drag pieces to move · Right-click to draw arrows</td></tr>
-      </table>
-    </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Sandspiel</td></tr>
-        <tr><td>description</td><td>A tactile cellular-physics toy where every element reacts organically with its neighbors.</td></tr>
-        <tr><td>info</td><td>Creative · Solo · Sandbox · 3–20 min</td></tr>
-        <tr><td>link</td><td>https://sandspiel.club/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>7</td></tr>
-        <tr><td>clip</td><td>sandspiel</td></tr>
-        <tr><td>tagline</td><td>Paint with falling sand, water, fire, seeds, and acid to build tiny worlds.</td></tr>
-        <tr><td>controls</td><td>Left-click &amp; drag to paint · Select elements from toolbar</td></tr>
-      </table>
-    </td></tr>
 
    
 
@@ -1031,19 +947,6 @@
       </table>
     </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Quick, Draw!</td></tr>
-        <tr><td>description</td><td>Six rapid-fire drawing prompts challenge how fast you can capture recognizable silhouettes.</td></tr>
-        <tr><td>info</td><td>Creative · Solo · 20s Rounds · 2–5 min</td></tr>
-        <tr><td>link</td><td>https://quickdraw.withgoogle.com/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-        <tr><td>popular</td><td>8</td></tr>
-        <tr><td>clip</td><td>quickdraw</td></tr>
-        <tr><td>tagline</td><td>Sketch everyday objects in twenty seconds while a classifier guesses them live.</td></tr>
-        <tr><td>controls</td><td>Mouse or touch drag to draw · Click eraser or skip anytime</td></tr>
-      </table>
-    </td></tr>
 
 <table class="game">
 <tr><td>name</td><td>Clod AI</td></tr>
@@ -1902,25 +1805,7 @@
       </table>
     </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Do Not Press</td></tr>
-        <tr><td>description</td><td>A secret button you are told not to press.</td></tr>
-        <tr><td>info</td><td>Game · Clicker</td></tr>
-        <tr><td>link</td><td>https://www.newtabinc.com/do-not-press/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-      </table>
-    </td></tr>
 
-    <tr><td>
-      <table class="game">
-        <tr><td>name</td><td>Goodle</td></tr>
-        <tr><td>description</td><td>A search page in the style of a famous one.</td></tr>
-        <tr><td>info</td><td>Parody · Tool</td></tr>
-        <tr><td>link</td><td>https://www.newtabinc.com/goodle/</td></tr>
-        <tr><td>animation</td><td></td></tr>
-      </table>
-    </td></tr>
 
     <tr><td>
       <table class="game">
@@ -2539,7 +2424,7 @@ setTimeout(endIntro,10000);
               <p class="section-kicker" id="popularKicker">Most Played</p>
               <h2 class="section-title" id="popularTitle">Popular</h2>
             </div>
-            <p class="section-note">Live animated clips · Click Info for controls</p>
+            <p class="section-note">Click any game to play</p>
           </div>
           <div id="popularContainer"></div>
         </section>
@@ -2547,10 +2432,10 @@ setTimeout(endIntro,10000);
         <section id="directory" class="section-block section-divider">
           <div class="section-head">
             <div>
-              <p class="section-kicker">Auto-Sorted Alphabetically</p>
+              <p class="section-kicker">All Games</p>
               <h2 class="section-title">A–Z Directory</h2>
             </div>
-            <p class="section-note">Automatically sorted no matter how you enter names in code</p>
+            <p class="section-note">Pick a letter to jump</p>
           </div>
           <div class="letter-bar" id="letterBar" role="group" aria-label="Filter directory by first letter"></div>
           <div class="az-groups" id="azContainer"></div>
@@ -2592,6 +2477,7 @@ setTimeout(endIntro,10000);
     </div>
   </div>
 
+<script src="/sfx.js"></script>
 <script>
 (() => {
   const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -2741,57 +2627,16 @@ setTimeout(endIntro,10000);
     ctx.moveTo(w - m - arm, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - arm);
     ctx.stroke();
 
-    // Centered minimal "no image" icon (frame + mountains + sun + slash)
-    const showLabel = w >= 135 && h >= 78;
-    const iconSize = Math.max(16, Math.min(w * 0.16, h * 0.34, 42));
-    const iw = iconSize * 1.28;
-    const ih = iconSize * 0.94;
-    const iy = showLabel ? cy - ih * 0.68 : cy - ih * 0.5;
-    const ix = cx - iw * 0.5;
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 250, 245, 0.92)';
-    ctx.fillStyle = 'rgba(10, 8, 12, 0.36)';
-    ctx.lineWidth = Math.max(1.5, iconSize * 0.075);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    rrPath(ctx, ix, iy, iw, ih, Math.max(3, iconSize * 0.14));
-    ctx.fill();
-    ctx.stroke();
-
-    // Tiny mountain silhouette + sun dot
-    ctx.beginPath();
-    ctx.moveTo(ix + iw * 0.14, iy + ih * 0.8);
-    ctx.lineTo(ix + iw * 0.4, iy + ih * 0.46);
-    ctx.lineTo(ix + iw * 0.58, iy + ih * 0.66);
-    ctx.lineTo(ix + iw * 0.74, iy + ih * 0.42);
-    ctx.lineTo(ix + iw * 0.88, iy + ih * 0.8);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255, 250, 245, 0.9)';
-    ctx.beginPath();
-    ctx.arc(ix + iw * 0.3, iy + ih * 0.28, Math.max(1.4, iconSize * 0.08), 0, Math.PI * 2);
-    ctx.fill();
-
-    // Clean diagonal slash through the image icon
-    ctx.strokeStyle = 'rgba(255, 250, 245, 0.95)';
-    ctx.lineWidth = Math.max(1.8, iconSize * 0.085);
-    ctx.beginPath();
-    ctx.moveTo(ix - iw * 0.06, iy + ih * 1.06);
-    ctx.lineTo(ix + iw * 1.06, iy - ih * 0.06);
-    ctx.stroke();
-
-    // Optional label on medium & large cards
-    if (showLabel) {
-      const fs = Math.max(9, Math.min(12, Math.round(h * 0.078)));
-      ctx.font = `700 ${fs}px "JetBrains Mono", ui-monospace, monospace`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = 'rgba(255, 250, 245, 0.92)';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 4;
-      ctx.fillText('NO IMAGE', cx, iy + ih + Math.max(6, h * 0.045));
-    }
+    // Game initials instead of an empty picture
+    const words = (coverName || 'NTi').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/);
+    const initials = (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+    ctx.fillStyle = 'rgba(13, 9, 8, 0.38)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff5ea';
+    ctx.font = `800 ${Math.round(Math.min(w * 0.3, h * 0.46))}px "Bricolage Grotesque", system-ui, sans-serif`;
+    ctx.fillText(initials, cx, cy + Math.sin(t * 1.6) * h * 0.025);
     ctx.restore();
   }
   function drawCustomAnim(ctx, animCode, w, h, t) {
@@ -2841,7 +2686,7 @@ setTimeout(endIntro,10000);
   function safeGameUrl(raw) {
     const s = (raw || '').trim();
     const own = s.match(/^https?:\/\/(?:www\.)?newtabinc\.com\/([a-z0-9_-]+)\/?$/i);
-    if (own) return `/games/${({ page_1: 'untitled', page_2: 'untitled-2', page_3: 'untitled-3', 'dont-be-like-granny': 'don-t-be-like-granny', 'five-nights-at-zofreds': 'five-nights-at-zofred-s', 'five-nights-at-zondies': 'five-nights-at-zondie-s', 'squario-mario-nintendo-pls-dont-ban': 'squario-mario-nintendo-pls-don-t-ban', splakaplakatoon: 'splatpen-3d' })[own[1]] || own[1]}.html`;
+    if (own) return `/play.html?g=${({ page_1: 'untitled', page_2: 'untitled-2', page_3: 'untitled-3', 'dont-be-like-granny': 'don-t-be-like-granny', 'five-nights-at-zofreds': 'five-nights-at-zofred-s', 'five-nights-at-zondies': 'five-nights-at-zondie-s', 'squario-mario-nintendo-pls-dont-ban': 'squario-mario-nintendo-pls-don-t-ban', splakaplakatoon: 'splatpen-3d' })[own[1]] || own[1]}`;
     if (/^https?:\/\//i.test(s)) return s;
     return '#';
   }
@@ -2873,7 +2718,7 @@ setTimeout(endIntro,10000);
     const tagline = fields.tagline || (description.length <= 110 ? description : infoText || `Jump straight into ${name}.`);
 
     return {
-      id: fields.id || `${slugify(name)}-${idx}`,
+      id: fields.id || slugify(name),
       name,
       url,
       genre,
@@ -2913,7 +2758,15 @@ setTimeout(endIntro,10000);
       controls: a.getAttribute('data-controls') || 'Mouse or keyboard controls inside the game window'
     });
   });
+  // A game pasted twice is only listed once
+  const seenUrls = new Set();
+  for (let i = 0; i < GAMES.length; i++) {
+    if (seenUrls.has(GAMES[i].url)) GAMES.splice(i--, 1);
+    else seenUrls.add(GAMES[i].url);
+  }
   const animById = new Map(GAMES.map((g) => [g.id, g.anim]));
+  const nameById = new Map(GAMES.map((g) => [g.id, g.name]));
+  let coverName = '';
 
   function sortAZ(list) {
     return [...list].sort((a, b) => collator.compare(a.name.trim(), b.name.trim()));
@@ -2941,6 +2794,8 @@ setTimeout(endIntro,10000);
   }
 
   // App state
+  const FEATURED = ['ntitube','emoji-kong','mafia','5d-chess','weblox','pinball','retro-kart','space-shooter','zondie-survival','driving-simulator-3d','motionforge','minecraft-alpha','tag','parkour'];
+  FEATURED.forEach((slug, i) => { const g = GAMES.find((x) => x.url === `/play.html?g=${slug}`); if (g) g.popularRank = i + 1; });
   const popularAll = sortPopular(GAMES).slice(0, 14);
   const availableLetters = new Set(GAMES.map((g) => getLetter(g.name)));
   const genres = ['All', ...Array.from(new Set(GAMES.map((g) => g.genre))).sort((a, b) => collator.compare(a, b))];
@@ -2953,6 +2808,7 @@ setTimeout(endIntro,10000);
   let selectedLetter = null;
   let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let muted = false;
+  try { muted = localStorage.getItem('ntiMuted') === '1'; } catch {}
   let modalGameId = null;
 
   // Web Audio effects
@@ -3251,6 +3107,7 @@ setTimeout(endIntro,10000);
       const g = c.getContext('2d');
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       const animCode = c.dataset.gameId ? animById.get(c.dataset.gameId) : '';
+      coverName = nameById.get(c.dataset.gameId) || '';
       renderClip(g, c.dataset.clip, r.width, r.height, tBase + Number(c.dataset.offset || 0), animCode);
     }
   }
@@ -3307,7 +3164,7 @@ setTimeout(endIntro,10000);
 
   carouselEl.innerHTML = popularAll.map((g, i) => `
     <div class="tile-wrap" data-idx="${i}">
-      <a class="tile-card" href="${g.url}" target="_blank" rel="noopener noreferrer" data-idx="${i}">
+      <a class="tile-card" href="${g.url}" data-idx="${i}">
         <canvas data-clip="${g.clip}" data-game-id="${g.id}" data-offset="${(i * 0.9).toFixed(2)}" aria-label="${g.name} preview"></canvas>
         <div class="tile-scrim"></div>
         <div class="tile-glass"></div>
@@ -3343,14 +3200,14 @@ setTimeout(endIntro,10000);
       launchFlash.classList.remove('on'); void launchFlash.offsetWidth; launchFlash.classList.add('on');
       wraps[withVortexIndex]?.classList.add('launch-selected');
       setTimeout(() => {
-        const a = document.createElement('a'); a.href = game.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click();
+        window.location.href = game.url;
       }, 620);
       setTimeout(() => {
         launching = false; launchFlash.classList.remove('on');
         wraps[withVortexIndex]?.classList.remove('launch-selected');
       }, 1020);
     } else {
-      const a = document.createElement('a'); a.href = game.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click();
+      window.location.href = game.url;
     }
   }
 
@@ -3602,8 +3459,14 @@ setTimeout(endIntro,10000);
     paused = !paused; e.currentTarget.textContent = paused ? 'Resume' : 'Pause'; e.currentTarget.setAttribute('aria-pressed', String(paused));
   });
   document.getElementById('muteBtn').addEventListener('click', (e) => {
-    muted = !muted; e.currentTarget.textContent = muted ? 'Sound Off' : 'Sound On'; e.currentTarget.setAttribute('aria-pressed', String(muted));
+    muted = !muted; try { localStorage.setItem('ntiMuted', muted ? '1' : '0'); } catch {}
+    e.currentTarget.textContent = muted ? 'Sound Off' : 'Sound On'; e.currentTarget.setAttribute('aria-pressed', String(muted));
+    if (!muted) window.NTISfx?.click();
   });
+
+  if (muted) { const m = document.getElementById('muteBtn'); m.textContent = 'Sound Off'; m.setAttribute('aria-pressed', 'true'); }
+  // Coming back with the browser's Back button: clear the launch effect
+  window.addEventListener('pageshow', () => { launching = false; launchFlash.classList.remove('on'); wraps.forEach((w) => w.classList.remove('launch-selected')); });
 
   // === INFO MODAL ===
   const infoModal = document.getElementById('infoModal');
