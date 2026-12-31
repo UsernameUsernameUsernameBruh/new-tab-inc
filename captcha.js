@@ -1,12 +1,10 @@
 // The "I am not a robot" box by New Tab Industries. Just for fun: it protects nothing and sends nothing.
 // Wiggle the mouse (or a finger) in curls before ticking it and you are in. Move straight, or not at all,
 // and you get a "find our mascot" puzzle. After 5 misses there is a Skip button.
-// It shows on every visit and reload, and half the time when you come back from a game.
+// It shows once per browser: after you pass (or skip) it, it stays away.
 // Even a curly mover gets the puzzle now and then.
 (function () {
-  const nav = performance.getEntriesByType('navigation')[0];
-  const comingBack = (nav && nav.type === 'back_forward') || (nav && nav.type === 'navigate' && document.referrer.startsWith(location.origin + '/'));
-  try { if (comingBack && sessionStorage.getItem('ntiHuman') && Math.random() < 0.5) return; } catch (e) { /* storage blocked: just show it */ }
+  try { if (localStorage.getItem('ntiHuman')) return; } catch (e) { /* storage blocked: just show it */ }
 
   const O = '#ff7a2f', NS = 'http://www.w3.org/2000/svg';
   const css = document.createElement('style');
@@ -151,7 +149,7 @@
   })();
 
   function done() {
-    try { sessionStorage.setItem('ntiHuman', '1'); } catch (e) { /* not remembered */ }
+    try { localStorage.setItem('ntiHuman', '1'); } catch (e) { /* not remembered */ }
     removeEventListener('keydown', keys, true);
     root.style.overflow = was;
     gate.classList.add('gone');

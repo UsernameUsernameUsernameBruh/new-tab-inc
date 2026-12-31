@@ -981,7 +981,7 @@
 </td></tr>
     <tr><td>
       <table class="game">
-        <tr><td>name</td><td>Lemon adventure</td></tr>
+        <tr><td>name</td><td>Lemon Saucer 3D</td></tr>
         <tr><td>description</td><td>Steal, sell, earn: cows!</td></tr>
         <tr><td>info</td><td>Steal cows!</td></tr>
         <tr><td>link</td><td>https://www.newtabinc.com/lemon-adventure/</td></tr>
@@ -1390,7 +1390,7 @@
 
     <tr><td>
       <table class="game">
-        <tr><td>name</td><td>Press the Butin</td></tr>
+        <tr><td>name</td><td>The Impossible Button</td></tr>
         <tr><td>description</td><td>Try to beat the impossible button.</td></tr>
         <tr><td>info</td><td>Game · Clicker</td></tr>
         <tr><td>link</td><td>https://www.newtabinc.com/press-the-butin/</td></tr>
@@ -2335,7 +2335,7 @@
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <div class="vignette" aria-hidden="true"></div>
   <canvas id="ntiIntro" aria-hidden="true" title="Click to skip" style="position:fixed;inset:0;width:100%;height:100%;z-index:1000;cursor:pointer;display:none"></canvas>
-<script src="/captcha.js?v=3"></script>
+<script src="/captcha.js?v=4"></script>
 <script>
 (()=>{
 const ic=document.getElementById('ntiIntro');
@@ -2827,7 +2827,7 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
   }
 
   // App state
-  const FEATURED = ['ntitube','emoji-kong','mafia','5d-chess','weblox','pinball','retro-kart','space-shooter','zondie-survival','driving-simulator-3d','motionforge','minecraft-alpha','tag','parkour'];
+  const FEATURED = ['ntitube','press-the-butin','mafia','5d-chess','weblox','pinball','silicon-scope','space-shooter','zondie-survival','driving-simulator-3d','motionforge','lemon-adventure','tag','parkour'];
   FEATURED.forEach((slug, i) => { const g = GAMES.find((x) => x.url === `/play.html?g=${slug}`); if (g) g.popularRank = i + 1; });
   const popularAll = sortPopular(GAMES).slice(0, 14);
   const availableLetters = new Set(GAMES.map((g) => getLetter(g.name)));
