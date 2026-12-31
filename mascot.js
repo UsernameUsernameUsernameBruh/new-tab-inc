@@ -155,30 +155,71 @@ function pullJumper(svg) {
 
   const shape = () => { const r = svg.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.47, w: r.width }; };
 
-  // Pieces dropped on the search bar stay there, each as a little logo with its own face.
-  const bar = () => document.querySelector('.topbar .search-box input');
-  let faces = 0;
-  const nearBar = (x, y) => { const b = bar() && bar().getBoundingClientRect(); return !!b && x > b.left - 50 && x < b.right + 50 && y < b.bottom + 60; };
-  const seat = (p, b) => ({ x: b.left + 16 + p.fx * (b.width - 32), y: b.top - p.r + 5 });
-  const landedAt = (x, y) => pieces.find((p) => p.landed && Math.hypot(x - p.x, y - p.y) < p.r + 6);
+  // Pieces dropped on the search bar stay as bricks that snap onto it and onto each other.
+  // A brick's place is a grid cell: col counts from the bar's left end, row from its top edge.
+  const S = 30;
+  const bar = () => document.getElementById('searchInput');
+  const seated = () => pieces.filter((p) => p.landed);
+  const seat = (p, b) => ({ x: b.left + (p.col + 0.5) * S, y: b.top - (p.row + 0.5) * S });
+  const landedAt = (x, y) => pieces.find((p) => p.landed && Math.abs(x - p.x) <= S / 2 && Math.abs(y - p.y) <= S / 2);
   const run = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
+  const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-  function land(p) {
-    const b = bar().getBoundingClientRect(), span = b.width - 32, gap = 34 / span;
-    const taken = pieces.filter((q) => q !== p && q.landed).map((q) => q.fx);
-    let want = Math.max(0, Math.min(1, (p.x - b.left - 16) / span)), best = want;
-    for (let i = 0; i < 60; i++) {
-      const c = want + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * gap * 0.5;
-      if (c >= 0 && c <= 1 && taken.every((t) => Math.abs(t - c) >= gap)) { best = c; break; }
+  // the free cell nearest the drop: on the bar itself, or touching a brick that is already there
+  function spot(x, y) {
+    if (!bar()) return null;
+    const b = bar().getBoundingClientRect(), used = new Set(seated().map((q) => q.col + ',' + q.row)), cells = [];
+    for (let c = 0; c < Math.floor(b.width / S); c++) cells.push([c, 0]);
+    seated().forEach((q) => NEXT.forEach(([dc, dr]) => { if (q.row + dr >= 0) cells.push([q.col + dc, q.row + dr]); }));
+    let best = null, near = 56;
+    cells.forEach(([col, row]) => {
+      const at = seat({ col, row }, b), d = Math.hypot(x - at.x, y - at.y);
+      if (!used.has(col + ',' + row) && d < near && at.x > S / 2 && at.x < document.documentElement.clientWidth - S / 2) { best = { col, row }; near = d; }
+    });
+    return best;
+  }
+  function land(p, at) {
+    Object.assign(p, at, { landed: true, stuck: false, t: 0, tail: [] });
+    if (seated().length > 30) { seated()[0].landed = false; settle(); } // the oldest one goes home
+  }
+  // bricks that no longer connect down to the bar flow back to him
+  function settle() {
+    const all = seated(), held = new Set(), b = bar().getBoundingClientRect(), cols = Math.floor(b.width / S);
+    const queue = all.filter((q) => q.row === 0 && q.col >= 0 && q.col < cols);
+    queue.forEach((q) => held.add(q));
+    while (queue.length) {
+      const q = queue.pop();
+      all.forEach((o) => { if (!held.has(o) && Math.abs(o.col - q.col) + Math.abs(o.row - q.row) === 1) { held.add(o); queue.push(o); } });
     }
-    p.landed = true; p.stuck = false; p.fx = best; p.t = 0; p.tail = [];
-    const sitting = pieces.filter((q) => q.landed);
-    if (sitting.length > 7) sitting[0].landed = false; // the oldest one goes home
+    all.forEach((o) => { if (!held.has(o)) { o.landed = false; o.t = 0; o.vx = o.vy = 0; } });
   }
   function grab(p, e) {
-    Object.assign(p, { id: e.pointerId, held: true, landed: false, hx: e.clientX, hy: e.clientY, sx: e.clientX, sy: e.clientY, t: 0 });
+    const was = p.landed;
+    Object.assign(p, { id: e.pointerId, held: true, landed: false, hx: e.clientX, hy: e.clientY, sx: e.clientX, sy: e.clientY, t: 0, vx: 0, vy: 0 });
+    if (was) settle();
     document.documentElement.style.cursor = 'grabbing';
     run();
+  }
+
+  // every brick has the same two plain eyes, and they follow the cursor
+  let px = 0, py = 0, moved = -1e4;
+  const watch = (e) => { px = e.clientX; py = e.clientY; moved = performance.now(); };
+  addEventListener('pointermove', watch, { passive: true });
+  addEventListener('pointerdown', watch, { passive: true });
+  function eyes(p, now) {
+    let ex = Math.sin(now / 1400) * 0.6, ey = Math.sin(now / 900) * 0.25;
+    if (now - moved < 4000) { const dx = px - p.x, dy = py - p.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160); ex = (dx / d) * k; ey = (dy / d) * k; }
+    const h = now % 4200 > 4050 ? 2 : 11;
+    g.fillStyle = '#fff';
+    [-1, 1].forEach((side) => { g.beginPath(); g.roundRect(p.x + side * 5.5 - 3 + ex * 5, p.y - h / 2 + ey * 6, 6, h, Math.min(3, h / 2)); g.fill(); });
+    g.fillStyle = '#ff7a2f';
+  }
+  function brick(p, now, w = S, h = S) {
+    const x = p.x - w / 2, y = p.y - h / 2;
+    g.beginPath(); g.roundRect(x + 4, y - 4, 8, 7, 2); g.roundRect(x + w - 12, y - 4, 8, 7, 2); g.fill(); // studs
+    g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill();
+    g.save(); g.strokeStyle = 'rgba(90,30,0,.55)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 5.5); g.stroke(); g.restore();
+    eyes(p, now);
   }
 
   body.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // don't scroll while pulling him
@@ -187,7 +228,7 @@ function pullJumper(svg) {
     if (e.button > 0) return;
     e.preventDefault();
     const me = shape();
-    const p = { stuck: true, x: e.clientX, y: e.clientY, vx: 0, vy: 0, r: Math.max(14, Math.min(19, me.w * 0.13)), face: faces++ % 7, tail: [] };
+    const p = { stuck: true, x: e.clientX, y: e.clientY, vx: 0, vy: 0, r: S / 2, tail: [] };
     pieces.push(p); grab(p, e);
   });
   addEventListener('pointerdown', (e) => {
@@ -203,7 +244,8 @@ function pullJumper(svg) {
       p.held = false; p.t = 0;
       const tapped = p.sat && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 6; // a tap on a sitting piece sends it home
       p.sat = false;
-      if (e.type === 'pointerup' && !tapped && nearBar(e.clientX, e.clientY)) { p.x = e.clientX; p.y = e.clientY; land(p); }
+      const at = e.type === 'pointerup' && !tapped ? spot(e.clientX, e.clientY) : null;
+      if (at) { p.x = e.clientX; p.y = e.clientY; land(p, at); }
     });
     document.documentElement.style.cursor = '';
   };
@@ -235,15 +277,16 @@ function pullJumper(svg) {
     if (canvas.width !== Math.round(vw * k) || canvas.height !== Math.round(vh * k)) { canvas.width = vw * k; canvas.height = vh * k; }
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, vw, vh);
     g.fillStyle = g.strokeStyle = '#ff7a2f'; g.lineCap = 'round';
+    // lower rows are drawn first so upper bricks sit over their studs; loose pieces go on top
+    pieces.sort((a, b) => (a.landed ? a.row : 1e3) - (b.landed ? b.row : 1e3));
     pieces = pieces.filter((p) => {
       p.t += dt;
       if (p.landed) {
-        // hops into its seat on the search bar, squashes, and stays
-        const to = seat(p, bar().getBoundingClientRect()), f = 1 - Math.exp(-16 * dt);
+        // clicks into place with a small squash, then stays glued to the bar while the page scrolls
+        const to = seat(p, bar().getBoundingClientRect()), f = p.t > 0.3 ? 1 : 1 - Math.exp(-18 * dt);
         p.x += (to.x - p.x) * f; p.y += (to.y - p.y) * f;
-        const squash = Math.sin(p.t * 18) * 0.22 * Math.exp(-p.t * 6);
-        g.beginPath(); g.ellipse(p.x, p.y + p.r * squash, p.r * (1 + squash), p.r * (1 - squash), 0, 0, Math.PI * 2); g.fill();
-        face(p, now); g.fillStyle = g.strokeStyle = '#ff7a2f';
+        const squash = Math.sin(p.t * 20) * 0.18 * Math.exp(-p.t * 7);
+        if (p.y > 64 + S / 2) brick(p, now, S * (1 + squash), S * (1 - squash)); // never over the header
         return true;
       }
       if (p.held) {
@@ -284,10 +327,8 @@ function pullJumper(svg) {
         g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
       }
       if (!inside) {
-        // a wobbly drop, stretched the way it is moving
-        const v = Math.min(0.5, Math.hypot(p.vx, p.vy) / 2200), wob = Math.sin(now / 70) * 0.06;
-        g.beginPath(); g.ellipse(p.x, p.y, p.r * (1 + v + wob), p.r * (1 - v * 0.45 - wob), Math.atan2(p.vy, p.vx), 0, Math.PI * 2); g.fill();
-        if (!p.stuck || d > me.w * 0.5) { face(p, now); g.fillStyle = g.strokeStyle = '#ff7a2f'; }
+        if (!p.stuck) brick(p, now); // broken off: it is a little brick now
+        else { g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r, 0, 0, Math.PI * 2); g.fill(); }
       }
       return true;
     });
