@@ -10,6 +10,6 @@
   var slug = location.pathname.slice(base.length).replace(/\/+$/, '').toLowerCase();
   var file = aliases[slug] || slug;
   if (slug === 'home') location.replace(base);
-  else if (games.indexOf(file) !== -1) location.replace(base + 'games/' + file + '.html');
+  else if (games.indexOf(file) !== -1) location.replace(base + 'play.html?g=' + file);
   else document.getElementById('msg').innerHTML = 'Page not found. <a href="' + base + '">Back to all games</a>';
 </script>
