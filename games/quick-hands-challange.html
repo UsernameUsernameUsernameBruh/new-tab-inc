@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Don't Stop Moving!</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #111; font-family: sans-serif; }
+        canvas { display: block; cursor: none; }
+        #ui { position: absolute; top: 10; left: 10; color: white; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <h1 id="msg">Keep the mouse moving!</h1>
+        <p>Score: <span id="score">0</span></p>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreElement = document.getElementById('score');
+    const msgElement = document.getElementById('msg');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let score = 0;
+    let gameOver = false;
+    let lastX = 0;
+    let lastY = 0;
+    let mouseX = 0;
+    let mouseY = 0;
+    let idleTimer = 0;
+
+    // Track mouse position
+    window.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        if (gameOver) return;
+        
+        // If they moved enough, reset the "death timer"
+        if (Math.abs(mouseX - lastX) > 1 || Math.abs(mouseY - lastY) > 1) {
+            idleTimer = 0;
+        }
+        lastX = mouseX;
+        lastY = mouseY;
+    });
+
+    function update() {
+        if (gameOver) return;
+
+        idleTimer++;
+        score++;
+        scoreElement.innerText = Math.floor(score / 10);
+
+        // If mouse stays still for ~1.5 seconds (90 frames)
+        if (idleTimer > 90) {
+            gameOver = true;
+            msgElement.innerText = "YOU STOPPED! GAME OVER";
+            msgElement.style.color = "red";
+        }
+
+        draw();
+        requestAnimationFrame(update);
+    }
+
+    function draw() {
+        // Clear screen
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.1)'; 
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Player (The Glowing Slime)
+        ctx.beginPath();
+        ctx.arc(mouseX, mouseY, 15, 0, Math.PI * 2);
+        ctx.fillStyle = `hsl(${(score % 360)}, 100%, 50%)`; // Rainbow colors!
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.fill();
+        ctx.closePath();
+    }
+
+    update();
+</script>
+</body>
+</html>

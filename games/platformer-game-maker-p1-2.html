@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Roblox 2D Studio - 1 or 2 Player Edition</title>
+    <style>
+        body { margin: 0; background: #222; color: white; font-family: sans-serif; overflow: hidden; }
+        canvas { display: block; background: #333; cursor: crosshair; }
+        
+        #toolbar {
+            position: absolute; top: 10px; left: 50%;
+            transform: translateX(-50%);
+            background: #111; padding: 10px;
+            border-radius: 8px; display: flex; gap: 10px;
+            border: 2px solid #555;
+            align-items: center;
+            z-index: 10;
+        }
+
+        button, select {
+            padding: 8px 15px; cursor: pointer;
+            background: #444; color: white; border: none;
+            font-weight: bold; border-radius: 4px;
+        }
+
+        button.active { background: #0078d7; }
+        button:hover, select:hover { background: #666; }
+        
+        #player-toggle-btn { background: #e67e22; }
+        #player-toggle-btn:hover { background: #d35400; }
+        
+        #mode-indicator {
+            position: absolute; top: 70px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 20px; color: #0f0;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="toolbar">
+        <button id="build-btn" class="active" onclick="setMode('build')">EDIT MODE</button>
+        <button id="play-btn" onclick="setMode('play')">PLAY MODE</button>
+        <button id="player-toggle-btn" onclick="togglePlayerCount()">PLAYERS: 1</button>
+        
+        <label for="item-select">Item:</label>
+        <select id="item-select" onchange="setItemType(this.value)">
+            <option value="block">Normal Block</option>
+            <option value="spike">Spike (Danger!)</option>
+            <option value="jumppad">Jump Pad</option>
+            <option value="moving_platform">Moving Platform</option>
+            <option value="red_key">Red Key</option>
+            <option value="red_door">Red Door</option>
+            <option value="checkpoint">Checkpoint</option>
+            <option value="start">Start Block (Spawn)</option>
+            <option value="end">End Block (Goal)</option>
+            <option value="portal">Portal Block</option>
+        </select>
+
+        <button style="background: #d11;" onclick="clearMap()">CLEAR ALL</button>
+    </div>
+
+    <div id="mode-indicator">MODE: EDITING</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let mode = 'build'; 
+    let currentItemType = 'block'; 
+    let blocks = [];
+    const gridSize = 40;
+
+    let globalSpawnPoint = { x: 100, y: 100 };
+    let portalCooldown = false; 
+    let isTwoPlayerMode = false; // Tracks if 2 player mode is enabled
+
+    // --- COLOR CODED DOORS STATE ---
+    let redKeyCollected = false;
+
+    // --- 2 PLAYER SETUP ---
+    const players = [
+        {
+            id: 1, x: 100, y: 100, w: 25, h: 40,
+            velX: 0, velY: 0, grounded: false,
+            spawnX: 100, spawnY: 100, active: true,
+            colorHead: "#ffee00", colorTorso: "#0055ff", colorLegs: "#00ff00" // Original Noob
+        },
+        {
+            id: 2, x: 140, y: 100, w: 25, h: 40,
+            velX: 0, velY: 0, grounded: false,
+            spawnX: 140, spawnY: 100, active: false, // Hidden by default
+            colorHead: "#ff5555", colorTorso: "#222222", colorLegs: "#ffaa00" // Red Noob
+        }
+    ];
+
+    const keys = {};
+
+    window.addEventListener("keydown", e => keys[e.code] = true);
+    window.addEventListener("keyup", e => keys[e.code] = false);
+
+    window.addEventListener("resize", () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    canvas.addEventListener("mousedown", e => {
+        if (mode !== 'build') return;
+
+        const x = Math.floor(e.clientX / gridSize) * gridSize;
+        const y = Math.floor(e.clientY / gridSize) * gridSize;
+
+        if (e.button === 0) { 
+            const existingIndex = blocks.findIndex(b => b.x === x && b.y === y);
+            if (existingIndex > -1) {
+                blocks.splice(existingIndex, 1);
+            } else {
+                if (currentItemType === 'start') {
+                    const oldStart = blocks.findIndex(b => b.type === 'start');
+                    if (oldStart > -1) blocks.splice(oldStart, 1);
+                    globalSpawnPoint = { x: x + 7, y: y };
+                }
+                
+                let blockData = { x, y, type: currentItemType };
+                
+                if (currentItemType === 'moving_platform') {
+                    blockData.startX = x;
+                    blockData.dir = 1; 
+                    blockData.range = 120; 
+                }
+                if (currentItemType === 'checkpoint') {
+                    blockData.activatedBy = []; 
+                }
+
+                blocks.push(blockData);
+            }
+        }
+    });
+
+    function togglePlayerCount() {
+        isTwoPlayerMode = !isTwoPlayerMode;
+        players[1].active = isTwoPlayerMode;
+        
+        const btn = document.getElementById('player-toggle-btn');
+        btn.innerText = isTwoPlayerMode ? "PLAYERS: 2" : "PLAYERS: 1";
+        
+        if (mode === 'play') {
+            setMode('play'); // Reset the state if changed mid-game
+        }
+    }
+
+    function setMode(newMode) {
+        mode = newMode;
+        document.getElementById('build-btn').classList.toggle('active', mode === 'build');
+        document.getElementById('play-btn').classList.toggle('active', mode === 'play');
+        document.getElementById('mode-indicator').innerText = `MODE: ${mode.toUpperCase()}`;
+        document.getElementById('mode-indicator').style.color = mode === 'play' ? '#0f0' : '#0af';
+        
+        if (mode === 'play') {
+            redKeyCollected = false;
+            blocks.forEach(b => { if(b.type === 'checkpoint') b.activatedBy = []; });
+            
+            // Set base spawns
+            players[0].spawnX = globalSpawnPoint.x;
+            players[0].spawnY = globalSpawnPoint.y;
+            players[1].spawnX = globalSpawnPoint.x + 40;
+            players[1].spawnY = globalSpawnPoint.y;
+
+            resetPlayer(players[0]);
+            if (isTwoPlayerMode) {
+                resetPlayer(players[1]);
+            }
+        }
+    }
+
+    function setItemType(type) {
+        currentItemType = type;
+    }
+
+    function clearMap() {
+        if(confirm("Delete everything?")) {
+            blocks = [];
+            globalSpawnPoint = { x: 100, y: 100 };
+        }
+    }
+
+    function resetPlayer(p) {
+        p.x = p.spawnX; 
+        p.y = p.spawnY; 
+        p.velX = 0; 
+        p.velY = 0;
+        p.grounded = false;
+        portalCooldown = false;
+    }
+
+    function update() {
+        if (mode === 'play') {
+            
+            // --- UPDATE MOVING PLATFORMS ---
+            blocks.forEach(b => {
+                if (b.type === 'moving_platform') {
+                    let speed = 2 * b.dir;
+                    b.x += speed;
+                    if (Math.abs(b.x - b.startX) >= b.range) {
+                        b.dir *= -1;
+                    }
+
+                    players.forEach(p => {
+                        if (p.active && p.grounded && 
+                            p.x + p.w > b.x - speed && p.x < b.x + gridSize - speed && 
+                            Math.abs((p.y + p.h) - b.y) <= 2) {
+                            p.x += speed; 
+                        }
+                    });
+                }
+            });
+
+            // --- PROCESSING CONTROLS ---
+            // PLAYER 1: WASD Controls
+            if (keys['KeyD']) players[0].velX = 4;
+            else if (keys['KeyA']) players[0].velX = -4;
+            else players[0].velX = 0;
+
+            if (keys['KeyW'] && players[0].grounded) {
+                players[0].velY = -12;
+                players[0].grounded = false;
+            }
+
+            // PLAYER 2: Arrow Controls (Only processes if active)
+            if (players[1].active) {
+                if (keys['ArrowRight']) players[1].velX = 4;
+                else if (keys['ArrowLeft']) players[1].velX = -4;
+                else players[1].velX = 0;
+
+                if (keys['ArrowUp'] && players[1].grounded) {
+                    players[1].velY = -12;
+                    players[1].grounded = false;
+                }
+            }
+
+            let touchingPortal = false;
+
+            // --- PHYSICS AND COLLISIONS ---
+            players.forEach(p => {
+                if (!p.active) return; // Skip if 2rd player is turned off
+
+                p.velY += 0.6; 
+                p.grounded = false;
+
+                blocks.forEach(b => {
+                    let isColliding = p.x + p.velX < b.x + gridSize &&
+                                      p.x + p.w + p.velX > b.x &&
+                                      p.y + p.velY < b.y + gridSize &&
+                                      p.y + p.h + p.velY > b.y;
+
+                    if (isColliding) {
+                        if (b.type === 'spike') {
+                            resetPlayer(p);
+                        } 
+                        else if (b.type === 'red_key' && !redKeyCollected) {
+                            redKeyCollected = true;
+                        }
+                        else if (b.type === 'checkpoint') {
+                            if (!b.activatedBy.includes(p.id)) {
+                                b.activatedBy.push(p.id);
+                            }
+                            p.spawnX = b.x + 7;
+                            p.spawnY = b.y;
+                        }
+                        else if (b.type === 'end') {
+                            alert(`🎉 Victory! Player ${p.id} Cleared the Level!`);
+                            setMode('build');
+                        }
+                        else if (b.type === 'portal') {
+                            touchingPortal = true;
+                            if (!portalCooldown) {
+                                const otherPortal = blocks.find(other => other.type === 'portal' && (other.x !== b.x || other.y !== b.y));
+                                if (otherPortal) {
+                                    p.x = otherPortal.x + (gridSize - p.w) / 2;
+                                    p.y = otherPortal.y;
+                                    portalCooldown = true;
+                                }
+                            }
+                        }
+                    }
+
+                    let isSolidBlock = (b.type === 'block' || b.type === 'moving_platform' || (b.type === 'red_door' && !redKeyCollected));
+
+                    if (isSolidBlock) {
+                        if (p.x + p.velX < b.x + gridSize &&
+                            p.x + p.w + p.velX > b.x &&
+                            p.y < b.y + gridSize &&
+                            p.y + p.h > b.y) {
+                            p.velX = 0;
+                        }
+                        
+                        if (p.x < b.x + gridSize &&
+                            p.x + p.w > b.x &&
+                            p.y + p.velY < b.y + gridSize &&
+                            p.y + p.h + p.velY > b.y) {
+                            
+                            if (p.velY > 0) {
+                                p.grounded = true;
+                                p.velY = 0;
+                                p.y = b.y - p.h;
+                            } else {
+                                p.velY = 0;
+                                p.y = b.y + gridSize;
+                            }
+                        }
+                    }
+
+                    if (b.type === 'jumppad') {
+                        if (p.x < b.x + gridSize && p.x + p.w > b.x &&
+                            p.y + p.velY < b.y + gridSize && p.y + p.h + p.velY > b.y) {
+                            p.velY = -20; 
+                            p.grounded = false;
+                        }
+                    }
+                });
+
+                p.x += p.velX;
+                p.y += p.velY;
+
+                if (p.y > canvas.height) { 
+                    resetPlayer(p); 
+                }
+            });
+
+            if (!touchingPortal) portalCooldown = false;
+        }
+
+        draw();
+        requestAnimationFrame(update);
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (mode === 'build') {
+            ctx.strokeStyle = "#444";
+            for (let x = 0; x < canvas.width; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+        }
+
+        blocks.forEach(b => {
+            if (b.type === 'block') {
+                ctx.fillStyle = "#bbb";
+                ctx.strokeStyle = "#fff";
+                ctx.fillRect(b.x, b.y, gridSize, gridSize);
+                ctx.strokeRect(b.x, b.y, gridSize, gridSize);
+            } 
+            else if (b.type === 'moving_platform') {
+                ctx.fillStyle = "#55acee";
+                ctx.strokeStyle = "#fff";
+                ctx.fillRect(b.x, b.y, gridSize, 15);
+                ctx.strokeRect(b.x, b.y, gridSize, 15);
+            }
+            else if (b.type === 'red_key' && !redKeyCollected) {
+                ctx.fillStyle = "#ff3333";
+                ctx.beginPath();
+                ctx.arc(b.x + 15, b.y + 20, 8, 0, Math.PI * 2);
+                ctx.fillRect(b.x + 20, b.y + 17, 15, 6);
+                ctx.fillRect(b.x + 30, b.y + 22, 4, 6);
+                ctx.fill();
+            }
+            else if (b.type === 'red_door') {
+                if (!redKeyCollected) {
+                    ctx.fillStyle = "#aa1111";
+                    ctx.fillRect(b.x, b.y, gridSize, gridSize);
+                    ctx.fillStyle = "#ff3333";
+                    ctx.fillRect(b.x + 5, b.y + 5, gridSize - 10, gridSize - 5);
+                    ctx.fillStyle = "#ffd700";
+                    ctx.beginPath(); ctx.arc(b.x + 12, b.y + gridSize / 2, 4, 0, Math.PI*2); ctx.fill();
+                } else {
+                    ctx.strokeStyle = "rgba(255, 50, 50, 0.25)";
+                    ctx.strokeRect(b.x, b.y, gridSize, gridSize);
+                }
+            }
+            else if (b.type === 'checkpoint') {
+                ctx.fillStyle = "#777";
+                ctx.fillRect(b.x + 18, b.y + 10, 4, 30); 
+                
+                ctx.fillStyle = (b.activatedBy && b.activatedBy.length > 0) ? "#00ff66" : "#ff3333";
+                ctx.beginPath();
+                ctx.moveTo(b.x + 22, b.y + 10);
+                ctx.lineTo(b.x + 38, b.y + 17);
+                ctx.lineTo(b.x + 22, b.y + 25);
+                ctx.closePath();
+                ctx.fill();
+            }
+            else if (b.type === 'spike') {
+                ctx.fillStyle = "#ff3333";
+                ctx.beginPath();
+                ctx.moveTo(b.x, b.y + gridSize);
+                ctx.lineTo(b.x + gridSize / 2, b.y);
+                ctx.lineTo(b.x + gridSize, b.y + gridSize);
+                ctx.closePath();
+                ctx.fill();
+            } 
+            else if (b.type === 'jumppad') {
+                ctx.fillStyle = "#ffcc00";
+                ctx.fillRect(b.x, b.y + gridSize - 12, gridSize, 12);
+                ctx.fillStyle = "#ff3300";
+                ctx.fillRect(b.x + 8, b.y + gridSize - 12, gridSize - 16, 4);
+            }
+            else if (b.type === 'start') {
+                ctx.fillStyle = "#00ff66";
+                ctx.fillRect(b.x, b.y + gridSize - 8, gridSize, 8);
+                ctx.strokeStyle = "#ffffff";
+                ctx.strokeRect(b.x, b.y + gridSize - 8, gridSize, 8);
+            }
+            else if (b.type === 'end') {
+                ctx.fillStyle = "#ffd700";
+                ctx.fillRect(b.x, b.y, gridSize, gridSize);
+                ctx.fillStyle = "#333";
+                ctx.fillRect(b.x, b.y, 20, 20);
+                ctx.fillRect(b.x + 20, b.y + 20, 20, 20);
+            }
+            else if (b.type === 'portal') {
+                ctx.fillStyle = "#8a2be2";
+                ctx.beginPath();
+                ctx.ellipse(b.x + gridSize/2, b.y + gridSize/2, gridSize/3, gridSize/2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#da70d6";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.lineWidth = 1; 
+            }
+        });
+
+        // Render Active Players
+        if (mode === 'play') {
+            players.forEach(p => {
+                if (!p.active) return;
+                ctx.fillStyle = p.colorHead; 
+                ctx.fillRect(p.x + 5, p.y - 10, 15, 15);
+                ctx.fillStyle = p.colorTorso; 
+                ctx.fillRect(p.x, p.y + 5, p.w, 20);
+                ctx.fillStyle = p.colorLegs; 
+                ctx.fillRect(p.x, p.y + 25, p.w, 15);
+            });
+        }
+    }
+
+    update();
+</script>
+</body>
+</html>

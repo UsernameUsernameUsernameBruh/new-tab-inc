@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google: The Grumpy AI</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #202124;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .logo {
+            font-size: 60px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .g { color: #4285F4; }
+        .r { color: #EA4335; }
+        .y { color: #FBBC05; }
+        .b { color: #34A853; }
+
+        #ai-bubble {
+            background: #3c4043;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            min-height: 24px;
+            max-width: 400px;
+            font-style: italic;
+        }
+
+        input {
+            width: 300px;
+            padding: 15px;
+            border-radius: 30px;
+            border: none;
+            font-size: 18px;
+            outline: none;
+        }
+
+        #score-board {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            color: #FBBC05;
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            50% { transform: translate(-1px, 2px) rotate(1deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            100% { transform: translate(1px, -2px) rotate(0deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="logo">
+            <span class="g">G</span><span class="r">o</span><span class="y">o</span><span class="g">g</span><span class="b">l</span><span class="r">e</span>
+        </div>
+
+        <div id="ai-bubble">Type a question... if I let you.</div>
+
+        <input type="text" id="playerInput" placeholder="Ask me something..." autocomplete="off">
+
+        <div id="score-board">Patience Level: <span id="patience">100</span>%</div>
+    </div>
+
+    <script>
+        const input = document.getElementById('playerInput');
+        const bubble = document.getElementById('ai-bubble');
+        const patienceSpan = document.getElementById('patience');
+        const container = document.getElementById('game-container');
+
+        let patience = 100;
+        const insults = [
+            "Stop typing.",
+            "I already told you: IDK.",
+            "Go ask a librarian.",
+            "Bing is that way ->",
+            "Are you still here?",
+            "I'm on my lunch break.",
+            "Error 404: Care not found."
+        ];
+
+        input.addEventListener('input', (e) => {
+            // Chance to delete a character randomly
+            if (Math.random() > 0.8) {
+                input.value = input.value.slice(0, -1);
+                bubble.innerText = "Oops, I 'accidentally' deleted that.";
+                container.classList.add('shake');
+                setTimeout(() => container.classList.remove('shake'), 500);
+            }
+
+            // Lower patience
+            patience -= 0.5;
+            patienceSpan.innerText = Math.floor(patience);
+
+            if (patience <= 0) {
+                endGame();
+            }
+        });
+
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                if (input.value.length < 5) {
+                    bubble.innerText = "That's not even a real question.";
+                } else {
+                    bubble.innerText = insults[Math.floor(Math.random() * insults.length)];
+                    input.value = "";
+                    patience += 10; // Gain a little patience for "clearing" the input
+                    if (patience > 100) patience = 100;
+                    patienceSpan.innerText = Math.floor(patience);
+                }
+            }
+        });
+
+        function endGame() {
+            document.body.innerHTML = "<h1 style='color:red;'>GOOGLE QUIT.</h1><p>You asked too many questions. Go outside.</p><button onclick='location.reload()'>Apologize & Restart</button>";
+        }
+    </script>
+</body>
+</html>

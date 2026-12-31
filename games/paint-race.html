@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Splat Turf War: Smart AI</title>
+    <style>
+        body { margin: 0; background: #121212; display: flex; flex-direction: column; align-items: center; font-family: 'Arial Black', sans-serif; color: white; overflow: hidden; }
+        .ui { display: flex; gap: 30px; margin-top: 15px; background: rgba(0,0,0,0.8); padding: 10px 30px; border-radius: 50px; border: 3px solid #444; align-items: center; }
+        canvas { background: #1e1e1e; border: 6px solid #FF006E; margin-top: 20px; border-radius: 10px; }
+        #timer { font-size: 30px; color: #FFD700; min-width: 60px; text-align: center; }
+        .super-bar { width: 150px; height: 15px; background: #333; border-radius: 10px; border: 2px solid white; }
+        #superFill { width: 0%; height: 100%; background: #00D2FF; }
+        #overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); flex-direction: column; justify-content: center; align-items: center; z-index: 10; }
+        button { padding: 15px 40px; font-size: 20px; cursor: pointer; background: #FF006E; color: white; border: none; border-radius: 10px; font-family: 'Arial Black'; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div id="resultText">TIME UP!</div>
+        <div id="finalScore" style="font-size: 24px; margin-bottom: 20px;"></div>
+        <button onclick="location.reload()">REMATCH</button>
+    </div>
+
+    <div class="ui">
+        <div id="timer">60</div>
+        <div class="super-bar"><div id="superFill"></div></div>
+        <div id="status">BEAT THE SMART BOT!</div>
+    </div>
+    
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const pCtx = document.createElement('canvas').getContext('2d');
+        pCtx.canvas.width = canvas.width; pCtx.canvas.height = canvas.height;
+
+        let gameActive = true;
+        let timeLeft = 60;
+        const player = { x: 100, y: 250, size: 20, color: '#FF006E', speed: 5, baseSpeed: 5, superCharge: 0, powerTimer: 0 };
+        const bot = { x: 800, y: 250, size: 20, color: '#39FF14', speed: 3.8, baseSpeed: 3.8, angle: 0, powerTimer: 0 };
+        let items = [];
+        const keys = {};
+
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        const timerInt = setInterval(() => {
+            if (timeLeft > 0 && gameActive) timeLeft--;
+            else if (gameActive) endGame();
+            document.getElementById('timer').innerText = timeLeft;
+        }, 1000);
+
+        function spawnItem() {
+            if (items.length < 4 && gameActive) {
+                const type = Math.random() > 0.5 ? 'speed' : 'super';
+                items.push({ x: Math.random()*800+50, y: Math.random()*400+50, type: type, color: type === 'speed' ? '#FFD700' : '#00D2FF' });
+            }
+        }
+        setInterval(spawnItem, 3000);
+
+        function drawSplat(x, y, color, radius) {
+            pCtx.fillStyle = color;
+            pCtx.beginPath(); pCtx.arc(x, y, radius, 0, Math.PI * 2); pCtx.fill();
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearInterval(timerInt);
+            const imgData = pCtx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let pCount = 0, bCount = 0;
+            for (let i = 0; i < imgData.length; i += 100) {
+                if (imgData[i] > 200 && imgData[i+1] < 100) pCount++;
+                if (imgData[i] < 100 && imgData[i+1] > 200) bCount++;
+            }
+            const pPercent = Math.floor((pCount / (pCount + bCount + 1)) * 100);
+            document.getElementById('overlay').style.display = 'flex';
+            document.getElementById('resultText').innerText = pPercent > 50 ? "YOU WIN!" : "BOT WINS!";
+            document.getElementById('finalScore').innerText = `Pink: ${pPercent}% | Green: ${100-pPercent}%`;
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            // Player Movement
+            let isMoving = false;
+            if (keys['KeyW']) { player.y -= player.speed; isMoving = true; }
+            if (keys['KeyS']) { player.y += player.speed; isMoving = true; }
+            if (keys['KeyA']) { player.x -= player.speed; isMoving = true; }
+            if (keys['KeyD']) { player.x += player.speed; isMoving = true; }
+
+            if (isMoving) {
+                drawSplat(player.x, player.y, player.color, 25);
+                if (player.superCharge < 100) player.superCharge += 0.2;
+            }
+            if (keys['Space'] && player.superCharge >= 100) {
+                drawSplat(player.x, player.y, player.color, 160); player.superCharge = 0;
+            }
+
+            // SMART AI LOGIC
+            let target = null;
+            // 1. Check if there are items to grab
+            if (items.length > 0) target = items[0];
+            // 2. Otherwise, occasionally "hunt" the player to cover their paint
+            else if (Math.random() > 0.98) target = player;
+
+            if (target) {
+                let angleToTarget = Math.atan2(target.y - bot.y, target.x - bot.x);
+                bot.x += Math.cos(angleToTarget) * bot.speed;
+                bot.y += Math.sin(angleToTarget) * bot.speed;
+            } else {
+                // Default wander
+                bot.angle += (Math.random() - 0.5) * 0.3;
+                bot.x += Math.cos(bot.angle) * bot.speed;
+                bot.y += Math.sin(bot.angle) * bot.speed;
+            }
+            
+            drawSplat(bot.x, bot.y, bot.color, 22);
+
+            // Handle Power-up Timers
+            [player, bot].forEach(c => {
+                if (c.powerTimer > 0) {
+                    c.powerTimer--; c.speed = c.baseSpeed * 1.8;
+                } else { c.speed = c.baseSpeed; }
+                c.x = Math.max(c.size, Math.min(canvas.width - c.size, c.x));
+                c.y = Math.max(c.size, Math.min(canvas.height - c.size, c.y));
+            });
+
+            // Collisions for Items
+            items = items.filter(item => {
+                const distP = Math.hypot(player.x - item.x, player.y - item.y);
+                const distB = Math.hypot(bot.x - item.x, bot.y - item.y);
+                if (distP < 30) { player.powerTimer = 200; if(item.type === 'super') player.superCharge = 100; return false; }
+                if (distB < 30) { bot.powerTimer = 200; return false; }
+                return true;
+            });
+
+            document.getElementById('superFill').style.width = player.superCharge + "%";
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(pCtx.canvas, 0, 0);
+            items.forEach(item => {
+                ctx.fillStyle = item.color;
+                ctx.beginPath(); ctx.arc(item.x, item.y, 12, 0, Math.PI*2); ctx.fill();
+            });
+            [player, bot].forEach(c => {
+                ctx.fillStyle = c.color;
+                ctx.beginPath(); ctx.arc(c.x, c.y, c.size, 0, Math.PI*2); ctx.fill();
+                ctx.strokeStyle = "white"; ctx.lineWidth = 4; ctx.stroke();
+            });
+            update();
+            requestAnimationFrame(draw);
+        }
+        draw();
+    </script>
+</body>
+</html>

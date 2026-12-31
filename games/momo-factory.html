@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Momo Master Cooking Game</title>
+    <style>
+        body { background: #f4e4bc; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        #game-container { background: #fff; border: 5px solid #d35400; border-radius: 20px; padding: 20px; width: 450px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .customer-area { background: #eee; padding: 15px; border-radius: 15px; margin-bottom: 20px; border-bottom: 4px solid #ccc; }
+        .order-bubble { font-size: 1.2rem; font-weight: bold; color: #d35400; }
+        .kitchen-station { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { padding: 15px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.2s; }
+        .btn-ing { background: #e67e22; color: white; }
+        .btn-ing:hover { background: #d35400; }
+        .btn-serve { background: #27ae60; color: white; grid-column: span 2; margin-top: 10px; font-size: 18px; }
+        .btn-serve:hover { background: #2ecc71; }
+        #log { margin-top: 15px; font-weight: bold; height: 20px; }
+        .score-board { margin-top: 10px; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h1>🥟 Mom's perogy factory 🥟</h1>
+    
+    <div class="customer-area">
+        <p><strong>Customer:</strong> <span id="customer-name">Waiting...</span></p>
+        <div class="order-bubble">Wants: <span id="order-text">...</span></div>
+    </div>
+
+    <div class="kitchen-station">
+        <button class="btn-ing" onclick="addIngredient('Dough')">Add Dough</button>
+        <button class="btn-ing" onclick="addIngredient('Veggie')">Add Veggie</button>
+        <button class="btn-ing" onclick="addIngredient('Meat')">Add Meat</button>
+        <button class="btn-ing" onclick="addIngredient('Spices')">Add Spices</button>
+        <button class="btn-serve" onclick="serveOrder()">Serve perogi!</button>
+    </div>
+
+    <p><strong>Current Pot:</strong> [<span id="pot-list">Empty</span>]</p>
+    <div id="log"></div>
+    <div class="score-board">Perogies Served: <span id="score">0</span></div>
+</div>
+
+<script>
+    let score = 0;
+    let currentPot = [];
+    let targetOrder = "";
+    const customers = ["Happy Sam", "Hungry Lee", "Perogi Queen", "Foodie Ben", "Angry Joe", "Beth Harmon"];
+    const recipes = ["Veggie", "Meat", "Spicy Meat"];
+
+    function nextCustomer() {
+        currentPot = [];
+        updatePot();
+        const name = customers[Math.floor(Math.random() * customers.length)];
+        targetOrder = recipes[Math.floor(Math.random() * recipes.length)];
+        
+        document.getElementById("customer-name").innerText = name;
+        document.getElementById("order-text").innerText = targetOrder + " Momo";
+        document.getElementById("log").innerText = "";
+    }
+
+    function addIngredient(ing) {
+        if (currentPot.length < 3) {
+            currentPot.push(ing);
+            updatePot();
+        }
+    }
+
+    function updatePot() {
+        document.getElementById("pot-list").innerText = currentPot.length > 0 ? currentPot.join(", ") : "Empty";
+    }
+
+    function serveOrder() {
+        const log = document.getElementById("log");
+        let success = false;
+
+        // Simple Recipe Logic
+        if (targetOrder === "Veggie" && currentPot.includes("Dough") && currentPot.includes("Veggie")) {
+            success = true;
+        } else if (targetOrder === "Meat" && currentPot.includes("Dough") && currentPot.includes("Meat")) {
+            success = true;
+        } else if (targetOrder === "Spicy Meat" && currentPot.includes("Meat") && currentPot.includes("Spices")) {
+            success = true;
+        }
+
+        if (success) {
+            score++;
+            document.getElementById("score").innerText = score;
+            log.style.color = "green";
+            log.innerText = "Delicious! Perfect Perogie!";
+            setTimeout(nextCustomer, 1000);
+        } else {
+            log.style.color = "red";
+            log.innerText = "Yuck! Wrong Ingredients!";
+            currentPot = [];
+            updatePot();
+        }
+    }
+
+    nextCustomer();
+</script>
+
+</body>
+</html>

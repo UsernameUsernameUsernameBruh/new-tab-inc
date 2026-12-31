@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Square Muncher</title>
+    <style>
+        body {
+            background-color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: white;
+            font-family: sans-serif;
+            overflow: hidden;
+        }
+
+        #game-board {
+            position: relative;
+            width: 500px;
+            height: 400px;
+            background-color: #27ae60;
+            border: 5px solid #ecf0f1;
+            border-radius: 10px;
+        }
+
+        #player {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background-color: #3498db;
+            border-radius: 5px;
+            transition: 0.1s linear; /* Makes movement smooth */
+        }
+
+        .food {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: #e74c3c;
+            border-radius: 50%;
+        }
+
+        #score-board {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="score-board">Food Eaten: <span id="score">0</span></div>
+    <div id="game-board">
+        <div id="player"></div>
+    </div>
+    <p>Use <b>Arrow Keys</b> or <b>WASD</b> to eat something wierd!</p>
+
+    <script>
+        const player = document.getElementById('player');
+        const board = document.getElementById('game-board');
+        const scoreElement = document.getElementById('score');
+
+        let score = 0;
+        let playerX = 235;
+        let playerY = 185;
+        let foodX = 0;
+        let foodY = 0;
+
+        const speed = 50;
+
+        // Set initial positions
+        function init() {
+            updatePlayerPos();
+            spawnFood();
+        }
+
+        function updatePlayerPos() {
+            player.style.left = playerX + 'px';
+            player.style.top = playerY + 'px';
+            checkCollision();
+        }
+
+        function spawnFood() {
+            // Remove old food if it exists
+            const oldFood = document.querySelector('.food');
+            if (oldFood) oldFood.remove();
+
+            // Create new food
+            const food = document.createElement('div');
+            food.className = 'food';
+            
+            // Random position inside the 500x400 board
+            foodX = Math.floor(Math.random() * (board.clientWidth - 20));
+            foodY = Math.floor(Math.random() * (board.clientHeight - 20));
+            
+            food.style.left = foodX + 'px';
+            food.style.top = foodY + 'px';
+            board.appendChild(food);
+        }
+
+        function checkCollision() {
+            // Check if player square touches food circle
+            if (
+                playerX < foodX + 20 &&
+                playerX + 30 > foodX &&
+                playerY < foodY + 20 &&
+                playerY + 30 > foodY
+            ) {
+                score++;
+                scoreElement.innerText = score;
+                spawnFood();
+            }
+        }
+
+        // Movement Logic
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+
+            if (key === 'arrowup' || key === 'w') {
+                if (playerY > 0) playerY -= speed;
+            }
+            if (key === 'arrowdown' || key === 's') {
+                if (playerY < board.clientHeight - 50) playerY += speed;
+            }
+            if (key === 'arrowleft' || key === 'a') {
+                if (playerX > 0) playerX -= speed;
+            }
+            if (key === 'arrowright' || key === 'd') {
+                if (playerX < board.clientWidth - 50) playerX += speed;
+            }
+
+            updatePlayerPos();
+        });
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Pet Simulator</title>
+    <style>
+        body {
+            background: #a29bfe;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .game-box {
+            background: white;
+            padding: 30px;
+            border-radius: 30px;
+            box-shadow: 0 15px 0px #6c5ce7;
+            width: 350px;
+            text-align: center;
+            position: relative;
+        }
+
+        /* The Pet Area */
+        #stage {
+            height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 80px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #ball {
+            position: absolute;
+            font-size: 30px;
+            bottom: 20px;
+            left: -50px;
+            transition: 0.5s ease-in-out;
+        }
+
+        .bounce { animation: jump 0.5s infinite alternate; }
+        @keyframes jump { from { transform: translateY(0); } to { transform: translateY(-20px); } }
+
+        /* Stats Bars */
+        .stat-row { margin: 15px 0; text-align: left; font-weight: bold; }
+        .bar-bg { background: #dfe6e9; height: 15px; border-radius: 10px; overflow: hidden; margin-top: 5px; }
+        .bar-fill { height: 100%; width: 100%; transition: width 0.4s; }
+        #hunger-bar { background: #ff7675; }
+        #happy-bar { background: #fab1a0; }
+
+        /* Controls */
+        select, button {
+            padding: 10px;
+            border-radius: 10px;
+            border: 2px solid #6c5ce7;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        button { background: #6c5ce7; color: white; }
+        button:hover { background: #a29bfe; }
+    </style>
+</head>
+<body>
+
+<div class="game-box">
+    <label>Choose Pet: </label>
+    <select id="pet-select" onchange="changePet()">
+        <option value="🐶">Dog</option>
+        <option value="🐱">Cat</option>
+        <option value="🐦">Bird</option>
+        <option value="🦎">Lizard</option>
+        <option value="🐹">Hamster</option>
+    </select>
+
+    <div id="stage">
+        <div id="pet-emoji" class="bounce">🐶</div>
+        <div id="ball">⚽</div>
+    </div>
+
+    <div class="stat-row">
+        Hunger: <span id="h-num">100</span>%
+        <div class="bar-bg"><div id="hunger-bar" class="bar-fill"></div></div>
+    </div>
+
+    <div class="stat-row">
+        Happiness: <span id="s-num">100</span>%
+        <div class="bar-bg"><div id="happy-bar" class="bar-fill"></div></div>
+    </div>
+
+    <div class="controls">
+        <button onclick="feed()">Feed 🍖</button>
+        <button onclick="playBall()">Play Ball 🎾</button>
+    </div>
+</div>
+
+<script>
+    let hunger = 100;
+    let happy = 100;
+    let currentEmoji = "🐶";
+    let isGameOver = false;
+
+    function changePet() {
+        if(isGameOver) return;
+        currentEmoji = document.getElementById('pet-select').value;
+        document.getElementById('pet-emoji').innerText = currentEmoji;
+    }
+
+    function feed() {
+        if(isGameOver) return;
+        hunger = Math.min(hunger + 20, 100);
+        updateUI();
+    }
+
+    function playBall() {
+        if(isGameOver) return;
+        happy = Math.min(happy + 25, 100);
+        
+        // Ball Animation
+        const ball = document.getElementById('ball');
+        ball.style.left = "250px";
+        ball.style.transform = "rotate(360deg)";
+        
+        setTimeout(() => {
+            ball.style.left = "-50px";
+            ball.style.transform = "rotate(0deg)";
+        }, 600);
+
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('hunger-bar').style.width = hunger + "%";
+        document.getElementById('happy-bar').style.width = happy + "%";
+        document.getElementById('h-num').innerText = hunger;
+        document.getElementById('s-num').innerText = happy;
+
+        if (hunger <= 0 || happy <= 0) {
+            document.getElementById('pet-emoji').innerText = "👻";
+            document.getElementById('pet-emoji').classList.remove('bounce');
+            isGameOver = true;
+            alert("Oh no! Your pet left. Refresh to try again.");
+        }
+    }
+
+    // Decay over time
+    setInterval(() => {
+        if (!isGameOver) {
+            hunger -= 4;
+            happy -= 2;
+            if(hunger < 0) hunger = 0;
+            if(happy < 0) happy = 0;
+            updateUI();
+        }
+    }, 2000);
+</script>
+
+</body>
+</html>

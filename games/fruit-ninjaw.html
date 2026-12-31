@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Kitchen Slicer</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #333; font-family: 'Arial', sans-serif; cursor: crosshair; }
+        .ui { position: absolute; top: 10px; left: 10px; color: white; font-size: 24px; text-shadow: 2px 2px 5px black; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div class="ui">Score: <span id="score">0</span> | Lives: <span id="lives">3</span></div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let score = 0;
+    let lives = 3;
+    let items = [];
+    
+    // Food types: name, color, isDangerous
+    const types = [
+        { name: 'Carrot', color: '#FF8C00', danger: false },
+        { name: 'Tomato', color: '#FF6347', danger: false },
+        { name: 'Apple',  color: '#cc0000', danger: false },
+        { name: 'Engine', color: '#808080', danger: true } // Don't cut the engine!
+    ];
+
+    class FallingItem {
+        constructor() {
+            const type = types[Math.floor(Math.random() * types.length)];
+            this.name = type.name;
+            this.color = type.color;
+            this.danger = type.danger;
+            this.radius = 40;
+            this.x = Math.random() * (canvas.width - 100) + 50;
+            this.y = -50;
+            this.speed = Math.random() * 3 + 2;
+        }
+
+        update() {
+            this.y += this.speed;
+        }
+
+        draw() {
+            ctx.beginPath();
+            ctx.fillStyle = this.color;
+            if (this.name === 'Carrot') {
+                // Draw a triangle for carrot
+                ctx.moveTo(this.x, this.y - 20);
+                ctx.lineTo(this.x - 20, this.y + 40);
+                ctx.lineTo(this.x + 20, this.y + 40);
+            } else {
+                // Draw a circle for others
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            }
+            ctx.fill();
+            
+            // Add a label so we know what it is
+            ctx.fillStyle = "white";
+            ctx.font = "bold 14px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(this.name, this.x, this.y + 5);
+        }
+    }
+
+    function spawnItem() {
+        if (lives > 0) {
+            items.push(new FallingItem());
+            setTimeout(spawnItem, 800 - (score * 2)); // Gets faster
+        }
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+        const mx = e.clientX;
+        const my = e.clientY;
+
+        for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            const dist = Math.sqrt((mx - it.x)**2 + (my - it.y)**2);
+            
+            if (dist < it.radius) {
+                if (it.danger) {
+                    lives--;
+                    livesEl.innerText = lives;
+                    items.splice(i, 1);
+                    if (lives <= 0) alert("You broke your knife on an engine! Score: " + score);
+                } else {
+                    score += 10;
+                    scoreEl.innerText = score;
+                    items.splice(i, 1);
+                }
+            }
+        }
+    });
+
+    function animate() {
+        ctx.fillStyle = '#2c3e50'; // Background color
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        for (let i = items.length - 1; i >= 0; i--) {
+            items[i].update();
+            items[i].draw();
+
+            // If it falls off screen
+            if (items[i].y > canvas.height + 50) {
+                if (!items[i].danger) {
+                    lives--;
+                    livesEl.innerText = lives;
+                }
+                items.splice(i, 1);
+                if (lives <= 0) {
+                    alert("Game Over! You missed too much food.");
+                    location.reload();
+                }
+            }
+        }
+        requestAnimationFrame(animate);
+    }
+
+    spawnItem();
+    animate();
+</script>
+</body>
+</html>

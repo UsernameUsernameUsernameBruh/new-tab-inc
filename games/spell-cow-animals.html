@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Animal Spelling Cow</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #282c34; color: white; text-align: center; padding: 50px; }
+        .game-card { background: #3d4451; padding: 30px; border-radius: 20px; display: inline-block; box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+        #emoji-display { font-size: 100px; margin: 20px; display: block; }
+        #scrambled { letter-spacing: 5px; font-size: 24px; color: #61dafb; margin-bottom: 20px; font-weight: bold; }
+        input { padding: 10px; font-size: 20px; border-radius: 5px; border: none; width: 250px; text-align: center; }
+        button { padding: 10px 20px; font-size: 20px; background: #98c379; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px; color: #282c34; font-weight: bold; }
+        button:hover { background: #abcf8e; }
+        #message { margin-top: 20px; font-size: 20px; height: 30px; }
+        .score { font-size: 18px; color: #e06c75; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1>🐮 [Animals] Spelling Cow 🐮</h1>
+    <div class="game-card">
+        <span id="emoji-display">❓</span>
+        <div id="scrambled">LOADING...</div>
+        
+        <input type="text" id="userGuess" placeholder="Type here..." autofocus>
+        <button onclick="checkSpelling()">Check</button>
+        
+        <div id="message"></div>
+        <div class="score">Points: <span id="points">0</span></div>
+    </div>
+
+    <script>
+        const words = [
+            { word: "SHARK", emoji: "🦈" },
+            { word: "DEER", emoji: "🦌" },
+            { word: "OTTER", emoji: "🦦" },
+            { word: "OAK", emoji: "🌳" },
+            { word: "WHALE", emoji: "🐋" },
+            { word: "FROG", emoji: "🐸" }
+        ];
+
+        let currentWord = "";
+        let points = 0;
+
+        function startGame() {
+            let pick = words[Math.floor(Math.random() * words.length)];
+            currentWord = pick.word;
+            document.getElementById('emoji-display').innerText = pick.emoji;
+            
+            // Scramble the letters
+            let scrambled = currentWord.split('').sort(() => Math.random() - 0.5).join(' ');
+            document.getElementById('scrambled').innerText = scrambled;
+            document.getElementById('userGuess').value = "";
+            document.getElementById('message').innerText = "";
+        }
+
+        function checkSpelling() {
+            let guess = document.getElementById('userGuess').value.toUpperCase().trim();
+            let msg = document.getElementById('message');
+
+            if (guess === currentWord) {
+                points += 10;
+                msg.style.color = "#98c379";
+                msg.innerText = "✨ Correct! You spelled it right!";
+                document.getElementById('points').innerText = points;
+                setTimeout(startGame, 1500);
+            } else {
+                msg.style.color = "#e06c75";
+                msg.innerText = "❌ Not quite! Try again.";
+            }
+        }
+
+        // Allow pressing "Enter" to submit
+        document.getElementById('userGuess').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') checkSpelling();
+        });
+
+        startGame();
+    </script>
+</body>
+</html>\

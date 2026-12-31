@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock Paper Scissors</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; text-align: center; background: #f4f4f9; padding: 50px; }
+        .choices { margin: 20px; }
+        button { padding: 15px 30px; font-size: 18px; cursor: pointer; margin: 10px; border-radius: 8px; border: none; background: #007bff; color: white; transition: 0.3s; }
+        button:hover { background: #0056b3; }
+        #result { font-size: 24px; font-weight: bold; margin-top: 20px; color: #333; }
+        .score { font-size: 20px; color: #555; }
+    </style>
+</head>
+<body>
+
+    <h1>Rock, Paper, Scissors</h1>
+    <p>Choose your move:</p>
+
+    <div class="choices">
+        <button onclick="play('rock')">🪨 Rock</button>
+        <button onclick="play('paper')">📄 Paper</button>
+        <button onclick="play('scissors')">✂️ Scissors</button>
+    </div>
+
+    <div id="result">Waiting for your move...</div>
+    <p class="score">You: <span id="userScore">0</span> | AI: <span id="aiScore">0</span></p>
+
+    <script>
+        let uScore = 0;
+        let aScore = 0;
+
+        function play(userChoice) {
+            const options = ['rock', 'paper', 'scissors'];
+            const aiChoice = options[Math.floor(Math.random() * 3)];
+            let result = "";
+
+            if (userChoice === aiChoice) {
+                result = `It's a tie! Both chose ${aiChoice}.`;
+            } else if (
+                (userChoice === 'rock' && aiChoice === 'scissors') ||
+                (userChoice === 'paper' && aiChoice === 'rock') ||
+                (userChoice === 'scissors' && aiChoice === 'paper')
+            ) {
+                result = `You win! ${userChoice} beats ${aiChoice}.`;
+                uScore++;
+            } else {
+                result = `You lose! ${aiChoice} beats ${userChoice}.`;
+                aScore++;
+            }
+
+            document.getElementById('result').innerText = result;
+            document.getElementById('userScore').innerText = uScore;
+            document.getElementById('aiScore').innerText = aScore;
+        }
+    </script>
+</body>
+</html>

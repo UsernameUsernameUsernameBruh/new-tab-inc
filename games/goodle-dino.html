@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dino Run Clone</title>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f7f7f7; font-family: Arial, sans-serif; }
+        #gameBoard { width: 600px; height: 200px; border-bottom: 2px solid #535353; position: relative; overflow: hidden; background: white; }
+        #dino { width: 40px; height: 40px; background: #535353; position: absolute; bottom: 0; left: 50px; }
+        .cactus { width: 20px; height: 40px; background: #ff4d4d; position: absolute; bottom: 0; right: -20px; }
+        .jump { animation: jump 0.5s linear; }
+        @keyframes jump {
+            0% { bottom: 0; }
+            30% { bottom: 100px; }
+            70% { bottom: 100px; }
+            100% { bottom: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameBoard">
+        <div id="dino"></div>
+    </div>
+
+    <script>
+        const dino = document.getElementById("dino");
+        const board = document.getElementById("gameBoard");
+
+        function jump() {
+            if (!dino.classList.contains("jump")) {
+                dino.classList.add("jump");
+                setTimeout(() => dino.classList.remove("jump"), 500);
+            }
+        }
+
+        function createCactus() {
+            const cactus = document.createElement("div");
+            cactus.classList.add("cactus");
+            board.appendChild(cactus);
+
+            let position = 600;
+            let timer = setInterval(() => {
+                if (position < -20) {
+                    clearInterval(timer);
+                    board.removeChild(cactus);
+                }
+                
+                // Collision Logic
+                if (position > 50 && position < 90 && parseInt(window.getComputedStyle(dino).getPropertyValue("bottom")) < 40) {
+                    alert("Game Over!");
+                    location.reload();
+                }
+
+                position -= 5;
+                cactus.style.left = position + "px";
+            }, 20);
+
+            // Randomize next cactus spawn
+            setTimeout(createCactus, Math.random() * 2000 + 1000);
+        }
+
+        document.addEventListener("keydown", (e) => { if (e.code === "Space") jump(); });
+        createCactus();
+    </script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scam Bot 3000</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: #e94560;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        #game-box {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 400px;
+            text-align: center;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #0f3460;
+            background: #fff;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        #chat-bubble {
+            background: #0f3460;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.4;
+        }
+        .controls button {
+            padding: 12px 25px;
+            margin: 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn-trust { background-color: #4ecca3; color: white; }
+        .btn-block { background-color: #e94560; color: white; }
+        .btn-trust:hover { background-color: #45b791; transform: scale(1.05); }
+        .btn-block:hover { background-color: #c83349; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+    <div id="game-box">
+        <h2 style="color: #fff; margin-top: 0;">Spot SCAM Sim.</h2>
+        <div class="stats">
+            <span>Credits: $<span id="credits">1000</span></span>
+            <span>Safety: <span id="safety">100</span>%</span>
+        </div>
+
+        <div id="chat-bubble">
+            Loading incoming message...
+        </div>
+
+        <div class="controls">
+            <button class="btn-trust" onclick="handleChoice(true)">Transfer / Agree</button>
+            <button class="btn-block" onclick="handleChoice(false)">Block User</button>
+        </div>
+    </div>
+
+    <script>
+        let credits = 1000;
+        let safety = 100;
+
+        const messages = [
+            { text: "CONGRATULATIONS! You won a $1,000 gift card! Click Transfer to pay the $5 shipping fee.", isScam: true },
+            { text: "Hey, it's your cousin. I'm stuck at the airport and lost my wallet. Can you send $50 for a ticket?", isScam: true },
+            { text: "This is the Official Bank. We noticed a weird login. Please transfer your balance to a secure 'safe' account.", isScam: true },
+            { text: "Hello! Just checking in to see if you wanted to go for a hike this weekend?", isScam: false },
+            { text: "URGENT: Your computer has 57 viruses! Pay $20 now for the AI Cleaner Tool.", isScam: true },
+            { text: "The pizza place is having a 50% off sale today. No link, just thought you'd want to know!", isScam: false },
+            { text: "I am a Prince from a far away land. I have $10 Million but I need $100 to unlock my bank account.", isScam: true }
+        ];
+
+        let currentMsg = {};
+
+        function nextMessage() {
+            if (credits <= 0 || safety <= 0) {
+                endGame();
+                return;
+            }
+            currentMsg = messages[Math.floor(Math.random() * messages.length)];
+            document.getElementById('chat-bubble').innerText = currentMsg.text;
+        }
+
+        function handleChoice(trusted) {
+            if (trusted) {
+                if (currentMsg.isScam) {
+                    credits -= 300;
+                    safety -= 25;
+                    alert("OH NO! That was a scam. You lost credits!");
+                } else {
+                    alert("You agreed to a normal message. Nothing happened.");
+                }
+            } else {
+                if (currentMsg.isScam) {
+                    credits += 100;
+                    alert("NICE! You blocked a scammer and earned a safety bonus.");
+                } else {
+                    safety -= 10;
+                    alert("Oops! You blocked a real friend. Your social safety dropped.");
+                }
+            }
+            
+            updateDisplay();
+            nextMessage();
+        }
+
+        function updateDisplay() {
+            document.getElementById('credits').innerText = credits;
+            document.getElementById('safety').innerText = safety;
+        }
+
+        function endGame() {
+            document.getElementById('game-box').innerHTML = `
+                <h1 style="color: white;">GAME OVER</h1>
+                <p>You were scammed too many times.</p>
+                <button onclick="location.reload()" style="padding:10px;">Try Again</button>
+            `;
+        }
+
+        // Start the game
+        nextMessage();
+    </script>
+
+</body>
+</html>

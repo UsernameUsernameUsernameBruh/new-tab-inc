@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Chess Pro: Unbeatable Edition</title>
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    <style>
+        body { 
+            background: #0a0a0a; color: #00ff41; font-family: 'Segoe UI', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0;
+        }
+        .board-wrapper { border: 5px solid #222; box-shadow: 0 0 40px rgba(0, 255, 65, 0.3); background: #333; }
+        #myBoard { width: 480px; }
+        .info { margin-bottom: 15px; text-align: center; }
+        #status { font-size: 1.5rem; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; }
+        .controls { margin-top: 20px; }
+        button { 
+            background: #111; border: 1px solid #00ff41; color: #00ff41; 
+            padding: 10px 25px; cursor: pointer; font-weight: bold; transition: 0.3s;
+        }
+        button:hover { background: #00ff41; color: #000; }
+    </style>
+</head>
+<body>
+
+    <div class="info">
+        <div id="status">System Online</div>
+    </div>
+    
+    <div class="board-wrapper">
+        <div id="myBoard"></div>
+    </div>
+
+    <div class="controls">
+        <button onclick="location.reload()">RESTART GAME</button>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+    <script>
+        var board = null;
+        var game = new Chess();
+        var $status = $('#status');
+
+        // AI Evaluation Tables
+        const weights = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+        const pst = {
+            p: [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0],
+            n: [-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],
+            b: [-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20],
+            r: [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0],
+            q: [-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],
+            k: [-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20]
+        };
+
+        function evaluateBoard(g) {
+            let total = 0;
+            const b = g.board();
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 8; j++) {
+                    const p = b[i][j];
+                    if (p) {
+                        const val = weights[p.type] + pst[p.type][p.color === 'w' ? (i * 8 + j) : ((7 - i) * 8 + j)];
+                        total += (p.color === 'w' ? val : -val);
+                    }
+                }
+            }
+            return total;
+        }
+
+        function minimax(g, depth, alpha, beta, isMax) {
+            if (depth === 0 || g.game_over()) return evaluateBoard(g);
+            const moves = g.moves();
+            moves.sort((a, b) => (b.includes('x') ? 1 : -1));
+
+            if (isMax) {
+                let best = -Infinity;
+                for (const m of moves) {
+                    g.move(m);
+                    best = Math.max(best, minimax(g, depth - 1, alpha, beta, false));
+                    g.undo();
+                    alpha = Math.max(alpha, best);
+                    if (beta <= alpha) break;
+                }
+                return best;
+            } else {
+                let best = Infinity;
+                for (const m of moves) {
+                    g.move(m);
+                    best = Math.min(best, minimax(g, depth - 1, alpha, beta, true));
+                    g.undo();
+                    beta = Math.min(beta, best);
+                    if (beta <= alpha) break;
+                }
+                return best;
+            }
+        }
+
+        function makeBestMove() {
+            const moves = game.moves();
+            if (moves.length === 0) return;
+            let bestMove = null;
+            let bestValue = Infinity;
+            const depth = 3; 
+
+            for (const m of moves) {
+                game.move(m);
+                const val = minimax(game, depth, -100000, 100000, true);
+                game.undo();
+                if (val < bestValue) {
+                    bestValue = val;
+                    bestMove = m;
+                }
+            }
+            game.move(bestMove);
+            board.position(game.fen());
+            $status.text(game.in_check() ? "CHECK!" : "YOUR MOVE");
+            if (game.game_over()) $status.text("DEFEAT.");
+        }
+
+        function onDrop(source, target) {
+            const move = game.move({ from: source, to: target, promotion: 'q' });
+            if (!move) return 'snapback';
+            $status.text("CALCULATING...");
+            window.setTimeout(makeBestMove, 250);
+        }
+
+        board = Chessboard('myBoard', {
+            draggable: true,
+            position: 'start',
+            onDragStart: (s, p) => !game.game_over() && p.search(/^b/) === -1,
+            onDrop: onDrop,
+            // NEW SUPER-STABLE PIECE SOURCE
+            pieceTheme: 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@1.0.0/website/img/chesspieces/wikipedia/{piece}.png'
+        });
+    </script>
+</body>
+</html>

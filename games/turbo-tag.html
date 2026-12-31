@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Turbo Tag Ultra HD</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body { margin: 0; background: #1a1a1a; font-family: 'Fredoka', sans-serif; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #game-container { position: relative; border: 8px solid #000; border-radius: 25px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        canvas { background: #111; display: block; }
+        
+        /* Menu Styling */
+        #menu { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #FFD300; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; transition: 0.5s; }
+        h1 { font-size: 70px; margin: 0; color: #fff; -webkit-text-stroke: 3px #000; text-shadow: 6px 6px 0 #000; }
+        .controls { background: rgba(0,0,0,0.1); padding: 20px; border-radius: 20px; margin: 20px; width: 300px; }
+        .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; font-size: 20px; }
+        
+        select { font-family: 'Fredoka'; padding: 8px; border: 3px solid #000; border-radius: 10px; cursor: pointer; outline: none; }
+        
+        .play-btn { 
+            background: #00FF41; color: #000; border: 5px solid #000; padding: 20px 60px; 
+            font-size: 35px; font-family: 'Fredoka'; border-radius: 20px; cursor: pointer;
+            box-shadow: 0 10px 0 #008021; transition: 0.1s; margin-top: 10px;
+        }
+        .play-btn:hover { transform: translateY(-5px); box-shadow: 0 15px 0 #008021; }
+        .play-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 #008021; }
+        .hidden { opacity: 0; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="menu">
+        <h1>TURBO TAG</h1>
+        <div class="controls">
+            <div class="row">PLAYERS: <select id="pSelect"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select></div>
+            <div class="row">MAP: <select id="mSelect"><option value="grid">NEON GRID</option><option value="lava">LAVA PIT</option><option value="ice">ICE WORLD</option></select></div>
+        </div>
+        <button class="play-btn" onclick="startGame()">PLAY!</button>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 800; canvas.height = 600;
+
+let gameRunning = false, players = [], obstacles = [], powerups = [], mapType = 'grid';
+const colors = ['#FF4136', '#0074D9', '#2ECC40', '#B10DC9'];
+
+function createObstacles() {
+    obstacles = [];
+    for(let i=0; i<6; i++) {
+        obstacles.push({
+            x: 150 + Math.random() * 500,
+            y: 100 + Math.random() * 400,
+            w: 80, h: 80,
+            color: mapType === 'lava' ? '#FF4500' : (mapType === 'ice' ? '#FFF' : '#333')
+        });
+    }
+}
+
+function spawnPowerup() {
+    powerups.push({
+        x: 50 + Math.random() * 700,
+        y: 50 + Math.random() * 500,
+        type: 'speed'
+    });
+}
+
+function startGame() {
+    const pCount = parseInt(document.getElementById('pSelect').value);
+    mapType = document.getElementById('mSelect').value;
+    document.getElementById('menu').classList.add('hidden');
+    
+    createObstacles();
+    players = [];
+    const keys = [
+        {u:'w', d:'s', l:'a', r:'d'},
+        {u:'ArrowUp', d:'ArrowDown', l:'ArrowLeft', r:'ArrowRight'},
+        {u:'i', d:'k', l:'j', r:'l'},
+        {u:'t', d:'g', l:'f', r:'h'}
+    ];
+    const pos = [{x:60,y:60}, {x:740,y:540}, {x:740,y:60}, {x:60,y:540}];
+
+    for(let i=0; i<pCount; i++) {
+        players.push({
+            x: pos[i].x, y: pos[i].y, vx:0, vy:0,
+            color: colors[i], keys: keys[i],
+            isIt: i === 0, boost: 1
+        });
+    }
+
+    gameRunning = true;
+    setInterval(() => { if(gameRunning && powerups.length < 3) spawnPowerup(); }, 4000);
+    requestAnimationFrame(gameLoop);
+}
+
+const input = {};
+window.onkeydown = (e) => input[e.key.toLowerCase()] = true;
+window.onkeyup = (e) => input[e.key.toLowerCase()] = false;
+
+function gameLoop() {
+    if(!gameRunning) return;
+
+    // Backgrounds
+    ctx.fillStyle = mapType === 'lava' ? '#2a0000' : (mapType === 'ice' ? '#d0f0f5' : '#111');
+    ctx.fillRect(0,0,800,600);
+
+    // Obstacles
+    obstacles.forEach(o => {
+        ctx.fillStyle = o.color;
+        ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 15); ctx.fill();
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.stroke();
+    });
+
+    // Powerups
+    powerups.forEach((p, index) => {
+        ctx.fillStyle = '#FFD300';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.stroke();
+        
+        players.forEach(pl => {
+            if(Math.hypot(pl.x - p.x, pl.y - p.y) < 30) {
+                pl.boost = 1.8;
+                powerups.splice(index, 1);
+                setTimeout(() => pl.boost = 1, 3000);
+            }
+        });
+    });
+
+    players.forEach((p, i) => {
+        // Physics
+        let acc = mapType === 'ice' ? 0.2 : 0.8;
+        let fric = mapType === 'ice' ? 0.99 : 0.85;
+        let speedLimit = (p.isIt ? 6 : 5.5) * p.boost;
+
+        if(input[p.keys.u.toLowerCase()]) p.vy -= acc;
+        if(input[p.keys.d.toLowerCase()]) p.vy += acc;
+        if(input[p.keys.l.toLowerCase()]) p.vx -= acc;
+        if(input[p.keys.r.toLowerCase()]) p.vx += acc;
+
+        p.vx *= fric; p.vy *= fric;
+        p.x += p.vx; p.y += p.vy;
+
+        // Wall & Obstacle Collision
+        obstacles.forEach(o => {
+            if(p.x+20 > o.x && p.x-20 < o.x+o.w && p.y+20 > o.y && p.y-20 < o.y+o.h) {
+                p.x -= p.vx * 1.5; p.y -= p.vy * 1.5; p.vx = 0; p.vy = 0;
+            }
+        });
+        p.x = Math.max(20, Math.min(780, p.x)); p.y = Math.max(20, Math.min(580, p.y));
+
+        // Tag Logic
+        players.forEach((other, oi) => {
+            if(i !== oi && p.isIt && Math.hypot(p.x-other.x, p.y-other.y) < 40) {
+                p.isIt = false; other.isIt = true;
+                p.vx *= -2; p.vy *= -2; // Bounce away
+            }
+        });
+
+        // Draw Player (HD Squircle)
+        ctx.save();
+        if(p.isIt) { ctx.shadowBlur = 20; ctx.shadowColor = p.color; }
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.roundRect(p.x-20, p.y-20, 40, 40, 10); ctx.fill();
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
+        
+        // Eyes
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(p.x-12, p.y-10, 8, 8); ctx.fillRect(p.x+4, p.y-10, 8, 8);
+        if(p.isIt) {
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 14px Fredoka'; ctx.fillText("IT!", p.x-8, p.y-25);
+        }
+        ctx.restore();
+    });
+
+    requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>

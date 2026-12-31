@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chatbot Defense</title>
+    <style>
+        body { margin: 0; background: #0a0a0a; color: #00ff41; font-family: 'Courier New', Courier, monospace; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+        canvas { background: #000; border: 2px solid #00ff41; box-shadow: 0 0 15px #00ff41; cursor: crosshair; margin-top: 10px; }
+        #ui { padding: 10px; text-align: center; background: rgba(0,0,0,0.8); width: 800px; border-bottom: 1px solid #333; display: flex; justify-content: space-around; }
+        .stat { font-size: 18px; font-weight: bold; }
+        .msg { color: #888; font-size: 12px; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div class="stat">System Integrity: <span id="health">100</span>%</div>
+        <div class="stat">Data Credits: $<span id="money">100</span></div>
+        <div class="stat">Wave: <span id="wave">1</span></div>
+    </div>
+    <div class="msg">Click on the grid to deploy a Firewall ($25). Stop the SPAM!</div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const healthEl = document.getElementById('health');
+    const moneyEl = document.getElementById('money');
+    const waveEl = document.getElementById('wave');
+
+    canvas.width = 800;
+    canvas.height = 450;
+
+    let health = 100;
+    let money = 100;
+    let wave = 1;
+    let enemies = [];
+    let towers = [];
+    let projectiles = [];
+    let frameCount = 0;
+
+    const grid = 50;
+
+    class Tower {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            this.range = 150;
+            this.reload = 0;
+        }
+        draw() {
+            ctx.fillStyle = "#00d4ff";
+            ctx.fillRect(this.x + 5, this.y + 5, grid - 10, grid - 10);
+            ctx.strokeStyle = "#00d4ff";
+            ctx.strokeRect(this.x, this.y, grid, grid);
+        }
+        update() {
+            if (this.reload > 0) this.reload--;
+            else {
+                let target = enemies.find(e => Math.hypot(e.x - (this.x + 25), e.y - (this.y + 25)) < this.range);
+                if (target) {
+                    projectiles.push(new Projectile(this.x + 25, this.y + 25, target));
+                    this.reload = 20; 
+                }
+            }
+        }
+    }
+
+    class Enemy {
+        constructor() {
+            this.x = canvas.width;
+            this.y = Math.floor(Math.random() * (canvas.height / grid)) * grid + 10;
+            this.speed = 1 + (wave * 0.2);
+            this.hp = 10 + (wave * 5);
+            this.text = ["SPAM", "BUG", "404", "VIRUS"][Math.floor(Math.random() * 4)];
+        }
+        draw() {
+            ctx.fillStyle = "#ff0055";
+            ctx.font = "14px Courier New";
+            ctx.fillText(this.text, this.x, this.y + 20);
+        }
+        update() {
+            this.x -= this.speed;
+            if (this.x < 0) {
+                health -= 10;
+                healthEl.innerText = health;
+                return false;
+            }
+            return this.hp > 0;
+        }
+    }
+
+    class Projectile {
+        constructor(x, y, target) {
+            this.x = x; this.y = y;
+            this.target = target;
+            this.speed = 7;
+        }
+        draw() {
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(this.x, this.y, 4, 4);
+        }
+        update() {
+            let dx = this.target.x - this.x;
+            let dy = this.target.y - this.y;
+            let dist = Math.hypot(dx, dy);
+            this.x += (dx / dist) * this.speed;
+            this.y += (dy / dist) * this.speed;
+            
+            if (dist < 10) {
+                this.target.hp -= 10;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = Math.floor((e.clientX - rect.left) / grid) * grid;
+        const y = Math.floor((e.clientY - rect.top) / grid) * grid;
+        
+        if (money >= 25 && !towers.some(t => t.x === x && t.y === y)) {
+            towers.push(new Tower(x, y));
+            money -= 25;
+            moneyEl.innerText = money;
+        }
+    });
+
+    function gameLoop() {
+        if (health <= 0) {
+            ctx.fillStyle = "red";
+            ctx.font = "40px Courier New";
+            ctx.fillText("SYSTEM OVERRIDE: FAIL", 150, 225);
+            return;
+        }
+
+        ctx.fillStyle = "black";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Grid lines
+        ctx.strokeStyle = "#111";
+        for(let i=0; i<canvas.width; i+=grid) ctx.strokeRect(i, 0, 1, canvas.height);
+        for(let i=0; i<canvas.height; i+=grid) ctx.strokeRect(0, i, canvas.width, 1);
+
+        frameCount++;
+        if (frameCount % 60 === 0) enemies.push(new Enemy());
+        if (frameCount % 1000 === 0) {
+            wave++;
+            waveEl.innerText = wave;
+        }
+
+        towers.forEach(t => { t.draw(); t.update(); });
+        
+        enemies = enemies.filter(e => {
+            let alive = e.update();
+            if (alive) e.draw();
+            else if (e.hp <= 0) {
+                money += 5;
+                moneyEl.innerText = money;
+            }
+            return alive && e.hp > 0;
+        });
+
+        projectiles = projectiles.filter(p => {
+            let active = p.update();
+            if (active) p.draw();
+            return active;
+        });
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimalist Drone Sim</title>
+    <style>
+        body { margin: 0; background: #1a1a1a; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; font-family: sans-serif; }
+        canvas { background: #87CEEB; border: 4px solid #333; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .ui { position: absolute; top: 20px; left: 20px; color: white; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">
+        <h2>Drone Pilot</h2>
+        <p>Use <b>Arrow Keys</b> to Fly</p>
+        <p id="stats">Altitude: 0 | Speed: 0</p>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const stats = document.getElementById('stats');
+
+    canvas.width = 800;
+    canvas.height = 600;
+
+    // Game Constants
+    const gravity = 0.15;
+    const friction = 0.98;
+    const thrust = 0.4;
+    const rotationSpeed = 0.08;
+
+    // Drone Object
+    const drone = {
+        x: 400,
+        y: 500,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        width: 40,
+        height: 10,
+        color: '#333'
+    };
+
+    const keys = {};
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function update() {
+        // Rotation
+        if (keys['ArrowLeft']) drone.angle -= rotationSpeed;
+        if (keys['ArrowRight']) drone.angle += rotationSpeed;
+
+        // Thrust
+        if (keys['ArrowUp']) {
+            drone.vx += Math.sin(drone.angle) * thrust;
+            drone.vy -= Math.cos(drone.angle) * thrust;
+        }
+
+        // Physics
+        drone.vy += gravity;
+        drone.vx *= friction;
+        drone.vy *= friction;
+        drone.x += drone.vx;
+        drone.y += drone.vy;
+
+        // Boundaries (Floor)
+        if (drone.y > canvas.height - 20) {
+            drone.y = canvas.height - 20;
+            drone.vy *= -0.5; // Bounce
+        }
+
+        // Screen wrap (Sides)
+        if (drone.x > canvas.width) drone.x = 0;
+        if (drone.x < 0) drone.x = canvas.width;
+
+        updateUI();
+    }
+
+    function updateUI() {
+        const altitude = Math.floor(canvas.height - drone.y - 20);
+        const speed = Math.floor(Math.abs(drone.vx) + Math.abs(drone.vy));
+        stats.innerText = `Altitude: ${altitude} | Speed: ${speed}`;
+    }
+
+    function draw() {
+        // Clear screen
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Ground
+        ctx.fillStyle = '#2d5a27';
+        ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+
+        // Draw Drone
+        ctx.save();
+        ctx.translate(drone.x, drone.y);
+        ctx.rotate(drone.angle);
+
+        // Body
+        ctx.fillStyle = drone.color;
+        ctx.fillRect(-drone.width/2, -drone.height/2, drone.width, drone.height);
+        
+        // Propellers (Left & Right)
+        ctx.fillStyle = '#555';
+        ctx.fillRect(-drone.width/2 - 5, -drone.height/2 - 2, 10, 4);
+        ctx.fillRect(drone.width/2 - 5, -drone.height/2 - 2, 10, 4);
+
+        // "Front" indicator
+        ctx.fillStyle = 'red';
+        ctx.fillRect(0, -drone.height/2, 2, 2);
+
+        ctx.restore();
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+</body>
+</html>

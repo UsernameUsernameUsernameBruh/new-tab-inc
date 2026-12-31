@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Math Speed Run</title>
+    <style>
+        body { 
+            background: #121212; color: #00ff00; 
+            font-family: 'Courier New', monospace; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            height: 100vh; margin: 0; 
+        }
+        #game-container { text-align: center; border: 2px solid #00ff00; padding: 40px; border-radius: 10px; }
+        input { 
+            background: transparent; border: none; border-bottom: 2px solid #00ff00; 
+            color: #00ff00; font-size: 32px; text-align: center; width: 100px; outline: none;
+        }
+        .stats { margin-bottom: 20px; font-size: 18px; }
+        #problem { font-size: 48px; margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="stats">SCORE: <span id="score">0</span> | TIME: <span id="timer">10</span>s</div>
+        <div id="problem">READY?</div>
+        <input type="number" id="answer" autofocus>
+    </div>
+
+<script>
+    let score = 0;
+    let timeLeft = 10;
+    let currentAnswer = 0;
+    let gameActive = false;
+
+    const problemEl = document.getElementById('problem');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const inputEl = document.getElementById('answer');
+
+    function nextQuestion() {
+        let n1 = Math.floor(Math.random() * 12) + 1;
+        let n2 = Math.floor(Math.random() * 12) + 1;
+        currentAnswer = n1 + n2;
+        problemEl.innerText = `${n1} + ${n2}`;
+        inputEl.value = '';
+    }
+
+    inputEl.addEventListener('input', () => {
+        if(!gameActive) {
+            gameActive = true;
+            startTimer();
+        }
+        
+        if(parseInt(inputEl.value) === currentAnswer) {
+            score++;
+            scoreEl.innerText = score;
+            timeLeft += 2; // Add bonus time for correct answer
+            nextQuestion();
+        }
+    });
+
+    function startTimer() {
+        let timer = setInterval(() => {
+            timeLeft -= 0.1;
+            timerEl.innerText = Math.max(0, timeLeft).toFixed(1);
+            
+            if(timeLeft <= 0) {
+                clearInterval(timer);
+                gameActive = false;
+                problemEl.innerText = "GAME OVER";
+                inputEl.disabled = true;
+            }
+        }, 100);
+    }
+
+    nextQuestion();
+</script>
+</body>
+</html>

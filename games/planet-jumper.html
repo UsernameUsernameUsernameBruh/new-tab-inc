@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Planet Hopper</title>
+    <style>
+        body { margin: 0; background: #0b0e14; color: white; font-family: 'Courier New', monospace; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        canvas { border: 2px solid #333; background: radial-gradient(circle, #1b2735 0%, #090a0f 100%); cursor: pointer; }
+        #ui { position: absolute; top: 20px; text-align: center; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <h1 id="score">SCORE: 0</h1>
+        <p>Click to Jump to the next planet!</p>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 400;
+    canvas.height = 600;
+
+    let score = 0;
+    let gameActive = true;
+
+    // The Player (Rocket)
+    const player = {
+        x: 0, y: 0, r: 10, 
+        angle: 0, 
+        orbitDist: 50, 
+        speed: 0.05, 
+        isJumping: false,
+        targetPlanet: null
+    };
+
+    // The Planets
+    let planets = [
+        { x: 200, y: 500, r: 40, color: '#ff5f6d' }, // Starting planet
+        { x: 200, y: 300, r: 30, color: '#ffc371' }  // Second planet
+    ];
+
+    let currentPlanet = planets[0];
+
+    function spawnPlanet() {
+        const lastPlanet = planets[planets.length - 1];
+        planets.push({
+            x: Math.random() * (canvas.width - 100) + 50,
+            y: lastPlanet.y - 200,
+            r: Math.random() * 20 + 20,
+            color: `hsl(${Math.random() * 360}, 70%, 60%)`
+        });
+    }
+
+    // Initial Spawning
+    for(let i=0; i<5; i++) spawnPlanet();
+
+    function update() {
+        if (!gameActive) return;
+
+        if (!player.isJumping) {
+            // Orbiting logic
+            player.angle += player.speed;
+            player.x = currentPlanet.x + Math.cos(player.angle) * (currentPlanet.r + player.orbitDist);
+            player.y = currentPlanet.y + Math.sin(player.angle) * (currentPlanet.r + player.orbitDist);
+        } else {
+            // Jumping logic (straight line)
+            player.x += Math.cos(player.angle) * 10;
+            player.y += Math.sin(player.angle) * 10;
+
+            // Check if hit a new planet
+            planets.forEach((p, index) => {
+                if (p === currentPlanet) return;
+                let dx = player.x - p.x;
+                let dy = player.y - p.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist < p.r + player.r + 10) {
+                    currentPlanet = p;
+                    player.isJumping = false;
+                    score++;
+                    document.getElementById('score').innerText = `SCORE: ${score}`;
+                    if (score % 2 === 0) spawnPlanet();
+                }
+            });
+
+            // Check if off screen
+            if (player.x < 0 || player.x > canvas.width || player.y < 0 || player.y > canvas.height) {
+                gameOver();
+            }
+        }
+
+        // Camera follow (scroll planets down)
+        if (currentPlanet.y < 400) {
+            let diff = 400 - currentPlanet.y;
+            planets.forEach(p => p.y += diff * 0.1);
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Planets
+        planets.forEach(p => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = p.color;
+            ctx.fill();
+            ctx.closePath();
+        });
+
+        // Draw Player
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "#fff";
+        ctx.fill();
+        ctx.closePath();
+
+        update();
+        requestAnimationFrame(draw);
+    }
+
+    function gameOver() {
+        gameActive = false;
+        alert("CRASHED INTO THE VOID! Score: " + score);
+        location.reload();
+    }
+
+    window.addEventListener('mousedown', () => {
+        if (!player.isJumping) player.isJumping = true;
+    });
+
+    draw();
+</script>
+</body>
+</html>

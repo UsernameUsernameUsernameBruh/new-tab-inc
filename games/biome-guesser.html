@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Biome Guesser</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #2c3e50; color: white; text-align: center; }
+        #game-container { max-width: 800px; margin: 20px auto; background: #34495e; padding: 20px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        #image-display { width: 100%; height: 400px; background-color: #000; border-radius: 10px; margin-bottom: 20px; object-fit: cover; border: 4px solid #ecf0f1; }
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { padding: 15px; font-size: 18px; cursor: pointer; border: none; border-radius: 8px; background: #3498db; color: white; transition: 0.2s; }
+        button:hover { background: #2980b9; transform: scale(1.02); }
+        #score { font-size: 24px; margin-top: 20px; color: #2ecc71; }
+        #feedback { margin-top: 10px; height: 20px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>🌎 Biome Guesser</h1>
+    <h3>Might take a while to load image</h3>
+    <div id="game-container">
+        <img id="image-display" src="" alt="Where am I?">
+        <div id="feedback"></div>
+        <div class="options">
+            <button onclick="checkAnswer(0)" id="opt0"></button>
+            <button onclick="checkAnswer(1)" id="opt1"></button>
+            <button onclick="checkAnswer(2)" id="opt2"></button>
+            <button onclick="checkAnswer(3)" id="opt3"></button>
+        </div>
+        <div id="score">Score: 0</div>
+    </div>
+
+    <script>
+        const locations = [
+            { name: "Temperate Forest", img: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800q=80" },
+            { name: "Coral Reef (Saltwater)", img: "https://images.unsplash.com/photo-1546026423-cc4642628d2b?auto=format&fit=crop&w=800q=80" },
+            { name: "Amazon River (Freshwater)", img: "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?auto=format&fit=crop&w=800q=80" },
+            { name: "Deep Ocean", img: "https://images.unsplash.com/photo-1551244072-5d12893278ab?auto=format&fit=crop&w=800q=80" },
+            { name: "Snowy Taiga", img: "https://images.unsplash.com/photo-1483366774565-c783b9f70e2c?auto=format&fit=crop&w=800q=80" }
+        ];
+
+        let currentQuestion = {};
+        let score = 0;
+
+        function nextQuestion() {
+            document.getElementById('feedback').innerText = "";
+            // Pick a random location
+            currentQuestion = locations[Math.floor(Math.random() * locations.length)];
+            document.getElementById('image-display').src = currentQuestion.img;
+
+            // Set up buttons (shuffled)
+            let choices = [...locations].map(l => l.name);
+            choices = choices.sort(() => Math.random() - 0.5).slice(0, 4);
+            
+            // Ensure the correct answer is in the choices
+            if (!choices.includes(currentQuestion.name)) {
+                choices[0] = currentQuestion.name;
+            }
+            choices = choices.sort(() => Math.random() - 0.5);
+
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`opt${i}`).innerText = choices[i];
+            }
+        }
+
+        function checkAnswer(index) {
+            const selected = document.getElementById(`opt${index}`).innerText;
+            const feedback = document.getElementById('feedback');
+            
+            if (selected === currentQuestion.name) {
+                score += 10;
+                feedback.style.color = "#2ecc71";
+                feedback.innerText = "CORRECT! +10 Points";
+                setTimeout(nextQuestion, 1000);
+            } else {
+                feedback.style.color = "#e74c3c";
+                feedback.innerText = "WRONG! Try again.";
+            }
+            document.getElementById('score').innerText = "Score: " + score;
+        }
+
+        // Start the game
+        nextQuestion();
+    </script>
+</body>
+</html>

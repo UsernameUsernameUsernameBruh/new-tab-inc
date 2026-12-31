@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zombie Apocalypse Survival</title>
+    <style>
+        body { background-color: #1a1a1a; color: white; font-family: sans-serif; text-align: center; margin: 0; overflow: hidden; }
+        canvas { background: #2c3e50; border: 4px solid #000; display: block; margin: 10px auto; cursor: crosshair; }
+        #ui { position: absolute; top: 10px; width: 100%; pointer-events: none; }
+        .stats { font-size: 24px; text-shadow: 2px 2px #000; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div class="stats">Score: <span id="score">0</span> | Health: <span id="health">100</span>%</div>
+        <p>WASD to Move | Click to Shoot</p>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = 800;
+        canvas.height = 600;
+
+        let score = 0;
+        let health = 100;
+        let gameActive = true;
+
+        const player = { x: 400, y: 300, size: 20, color: "#2ecc71", speed: 5 };
+        const bullets = [];
+        const zombies = [];
+        const keys = {};
+
+        // Input Listeners
+        window.addEventListener("keydown", e => keys[e.code] = true);
+        window.addEventListener("keyup", e => keys[e.code] = false);
+        window.addEventListener("mousedown", shoot);
+
+        function shoot(e) {
+            if (!gameActive) return;
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            const angle = Math.atan2(mouseY - player.y, mouseX - player.x);
+            bullets.push({
+                x: player.x,
+                y: player.y,
+                speed: 10,
+                vx: Math.cos(angle) * 10,
+                vy: Math.sin(angle) * 10
+            });
+        }
+
+        function spawnZombie() {
+            if (!gameActive) return;
+            let x, y;
+            if (Math.random() < 0.5) {
+                x = Math.random() < 0.5 ? 0 : canvas.width;
+                y = Math.random() * canvas.height;
+            } else {
+                x = Math.random() * canvas.width;
+                y = Math.random() < 0.5 ? 0 : canvas.height;
+            }
+            zombies.push({ x, y, size: 20, color: "#e74c3c", speed: 1 + (score / 100) });
+        }
+
+        setInterval(spawnZombie, 1000);
+
+        function update() {
+            if (!gameActive) return;
+
+            // Player Movement
+            if (keys["KeyW"] && player.y > 0) player.y -= player.speed;
+            if (keys["KeyS"] && player.y < canvas.height) player.y += player.speed;
+            if (keys["KeyA"] && player.x > 0) player.x -= player.speed;
+            if (keys["KeyD"] && player.x < canvas.width) player.x += player.speed;
+
+            // Bullet Logic
+            bullets.forEach((b, bi) => {
+                b.x += b.vx;
+                b.y += b.vy;
+                if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+                    bullets.splice(bi, 1);
+                }
+            });
+
+            // Zombie Logic
+            zombies.forEach((z, zi) => {
+                let dx = player.x - z.x;
+                let dy = player.y - z.y;
+                let angle = Math.atan2(dy, dx);
+                z.x += Math.cos(angle) * z.speed;
+                z.y += Math.sin(angle) * z.speed;
+
+                // Zombie hits Player
+                if (Math.hypot(player.x - z.x, player.y - z.y) < 20) {
+                    health -= 0.5;
+                    document.getElementById("health").innerText = Math.ceil(health);
+                    if (health <= 0) endGame();
+                }
+
+                // Bullet hits Zombie
+                bullets.forEach((b, bi) => {
+                    if (Math.hypot(b.x - z.x, b.y - z.y) < 20) {
+                        zombies.splice(zi, 1);
+                        bullets.splice(bi, 1);
+                        score += 10;
+                        document.getElementById("score").innerText = score;
+                    }
+                });
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Player
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x - 10, player.y - 10, player.size, player.size);
+
+            // Draw Bullets
+            ctx.fillStyle = "#f1c40f";
+            bullets.forEach(b => ctx.fillRect(b.x - 2, b.y - 2, 4, 4));
+
+            // Draw Zombies
+            ctx.fillStyle = "#e74c3c";
+            zombies.forEach(z => ctx.fillRect(z.x - 10, z.y - 10, z.size, z.size));
+
+            if (gameActive) {
+                update();
+                requestAnimationFrame(draw);
+            }
+        }
+
+        function endGame() {
+            gameActive = false;
+            alert("The horde got you! Final Score: " + score);
+            location.reload();
+        }
+
+        draw();
+    </script>
+</body>
+</html>

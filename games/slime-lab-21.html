@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Biome Slime Lab</title>
+    <style>
+        body { font-family: 'Courier New', Courier, monospace; background: #1a1a1a; color: #00ff00; text-align: center; }
+        #slime-container { margin: 20px auto; width: 300px; height: 300px; background: #333; border-radius: 50% 50% 40% 40%; position: relative; transition: 0.5s; box-shadow: 0 0 50px rgba(0,255,0,0.2); }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 400px; margin: 0 auto; }
+        button { padding: 15px; cursor: pointer; border: 2px solid #00ff00; background: transparent; color: #00ff00; font-weight: bold; }
+        button:hover { background: #00ff00; color: #1a1a1a; }
+        #recipe-name { font-size: 24px; margin-top: 20px; text-transform: uppercase; letter-spacing: 2px; }
+        .bubble { position: absolute; background: rgba(255,255,255,0.3); border-radius: 50%; animation: float 2s infinite; }
+        @keyframes float { 0% { transform: translateY(0); } 50% { transform: translateY(-20px); } 100% { transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <h1>🧪 BIOME SLIME LAB 🧪</h1>
+    <p>Mix two ingredients to create a biome slime!</p>
+
+    <div id="slime-container">
+        <div class="bubble" style="width:20px; height:20px; top:20%; left:30%;"></div>
+        <div class="bubble" style="width:15px; height:15px; top:40%; left:70%;"></div>
+    </div>
+
+    <div id="recipe-name">Empty Jar</div>
+
+    <div class="controls">
+        <button onclick="addIngredient('Forest')">🌲 Add Moss</button>
+        <button onclick="addIngredient('Ocean')">🌊 Add Saltwater</button>
+        <button onclick="addIngredient('Swamp')">🐊 Add Mud</button>
+        <button onclick="addIngredient('Magic')">✨ Add Glow-Plankton</button>
+    </div>
+    <br>
+    <button onclick="resetLab()" style="width: 400px; border-color: red; color: red;">🗑️ Dump Jar</button>
+
+    <script>
+        let mix = [];
+        const jar = document.getElementById('slime-container');
+        const nameDisplay = document.getElementById('recipe-name');
+
+        function addIngredient(ing) {
+            if (mix.length < 2) {
+                mix.push(ing);
+                updateSlime();
+            }
+        }
+
+        function updateSlime() {
+            if (mix.length === 1) {
+                nameDisplay.innerText = "Mixing...";
+            }
+
+            if (mix.length === 2) {
+                const combination = mix.sort().join('+');
+                
+                switch(combination) {
+                    case 'Forest+Ocean':
+                        jar.style.background = '#4CAF50'; // Green
+                        nameDisplay.innerText = "Sea-Kelp Slime!";
+                        break;
+                    case 'Ocean+Swamp':
+                        jar.style.background = '#006064'; // Dark Teal
+                        nameDisplay.innerText = "Murky Mangrove Goo!";
+                        break;
+                    case 'Magic+Ocean':
+                        jar.style.background = '#00bcd4'; // Neon Blue
+                        jar.style.boxShadow = "0 0 80px #00bcd4";
+                        nameDisplay.innerText = "Bio-Luminescent Jelly!";
+                        break;
+                    case 'Forest+Magic':
+                        jar.style.background = '#cddc39'; // Lime
+                        nameDisplay.innerText = "Enchanted Leaf Sludge!";
+                        break;
+                    case 'Forest+Swamp':
+                        jar.style.background = '#33691e'; // Dark Green
+                        nameDisplay.innerText = "Ancient Peat Moss!";
+                        break;
+                    case 'Magic+Swamp':
+                        jar.style.background = '#9c27b0'; // Purple
+                        nameDisplay.innerText = "Toxic Mystery Slime!";
+                        break;
+                    default:
+                        jar.style.background = '#81d4fa';
+                        nameDisplay.innerText = "Bubbling Liquid";
+                }
+            }
+        }
+
+        function resetLab() {
+            mix = [];
+            jar.style.background = '#333';
+            jar.style.boxShadow = "0 0 50px rgba(0,255,0,0.2)";
+            nameDisplay.innerText = "Empty Jar";
+        }
+    </script>
+</body>
+</html>

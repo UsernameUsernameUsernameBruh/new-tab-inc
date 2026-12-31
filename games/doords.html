@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Don't Choose Wrong</title>
+    <style>
+        body {
+            background-color: #050505;
+            color: #7a0000;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-screen {
+            text-align: center;
+            width: 100%;
+        }
+
+        .door-container {
+            display: flex;
+            justify-content: center;
+            gap: 50px;
+            margin-top: 50px;
+        }
+
+        .door {
+            width: 120px;
+            height: 180px;
+            background: #1a0f00;
+            border: 4px solid #3d2600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            transition: transform 0.2s, background 0.3s;
+        }
+
+        .door:hover {
+            background: #2b1a00;
+            transform: scale(1.05);
+            border-color: #7a0000;
+        }
+
+        #hint-text {
+            font-style: italic;
+            color: #555;
+            margin-bottom: 10px;
+            height: 20px;
+        }
+
+        #jumpscare {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #jumpscare img {
+            width: 80%;
+            height: auto;
+        }
+
+        .shake {
+            animation: shake 0.1s infinite;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(5px, 5px); }
+            50% { transform: translate(-5px, -5px); }
+            100% { transform: translate(5px, -5px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-screen">
+        <h1 id="level-title">Room 1 of 5</h1>
+        <p id="hint-text">The wind whispers...</p>
+        <div class="door-container">
+            <div class="door" onclick="choose('left')">🚪</div>
+            <div class="door" onclick="choose('right')">🚪</div>
+        </div>
+    </div>
+
+    <div id="jumpscare">
+        <h1 style="font-size: 100px; color: red;" class="shake">GOTCHA!</h1>
+    </div>
+
+    <script>
+        let currentRoom = 1;
+        let totalRooms = 5;
+        let correctPath = "";
+
+        function generatePath() {
+            correctPath = Math.random() > 0.5 ? "left" : "right";
+            updateHint();
+        }
+
+        function updateHint() {
+            const hintBox = document.getElementById('hint-text');
+            if (correctPath === "left") {
+                hintBox.innerText = "The shadow stretches to the LEFT...";
+            } else {
+                hintBox.innerText = "The floorboards creak on the RIGHT...";
+            }
+        }
+
+        function choose(side) {
+            if (side === correctPath) {
+                currentRoom++;
+                if (currentRoom > totalRooms) {
+                    winGame();
+                } else {
+                    document.getElementById('level-title').innerText = "Room " + currentRoom + " of " + totalRooms;
+                    generatePath();
+                }
+            } else {
+                triggerJumpscare();
+            }
+        }
+
+        function triggerJumpscare() {
+            const scarier = document.getElementById('jumpscare');
+            scarier.style.display = 'flex';
+            
+            // Simple camera shake and flash effect
+            document.body.classList.add('shake');
+            
+            setTimeout(() => {
+                alert("YOU DIED. Back to the start.");
+                location.reload();
+            }, 1000);
+        }
+
+        function winGame() {
+            document.getElementById('game-screen').innerHTML = `
+                <h1 style="color: gold;">YOU ESCAPED!</h1>
+                <p>The nightmare is over... for now.</p>
+                <button onclick="location.reload()">Play Again</button>
+            `;
+        }
+
+        // Initialize first room
+        generatePath();
+    </script>
+</body>
+</html>

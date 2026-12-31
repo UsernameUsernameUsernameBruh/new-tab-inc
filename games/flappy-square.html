@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Flappy Hero Fixed</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #222; font-family: Arial; }
+        canvas { display: block; margin: 0 auto; background: #4ec0ca; border: 4px solid #333; }
+        #ui { position: absolute; top: 20px; width: 100%; text-align: center; color: white; font-size: 30px; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="ui">Score: <span id="score">0</span><br><span id="msg" style="font-size:16px"></span></div>
+    <canvas id="game"></canvas>
+
+<script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 400;
+    canvas.height = 600;
+
+    let score = 0;
+    let gameActive = true;
+    let pipes = [];
+    let powerUps = [];
+    let frame = 0;
+
+    const bird = { x: 50, y: 300, w: 30, h: 25, v: 0, g: 0.25, jump: 5, mode: 'normal' };
+
+    // Jump on click or space
+    window.onclick = () => { if(gameActive) bird.v = -bird.jump; else location.reload(); };
+    window.onkeydown = (e) => { if(e.code === 'Space') { if(gameActive) bird.v = -bird.jump; else location.reload(); }};
+
+    function spawnPipe() {
+        let gap = 150;
+        let top = Math.random() * (canvas.height - 250) + 50;
+        pipes.push({ x: 400, t: top, b: canvas.height - top - gap, w: 50, done: false });
+    }
+
+    function spawnPower() {
+        powerUps.push({ x: 400, y: Math.random() * 400 + 100, type: Math.random() > 0.5 ? 'SHIELD' : 'DASH', r: 15 });
+    }
+
+    function loop() {
+        if(!gameActive) return;
+        ctx.clearRect(0, 0, 400, 600);
+        frame++;
+
+        // Bird Physics
+        bird.v += bird.g;
+        bird.y += bird.v;
+        if(bird.y > 600 || bird.y < 0) gameActive = false;
+
+        // Draw Bird
+        ctx.fillStyle = bird.mode === 'SHIELD' ? '#00ffff' : '#ffff00';
+        ctx.fillRect(bird.x, bird.y, bird.w, bird.h);
+
+        // Pipes
+        if(frame % 90 === 0) spawnPipe();
+        for(let i=pipes.length-1; i>=0; i--) {
+            let p = pipes[i];
+            p.x -= 3;
+
+            ctx.fillStyle = '#2ecc71';
+            ctx.fillRect(p.x, 0, p.w, p.t);
+            ctx.fillRect(p.x, canvas.height - p.b, p.w, p.b);
+
+            // Collision
+            if(bird.x + bird.w > p.x && bird.x < p.x + p.w && (bird.y < p.t || bird.y + bird.h > canvas.height - p.b)) {
+                if(bird.mode === 'SHIELD') {
+                    bird.mode = 'normal';
+                    pipes.splice(i, 1);
+                    document.getElementById('msg').innerText = "SHIELD USED!";
+                } else {
+                    gameActive = false;
+                }
+            }
+
+            if(!p.done && p.x < bird.x) { p.done = true; score++; document.getElementById('score').innerText = score; }
+            if(p.x < -50) pipes.splice(i, 1);
+        }
+
+        // PowerUps
+        if(frame % 400 === 0) spawnPower();
+        for(let i=powerUps.length-1; i>=0; i--) {
+            let u = powerUps[i];
+            u.x -= 3;
+            ctx.fillStyle = u.type === 'SHIELD' ? '#00ffff' : '#ff00ff';
+            ctx.beginPath(); ctx.arc(u.x, u.y, u.r, 0, Math.PI*2); ctx.fill();
+
+            // Collect
+            if(Math.hypot(bird.x - u.x, bird.y - u.y) < 30) {
+                bird.mode = u.type;
+                document.getElementById('msg').innerText = u.type + " ACTIVE!";
+                powerUps.splice(i, 1);
+                if(u.type === 'DASH') {
+                    score += 5; // Dash bonus!
+                    pipes = []; // Clear pipes
+                }
+            }
+        }
+
+        if(!gameActive) {
+            ctx.fillStyle = "black";
+            ctx.font = "30px Arial";
+            ctx.fillText("GAME OVER", 120, 300);
+            ctx.fillText("Click to Restart", 100, 350);
+        }
+
+        requestAnimationFrame(loop);
+    }
+    loop();
+</script>
+</body>
+</html>

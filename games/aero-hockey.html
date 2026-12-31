@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Neon Air Hockey</title>
+    <style>
+        body { background: #1a1a1a; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: 'Courier New', Courier, monospace; color: cyan; overflow: hidden; }
+        canvas { border: 4px solid #333; box-shadow: 0 0 20px cyan; background: #000; }
+        #scoreBoard { position: absolute; top: 20px; font-size: 30px; text-shadow: 0 0 10px cyan; }
+    </style>
+</head>
+<body>
+    <div id="scoreBoard">PLAYER: 0 | CPU: 0</div>
+    <canvas id="hockey"></canvas>
+
+<script>
+    const canvas = document.getElementById('hockey');
+    const ctx = canvas.getContext('2d');
+    const scoreBoard = document.getElementById('scoreBoard');
+
+    canvas.width = 400;
+    canvas.height = 600;
+
+    let pScore = 0;
+    let cScore = 0;
+
+    const puck = { x: 200, y: 300, dx: 4, dy: 4, radius: 10 };
+    const player = { x: 200, y: 550, radius: 25 };
+    const cpu = { x: 200, y: 50, radius: 25, speed: 3.5 };
+
+    // Move player with mouse
+    canvas.addEventListener('mousemove', (e) => {
+        let rect = canvas.getBoundingClientRect();
+        player.x = e.clientX - rect.left;
+        // Keep player on their half
+        if (player.x < player.radius) player.x = player.radius;
+        if (player.x > canvas.width - player.radius) player.x = canvas.width - player.radius;
+    });
+
+    function update() {
+        // Puck movement
+        puck.x += puck.dx;
+        puck.y += puck.dy;
+
+        // Wall bounces (Left/Right)
+        if (puck.x + puck.radius > canvas.width || puck.x - puck.radius < 0) {
+            puck.dx *= -1;
+        }
+
+        // CPU AI - simple follow logic
+        if (puck.x > cpu.x + 10) cpu.x += cpu.speed;
+        else if (puck.x < cpu.x - 10) cpu.x -= cpu.speed;
+
+        // Collision Check (Distance Formula)
+        function checkHit(paddle) {
+            let dx = puck.x - paddle.x;
+            let dy = puck.y - paddle.y;
+            let distance = Math.sqrt(dx * dx + dy * dy);
+            if (distance < puck.radius + paddle.radius) {
+                puck.dy *= -1; // Bounce it back
+                puck.dy += (Math.random() - 0.5); // Add a little chaos
+            }
+        }
+
+        checkHit(player);
+        checkHit(cpu);
+
+        // Scoring
+        if (puck.y < 0) { pScore++; resetPuck(); }
+        if (puck.y > canvas.height) { cScore++; resetPuck(); }
+
+        scoreBoard.innerText = `PLAYER: ${pScore} | CPU: ${cScore}`;
+    }
+
+    function resetPuck() {
+        puck.x = 200; puck.y = 300;
+        puck.dy *= -1;
+    }
+
+    function draw() {
+        ctx.fillStyle = "black";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Center Line
+        ctx.strokeStyle = "#333";
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(0, 300); ctx.lineTo(400, 300); ctx.stroke();
+
+        // Draw Puck
+        ctx.fillStyle = "white";
+        ctx.shadowBlur = 10; ctx.shadowColor = "white";
+        ctx.beginPath(); ctx.arc(puck.x, puck.y, puck.radius, 0, Math.PI*2); ctx.fill();
+
+        // Draw Player (Cyan)
+        ctx.fillStyle = "cyan";
+        ctx.shadowColor = "cyan";
+        ctx.beginPath(); ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2); ctx.fill();
+
+        // Draw CPU (Red)
+        ctx.fillStyle = "#ff0055";
+        ctx.shadowColor = "#ff0055";
+        ctx.beginPath(); ctx.arc(cpu.x, cpu.y, cpu.radius, 0, Math.PI*2); ctx.fill();
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+</body>
+</html>

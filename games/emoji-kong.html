@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kong Clone - Solid Floors</title>
+    <style>
+        body { margin: 0; background: #111; display: flex; justify-content: center; align-items: center; height: 100vh; color: #fff; font-family: 'Courier New', monospace; overflow: hidden; }
+        canvas { border: 4px solid #333; background: #000; box-shadow: 0 0 20px #ff1177; }
+        #ui { position: absolute; top: 10px; width: 480px; display: flex; justify-content: space-between; font-weight: bold; font-size: 18px; color: #ff1177; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <span>SCORE: <span id="score">0</span></span>
+        <span>DON'T GET SQUASHED!</span>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+
+canvas.width = 480;
+canvas.height = 600;
+
+// Config
+const GRAVITY = 0.5;
+const JUMP = -8.5;
+const PLAYER_SPEED = 3.5;
+const BARREL_SPEED = 2.8;
+
+let score = 0;
+let frames = 0;
+let keys = {};
+
+let platforms = [
+    { x: 0,   y: 570, w: 480, h: 20, dir: 1 },  
+    { x: 0,   y: 470, w: 400, h: 15, dir: -1 }, 
+    { x: 80,  y: 370, w: 400, h: 15, dir: 1 },  
+    { x: 0,   y: 270, w: 400, h: 15, dir: -1 }, 
+    { x: 80,  y: 170, w: 400, h: 15, dir: 1 },  
+    { x: 180, y: 80,  w: 120, h: 15, dir: -1 }  
+];
+
+let ladders = [
+    { x: 380, y: 470, w: 25, h: 100 },
+    { x: 75,  y: 370, w: 25, h: 100 },
+    { x: 380, y: 270, w: 25, h: 100 },
+    { x: 75,  y: 170, w: 25, h: 100 }
+];
+
+let player = { x: 50, y: 530, w: 20, h: 24, vx: 0, vy: 0, onG: false, climb: false };
+let barrels = [];
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function spawnBarrel() {
+    barrels.push({
+        x: 240, y: 40, r: 10, vx: -BARREL_SPEED, vy: 0, lastP: null
+    });
+}
+
+function update() {
+    frames++;
+    if (frames % 100 === 0) spawnBarrel();
+
+    // Player Physics
+    if (keys['ArrowLeft']) player.vx = -PLAYER_SPEED;
+    else if (keys['ArrowRight']) player.vx = PLAYER_SPEED;
+    else player.vx = 0;
+
+    let onLadder = ladders.find(l => 
+        player.x + 10 > l.x && player.x + 10 < l.x + l.w &&
+        player.y + 24 > l.y && player.y < l.y + l.h
+    );
+
+    if (onLadder) {
+        if (keys['ArrowUp']) { player.vy = -3; player.climb = true; }
+        else if (keys['ArrowDown']) { player.vy = 3; player.climb = true; }
+        else if (player.climb) player.vy = 0;
+    } else { player.climb = false; }
+
+    if (keys['Space'] && player.onG && !player.climb) {
+        player.vy = JUMP;
+        player.onG = false;
+    }
+
+    if (!player.climb) player.vy += GRAVITY;
+    player.x += player.vx;
+    player.y += player.vy;
+
+    // --- NEW BULLETPROOF PLAYER COLLISION ---
+    player.onG = false;
+    let pBottom = player.y + 24;
+    let prevPBottom = pBottom - player.vy; // Where the player's feet were last frame
+
+    platforms.forEach(p => {
+        if (player.vy >= 0 && 
+            player.x + 15 > p.x && player.x < p.x + p.w &&
+            prevPBottom <= p.y + 10 && // Was above or slightly inside the platform top
+            pBottom >= p.y) {          // Is now at or below the platform top
+            
+            player.y = p.y - 24;
+            player.vy = 0;
+            player.onG = true;
+        }
+    });
+
+    // Barrel Physics & Logic
+    barrels.forEach((b, i) => {
+        b.vy += GRAVITY;
+        b.x += b.vx;
+        b.y += b.vy;
+
+        // --- NEW BULLETPROOF BARREL COLLISION ---
+        let bBottom = b.y + b.r;
+        let prevBBottom = bBottom - b.vy;
+
+        platforms.forEach(p => {
+            if (b.vy >= 0 && 
+                b.x > p.x && b.x < p.x + p.w &&
+                prevBBottom <= p.y + 10 && 
+                bBottom >= p.y) {
+                
+                b.y = p.y - b.r;
+                b.vy = 0;
+
+                if (b.lastP !== p) {
+                    b.vx = p.dir * BARREL_SPEED;
+                    b.lastP = p;
+                }
+            }
+        });
+
+        if (b.x - b.r < 0 || b.x + b.r > canvas.width) b.vx *= -1;
+
+        let dist = Math.hypot((player.x + 10) - b.x, (player.y + 12) - b.y);
+        if (dist < 18) {
+            alert("GAME OVER!");
+            resetGame();
+        }
+
+        if (b.y > canvas.height) {
+            barrels.splice(i, 1);
+            score += 10;
+            scoreEl.innerText = score;
+        }
+    });
+
+    if (player.y < 50) {
+        alert("YOU WIN!");
+        resetGame();
+    }
+
+    if (player.x < 0) player.x = 0;
+    if (player.x > canvas.width - 20) player.x = canvas.width - 20;
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+function resetGame() {
+    player.x = 50; player.y = 530; player.vy = 0;
+    barrels = [];
+    score = 0;
+    scoreEl.innerText = score;
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#ff1177';
+    platforms.forEach(p => ctx.fillRect(p.x, p.y, p.w, p.h));
+
+    ctx.strokeStyle = '#00ffff';
+    ladders.forEach(l => {
+        ctx.strokeRect(l.x, l.y, l.w, l.h);
+        for(let i=5; i<l.h; i+=10) {
+            ctx.beginPath(); ctx.moveTo(l.x, l.y+i); ctx.lineTo(l.x+l.w, l.y+i); ctx.stroke();
+        }
+    });
+
+    ctx.font = '50px serif';
+    ctx.fillText('🦍', 215, 75);
+
+    ctx.font = '24px serif';
+    ctx.fillText(player.vx >= 0 ? '🏃' : '🏃‍♂️', player.x, player.y + 20);
+
+    barrels.forEach(b => {
+        ctx.font = '22px serif';
+        ctx.fillText('🛢️', b.x - 11, b.y + 8);
+    });
+}
+
+update();
+</script>
+</body>
+</html>

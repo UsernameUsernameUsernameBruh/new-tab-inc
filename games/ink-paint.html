@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Pro Paint 2D</title>
+    <style>
+        body { 
+            margin: 0; 
+            background: #2c3e50; 
+            color: white; 
+            font-family: sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            user-select: none;
+        }
+
+        /* --- TOOLBAR --- */
+        #toolbar {
+            background: #34495e;
+            padding: 15px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            align-items: center;
+            border-bottom: 4px solid #1a252f;
+        }
+
+        .tool {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        input[type="color"] {
+            width: 40px;
+            height: 40px;
+            border: none;
+            cursor: pointer;
+            background: none;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #e74c3c;
+            border: none;
+            color: white;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover { background: #c0392b; }
+
+        /* --- CANVAS --- */
+        canvas {
+            background: white;
+            margin-top: 20px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            cursor: crosshair;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="toolbar">
+        <div class="tool">
+            <span>COLOR</span>
+            <input type="color" id="colorPicker" value="#000000">
+        </div>
+        <div class="tool">
+            <span>SIZE</span>
+            <input type="range" id="sizeSlider" min="1" max="50" value="5">
+        </div>
+        <div class="tool">
+            <span>ACTION</span>
+            <button onclick="clearCanvas()">CLEAR BOARD</button>
+        </div>
+    </div>
+
+    <canvas id="paintCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('paintCanvas');
+    const ctx = canvas.getContext('2d');
+    const colorPicker = document.getElementById('colorPicker');
+    const sizeSlider = document.getElementById('sizeSlider');
+
+    // Set canvas size
+    canvas.width = 900;
+    canvas.height = 600;
+
+    let drawing = false;
+
+    // --- DRAWING LOGIC ---
+    function startPosition(e) {
+        drawing = true;
+        draw(e); // Allow dots on single click
+    }
+
+    function finishedPosition() {
+        drawing = false;
+        ctx.beginPath(); // Resets the line path so it doesn't connect old lines
+    }
+
+    function draw(e) {
+        if (!drawing) return;
+
+        // Get mouse position relative to canvas
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        // Brush settings
+        ctx.lineWidth = sizeSlider.value;
+        ctx.lineCap = 'round'; // Makes the brush look smooth/circular
+        ctx.strokeStyle = colorPicker.value;
+
+        // Drawing the line
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+    }
+
+    // --- MOUSE LISTENERS ---
+    canvas.addEventListener('mousedown', startPosition);
+    canvas.addEventListener('mouseup', finishedPosition);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseleave', finishedPosition); // Stops drawing if mouse leaves box
+
+    function clearCanvas() {
+        if(confirm("Erase your drawing?")) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+</script>
+
+</body>
+</html>
