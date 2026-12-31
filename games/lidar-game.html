@@ -1,0 +1,2191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whiteout LiDAR</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #ffffff;
+      color: #09090b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .hud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+    .hud-top, .hud-bottom {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .hud-bottom {
+      align-items: flex-end;
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(9, 9, 11, 0.14);
+      padding: 10px 14px;
+      border-radius: 8px;
+      backdrop-filter: blur(6px);
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+    }
+    .label {
+      color: #52525b;
+      font-size: 11px;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .val {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .val-danger { color: #dc2626; }
+    .val-core { color: #1d4ed8; }
+    .btn {
+      pointer-events: auto;
+      appearance: none;
+      border: 1px solid rgba(9, 9, 11, 0.18);
+      background: #ffffff;
+      color: #09090b;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f4f4f5; }
+    .btn-primary {
+      background: #09090b;
+      color: #ffffff;
+      border-color: #09090b;
+      padding: 10px 20px;
+      font-size: 14px;
+    }
+    .btn-primary:hover { background: #27272a; }
+    .slots {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .slot {
+      text-align: left;
+      border: 1px solid rgba(9, 9, 11, 0.15);
+      background: rgba(255, 255, 255, 0.9);
+      color: #09090b;
+      padding: 8px 12px;
+      border-radius: 8px;
+      min-width: 176px;
+      cursor: pointer;
+    }
+    .slot.active-wall {
+      background: #09090b;
+      border-color: #09090b;
+      color: #ffffff;
+    }
+    .slot.active-wall .label { color: #d4d4d8; }
+    .slot.active-radar {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+    .slot.active-radar .label { color: #fee2e2; }
+    .slot.active-radar .val-danger { color: #ffffff; }
+    .bar-track {
+      width: 120px;
+      height: 5px;
+      background: #e4e4e7;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .bar-fill {
+      height: 100%;
+      background: #09090b;
+      transition: width 80ms linear;
+    }
+    .center-prompt {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 92px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(9, 9, 11, 0.18);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(4px);
+      padding: 20px;
+    }
+    .modal {
+      max-width: 520px;
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid rgba(9, 9, 11, 0.16);
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
+    }
+    .modal h1 {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .modal p {
+      margin: 0 0 18px 0;
+      color: #52525b;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 16px;
+      font-size: 12px;
+      margin-bottom: 22px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(9, 9, 11, 0.1);
+    }
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 600;
+      color: #09090b;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="lidar-canvas" tabindex="0"></canvas>
+
+    <div class="hud-layer">
+      <div class="hud-top">
+        <div class="panel row">
+          <div>
+            <span class="label">Health</span>
+            <span id="hud-health" class="val mono">100</span>
+          </div>
+          <div>
+            <span class="label">Data Cores</span>
+            <span id="hud-cores" class="val val-core mono">0 / 4</span>
+          </div>
+          <div>
+            <span class="label">Threats</span>
+            <span id="hud-threats" class="val mono">7 Bots · 6 Cams</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="btn-mute" class="btn" type="button">Mute Audio</button>
+          <button id="btn-restart" class="btn hidden" type="button">Restart</button>
+        </div>
+      </div>
+
+      <div id="hud-prompt" class="center-prompt hidden"></div>
+
+      <div class="hud-bottom">
+        <div class="slots">
+          <button id="slot-1" class="slot" type="button">
+            <span class="label">[1] 360° Wall Scanner</span>
+            <span id="slot-1-state" class="val mono">Off</span>
+          </button>
+          <button id="slot-2" class="slot" type="button">
+            <span class="label">[2] 360° Moving Radar</span>
+            <span id="slot-2-state" class="val val-danger mono">Off</span>
+          </button>
+        </div>
+
+        <div class="panel row">
+          <div>
+            <span class="label">[Space] LiDAR Circle</span>
+            <span id="hud-lidar-text" class="mono" style="font-size:12px;font-weight:600;">Ready</span>
+            <div class="bar-track"><div id="hud-lidar-bar" class="bar-fill" style="width:100%;"></div></div>
+          </div>
+          <div>
+            <span class="label">[X / Click] Shotgun</span>
+            <span id="hud-shotgun" class="mono" style="font-size:12px;font-weight:600;">Ready</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="modal">
+        <h1 id="overlay-title">Whiteout LiDAR</h1>
+        <p id="overlay-desc">
+          Everything in the facility is invisible white until scanned. Toggle 1 for your 360° wall-line scanner, toggle 2 for your 360° moving-target red laser radar, collect all 4 Data Cores, and reach the Exit.
+        </p>
+        <div class="controls-grid">
+          <div><span class="kbd">W A S D</span> — Move</div>
+          <div><span class="kbd">Arrow Keys</span> — Look around</div>
+          <div><span class="kbd">1</span> — 360° Wall Scan</div>
+          <div><span class="kbd">2</span> — 360° Moving Radar</div>
+          <div><span class="kbd">Space / R-Click</span> — LiDAR Circle</div>
+          <div><span class="kbd">X / L-Click</span> — Fire Shotgun</div>
+        </div>
+        <button id="btn-start" class="btn btn-primary" type="button">Start Mission</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Zero-dependency First-Person 3D LiDAR Raycast Engine
+// Everything in the world is invisible white unless scanned by LiDAR or locked by the player's motion radar.
+
+function createLidarGame(canvas, callbacks = {}) {
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const onHudUpdate = typeof callbacks.onHudUpdate === 'function' ? callbacks.onHudUpdate : () => {};
+
+  // 24x24 Facility ("The Case") Layout: 1 = Solid White Wall, 0 = Open Space
+  const MAP_STRINGS = [
+    '111111111111111111111111',
+    '100000100000010000010001',
+    '100000101110010111010001',
+    '100100001000000001000001',
+    '100100101001110001011101',
+    '100000100001000000000001',
+    '111011111001001111101101',
+    '100000001000001000001001',
+    '101110101011101011101001',
+    '101000100010000010000001',
+    '101011101010111010111101',
+    '100000001000100000000001',
+    '111011101110101110111011',
+    '100010000000001000100001',
+    '101010111011101010101101',
+    '101000100010000010001001',
+    '101110101010111011101001',
+    '100000001000100000000001',
+    '110111101110101111101101',
+    '100000100000000000100001',
+    '101100101110111010101101',
+    '100000001000001010000001',
+    '100000100000001000000001',
+    '111111111111111111111111',
+  ];
+
+  const MAP_SIZE = MAP_STRINGS.length;
+  const GRID = MAP_STRINGS.map((row) => row.split('').map((ch) => (ch === '1' ? 1 : 0)));
+
+  const CORE_SPAWNS = [
+    { x: 2.5, y: 21.5 },
+    { x: 11.5, y: 11.5 },
+    { x: 21.5, y: 21.5 },
+    { x: 15.5, y: 5.5 },
+  ];
+
+  const EXIT_POS = { x: 21.5, y: 2.5 };
+
+  const ROBOT_SPAWNS = [
+    { x: 7.5, y: 5.5, px: 7.5, py: 9.5 },
+    { x: 4.5, y: 13.5, px: 4.5, py: 17.5 },
+    { x: 9.5, y: 21.5, px: 13.5, py: 21.5 },
+    { x: 15.5, y: 11.5, px: 19.5, py: 11.5 },
+    { x: 17.5, y: 17.5, px: 21.5, py: 17.5 },
+    { x: 13.5, y: 3.5, px: 17.5, py: 3.5 },
+    { x: 19.5, y: 7.5, px: 19.5, py: 13.5 },
+  ];
+
+  const CAMERA_SPAWNS = [
+    { x: 5.85, y: 3.5, baseAngle: Math.PI },
+    { x: 10.15, y: 7.5, baseAngle: 0 },
+    { x: 3.15, y: 17.5, baseAngle: 0 },
+    { x: 13.5, y: 13.15, baseAngle: Math.PI * 0.5 },
+    { x: 18.85, y: 19.5, baseAngle: Math.PI },
+    { x: 20.15, y: 5.5, baseAngle: 0 },
+  ];
+
+  // Random Moving Objects (utility drones, cargo cubes, hovering spheres)
+  const MOVING_OBJECT_SPAWNS = [
+    { ax: 2.2, ay: 4.8, bx: 5.2, by: 4.8, speed: 0.75, kind: 'drone' },
+    { ax: 8.5, ay: 1.5, bx: 12.2, by: 1.5, speed: 0.85, kind: 'cube' },
+    { ax: 7.5, ay: 11.5, bx: 7.5, by: 16.5, speed: 0.65, kind: 'sphere' },
+    { ax: 13.5, ay: 7.5, bx: 17.5, by: 7.5, speed: 0.9, kind: 'drone' },
+    { ax: 11.5, ay: 15.5, bx: 11.5, by: 19.5, speed: 0.7, kind: 'cube' },
+    { ax: 15.5, ay: 19.5, bx: 20.5, by: 19.5, speed: 0.8, kind: 'sphere' },
+    { ax: 19.5, ay: 3.5, bx: 22.2, by: 5.2, speed: 0.68, kind: 'drone' },
+    { ax: 1.8, ay: 19.5, bx: 5.2, by: 19.5, speed: 0.72, kind: 'cube' },
+  ];
+
+  // Procedural Web Audio Synthesizer
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx && typeof window !== 'undefined') {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freqStart, freqEnd, duration, type = 'sine', gainVal = 0.08) {
+    const ac = ensureAudio();
+    if (!ac || muted) return;
+    try {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (_) {}
+  }
+
+  function playShotgunSfx() {
+    const ac = ensureAudio();
+    if (!ac || muted) return;
+    try {
+      const now = ac.currentTime;
+      const bufferSize = Math.floor(ac.sampleRate * 0.22);
+      const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+      }
+      const noise = ac.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(180, now + 0.22);
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      noise.start(now);
+
+      playTone(140, 42, 0.16, 'triangle', 0.14);
+    } catch (_) {}
+  }
+
+  function playLidarPulseSfx() {
+    playTone(880, 220, 0.45, 'sine', 0.1);
+    setTimeout(() => playTone(1320, 440, 0.28, 'sine', 0.05), 55);
+  }
+
+  function playToggleSfx(active, isRadar) {
+    if (active) {
+      playTone(isRadar ? 420 : 520, isRadar ? 680 : 780, 0.09, 'triangle', 0.05);
+    } else {
+      playTone(460, 260, 0.08, 'triangle', 0.04);
+    }
+  }
+
+  function playCoreSfx() {
+    playTone(523, 1046, 0.28, 'sine', 0.11);
+  }
+
+  function playAlertSfx() {
+    playTone(960, 640, 0.14, 'sawtooth', 0.06);
+  }
+
+  function playHitSfx() {
+    playTone(260, 110, 0.08, 'square', 0.05);
+  }
+
+  // Persistent LiDAR Spatial Memory
+  const SLICES_PER_WALL = 12;
+  let scannedSlices = new Map();
+  let totalScannableSlices = 0;
+
+  function computeTotalScannableSlices() {
+    let count = 0;
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (GRID[y][x] === 1) {
+          if (y > 0 && GRID[y - 1][x] === 0) count += SLICES_PER_WALL;
+          if (y < MAP_SIZE - 1 && GRID[y + 1][x] === 0) count += SLICES_PER_WALL;
+          if (x > 0 && GRID[y][x - 1] === 0) count += SLICES_PER_WALL;
+          if (x < MAP_SIZE - 1 && GRID[y][x + 1] === 0) count += SLICES_PER_WALL;
+        }
+      }
+    }
+    totalScannableSlices = Math.max(1, count);
+  }
+  computeTotalScannableSlices();
+
+  const MAX_POINTS = 5200;
+  const MAX_LINES = 2400;
+  let points3D = [];
+  let pointWriteIdx = 0;
+  let lines3D = [];
+  let lineWriteIdx = 0;
+  let lineDedupe = new Set();
+
+  function addPoint3D(x, y, z, size = 1.6, color = '#09090b') {
+    const pt = { x, y, z, size, color };
+    if (points3D.length < MAX_POINTS) {
+      points3D.push(pt);
+    } else {
+      points3D[pointWriteIdx] = pt;
+      pointWriteIdx = (pointWriteIdx + 1) % MAX_POINTS;
+    }
+  }
+
+  function addLine3D(x1, y1, z1, x2, y2, z2, color = '#09090b', width = 1.15) {
+    const key =
+      Math.round(x1 * 12) +
+      ',' +
+      Math.round(y1 * 12) +
+      ',' +
+      Math.round(z1 * 10) +
+      '>' +
+      Math.round(x2 * 12) +
+      ',' +
+      Math.round(y2 * 12) +
+      ',' +
+      Math.round(z2 * 10);
+    if (lineDedupe.has(key)) return;
+    if (lineDedupe.size > MAX_LINES * 2) {
+      lineDedupe.clear();
+    }
+    lineDedupe.add(key);
+
+    const seg = { x1, y1, z1, x2, y2, z2, color, width };
+    if (lines3D.length < MAX_LINES) {
+      lines3D.push(seg);
+    } else {
+      lines3D[lineWriteIdx] = seg;
+      lineWriteIdx = (lineWriteIdx + 1) % MAX_LINES;
+    }
+  }
+
+  function markWallSlice(cx, cy, face, u, bandMask) {
+    const bin = Math.max(0, Math.min(SLICES_PER_WALL - 1, Math.floor(u * SLICES_PER_WALL)));
+    const faceKey = `${cx},${cy},${face}`;
+    let arr = scannedSlices.get(faceKey);
+    if (!arr) {
+      arr = new Uint8Array(SLICES_PER_WALL);
+      scannedSlices.set(faceKey, arr);
+    }
+    arr[bin] |= bandMask;
+  }
+
+  function isSolid(gx, gy) {
+    if (gx < 0 || gy < 0 || gx >= MAP_SIZE || gy >= MAP_SIZE) return true;
+    return GRID[gy][gx] === 1;
+  }
+
+  function castRay(ox, oy, dx, dy, maxDist = 28) {
+    let mapX = Math.floor(ox);
+    let mapY = Math.floor(oy);
+
+    const deltaDistX = dx === 0 ? 1e9 : Math.abs(1 / dx);
+    const deltaDistY = dy === 0 ? 1e9 : Math.abs(1 / dy);
+
+    let stepX = 0;
+    let stepY = 0;
+    let sideDistX = 0;
+    let sideDistY = 0;
+
+    if (dx < 0) {
+      stepX = -1;
+      sideDistX = (ox - mapX) * deltaDistX;
+    } else {
+      stepX = 1;
+      sideDistX = (mapX + 1 - ox) * deltaDistX;
+    }
+
+    if (dy < 0) {
+      stepY = -1;
+      sideDistY = (oy - mapY) * deltaDistY;
+    } else {
+      stepY = 1;
+      sideDistY = (mapY + 1 - oy) * deltaDistY;
+    }
+
+    let hit = false;
+    let side = 0;
+    let dist = 0;
+
+    for (let i = 0; i < 64; i++) {
+      if (sideDistX < sideDistY) {
+        dist = sideDistX;
+        sideDistX += deltaDistX;
+        mapX += stepX;
+        side = 0;
+      } else {
+        dist = sideDistY;
+        sideDistY += deltaDistY;
+        mapY += stepY;
+        side = 1;
+      }
+      if (dist > maxDist) {
+        return { hit: false, dist: maxDist, hx: ox + dx * maxDist, hy: oy + dy * maxDist };
+      }
+      if (isSolid(mapX, mapY)) {
+        hit = true;
+        break;
+      }
+    }
+
+    if (!hit) {
+      return { hit: false, dist: maxDist, hx: ox + dx * maxDist, hy: oy + dy * maxDist };
+    }
+
+    const hx = ox + dx * dist;
+    const hy = oy + dy * dist;
+    let face = 0;
+    let u = 0;
+
+    if (side === 0) {
+      face = stepX > 0 ? 3 : 1;
+      u = hy - Math.floor(hy);
+    } else {
+      face = stepY > 0 ? 0 : 2;
+      u = hx - Math.floor(hx);
+    }
+
+    return { hit: true, dist, hx, hy, mapX, mapY, face, side, u };
+  }
+
+  function hasLineOfSight(x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.05) return true;
+    const res = castRay(x1, y1, dx / len, dy / len, len);
+    return !res.hit || res.dist >= len - 0.12;
+  }
+
+  function revealEntitiesNearWave(ox, oy, maxRadius) {
+    for (const r of robots) {
+      if (!r.alive) continue;
+      const d = Math.hypot(r.x - ox, r.y - oy);
+      if (d <= maxRadius && hasLineOfSight(ox, oy, r.x, r.y)) {
+        r.revealTimer = Math.max(r.revealTimer, 3.0);
+        for (let k = 0; k < 4; k++) {
+          addPoint3D(
+            r.x + (Math.random() - 0.5) * 0.28,
+            r.y + (Math.random() - 0.5) * 0.28,
+            0.18 + Math.random() * 0.5,
+            1.6,
+            '#09090b'
+          );
+        }
+      }
+    }
+    for (const cam of cameras) {
+      if (!cam.alive) continue;
+      const d = Math.hypot(cam.x - ox, cam.y - oy);
+      if (d <= maxRadius && hasLineOfSight(ox, oy, cam.x, cam.y)) {
+        cam.revealTimer = Math.max(cam.revealTimer, 3.2);
+      }
+    }
+    for (const obj of movingObjects) {
+      const d = Math.hypot(obj.x - ox, obj.y - oy);
+      if (d <= maxRadius && hasLineOfSight(ox, oy, obj.x, obj.y)) {
+        obj.revealTimer = Math.max(obj.revealTimer, 2.8);
+      }
+    }
+    for (const c of cores) {
+      if (!c.collected && Math.hypot(c.x - ox, c.y - oy) <= maxRadius + 1.5 && hasLineOfSight(ox, oy, c.x, c.y)) {
+        c.revealTimer = Math.max(c.revealTimer, 5.5);
+        c.pingTimer = 2.6;
+      }
+    }
+    if (Math.hypot(EXIT_POS.x - ox, EXIT_POS.y - oy) <= maxRadius + 1.5 && hasLineOfSight(ox, oy, EXIT_POS.x, EXIT_POS.y)) {
+      exitRevealTimer = Math.max(exitRevealTimer, 6.0);
+      if (cores.every((c) => c.collected)) exitPingTimer = 2.8;
+    }
+  }
+
+  function revealEntitiesAlongRay(ox, oy, dx, dy, maxDist) {
+    for (const r of robots) {
+      if (!r.alive) continue;
+      const rx = r.x - ox;
+      const ry = r.y - oy;
+      const proj = rx * dx + ry * dy;
+      if (proj > 0.1 && proj < maxDist) {
+        const perp = Math.abs(rx * -dy + ry * dx);
+        if (perp < 0.36) {
+          r.revealTimer = Math.max(r.revealTimer, 2.2);
+        }
+      }
+    }
+    for (const cam of cameras) {
+      if (!cam.alive) continue;
+      const cx = cam.x - ox;
+      const cy = cam.y - oy;
+      const proj = cx * dx + cy * dy;
+      if (proj > 0.1 && proj < maxDist) {
+        const perp = Math.abs(cx * -dy + cy * dx);
+        if (perp < 0.32) {
+          cam.revealTimer = Math.max(cam.revealTimer, 2.4);
+        }
+      }
+    }
+    for (const obj of movingObjects) {
+      const mx = obj.x - ox;
+      const my = obj.y - oy;
+      const proj = mx * dx + my * dy;
+      if (proj > 0.1 && proj < maxDist) {
+        const perp = Math.abs(mx * -dy + my * dx);
+        if (perp < 0.34) {
+          obj.revealTimer = Math.max(obj.revealTimer, 2.2);
+        }
+      }
+    }
+    for (const c of cores) {
+      if (c.collected) continue;
+      const kx = c.x - ox;
+      const ky = c.y - oy;
+      const proj = kx * dx + ky * dy;
+      if (proj > 0.1 && proj < maxDist && Math.abs(kx * -dy + ky * dx) < 0.35) {
+        c.revealTimer = Math.max(c.revealTimer, 4.5);
+      }
+    }
+    const ex = EXIT_POS.x - ox;
+    const ey = EXIT_POS.y - oy;
+    const eProj = ex * dx + ey * dy;
+    if (eProj > 0.1 && eProj < maxDist && Math.abs(ex * -dy + ey * dx) < 0.5) {
+      exitRevealTimer = Math.max(exitRevealTimer, 5.0);
+    }
+  }
+
+  // Game State
+  let status = 'title';
+  let player = {
+    x: 2.5,
+    y: 2.5,
+    yaw: 0.25,
+    pitch: 0,
+    health: 100,
+    maxHealth: 100,
+    bobPhase: 0,
+  };
+
+  // Player-mounted 360° Scanners controlled by [1] and [2]
+  let wallScanActive = false;
+  let wallScanAngle = 0;
+  let wallScanPrevHits = [null, null, null];
+  let wallScanLiveBeam = null;
+
+  let motionRadarActive = false;
+  let motionLockedTargets = [];
+
+  let lidarCooldown = 0;
+  const lidarMaxCooldown = 8.5;
+  const lidarCircleRadius = 6.2;
+  let shotgunCooldown = 0;
+  const shotgunMaxCooldown = 0.65;
+  let shotgunRecoil = 0;
+  let muzzleFlashTimer = 0;
+  let hitMarkerTimer = 0;
+  let damageFlashTimer = 0;
+  let elapsedSeconds = 0;
+  let noticeText = null;
+  let noticeTimer = 0;
+  let mouseLookActive = false;
+
+  let robots = [];
+  let cameras = [];
+  let movingObjects = [];
+  let cores = [];
+  let lidarWaves = [];
+  let tracerBeams = [];
+  let exitPingTimer = 0;
+  let exitRevealTimer = 0;
+
+  function showNotice(msg, duration = 2.0) {
+    noticeText = msg;
+    noticeTimer = duration;
+  }
+
+  function resetWorld() {
+    scannedSlices = new Map();
+    points3D = [];
+    pointWriteIdx = 0;
+    lines3D = [];
+    lineWriteIdx = 0;
+    lineDedupe = new Set();
+
+    player = {
+      x: 2.5,
+      y: 2.5,
+      yaw: 0.25,
+      pitch: 0,
+      health: 100,
+      maxHealth: 100,
+      bobPhase: 0,
+    };
+
+    wallScanActive = false;
+    wallScanAngle = player.yaw;
+    wallScanPrevHits = [null, null, null];
+    wallScanLiveBeam = null;
+
+    motionRadarActive = false;
+    motionLockedTargets = [];
+
+    lidarCooldown = 0;
+    shotgunCooldown = 0;
+    shotgunRecoil = 0;
+    muzzleFlashTimer = 0;
+    hitMarkerTimer = 0;
+    damageFlashTimer = 0;
+    elapsedSeconds = 0;
+    noticeText = null;
+    noticeTimer = 0;
+
+    lidarWaves = [];
+    tracerBeams = [];
+    exitPingTimer = 0;
+    exitRevealTimer = 0;
+
+    robots = ROBOT_SPAWNS.map((s, idx) => ({
+      id: idx + 1,
+      x: s.x,
+      y: s.y,
+      homeX: s.x,
+      homeY: s.y,
+      patrolX: s.px,
+      patrolY: s.py,
+      goingToPatrol: true,
+      facing: Math.atan2(s.py - s.y, s.px - s.x),
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      alertTimer: 0,
+      targetX: s.px,
+      targetY: s.py,
+      attackCooldown: 0,
+      laserLocked: false,
+      flashTimer: 0,
+      revealTimer: 0,
+    }));
+
+    cameras = CAMERA_SPAWNS.map((c, idx) => ({
+      id: idx + 1,
+      x: c.x,
+      y: c.y,
+      baseAngle: c.baseAngle,
+      angle: c.baseAngle,
+      sweepPhase: idx * 1.1,
+      hp: 45,
+      alive: true,
+      alertTimer: 0,
+      laserLocked: false,
+      flashTimer: 0,
+      revealTimer: 0,
+    }));
+
+    movingObjects = MOVING_OBJECT_SPAWNS.map((m, idx) => ({
+      id: idx + 1,
+      ax: m.ax,
+      ay: m.ay,
+      bx: m.bx,
+      by: m.by,
+      speed: m.speed,
+      kind: m.kind,
+      phase: idx * 0.8,
+      x: m.ax,
+      y: m.ay,
+      z: m.kind === 'drone' ? 0.58 : m.kind === 'sphere' ? 0.36 : 0.22,
+      laserLocked: false,
+      revealTimer: 0,
+    }));
+
+    cores = CORE_SPAWNS.map((c, idx) => ({
+      id: idx + 1,
+      x: c.x,
+      y: c.y,
+      collected: false,
+      pingTimer: 0,
+      revealTimer: 0,
+    }));
+
+    // Small initial 2.8-unit starter calibration ripple right at spawn
+    emitLidarWave(player.x, player.y, 2.8, true);
+  }
+
+  function emitLidarWave(ox, oy, maxRadius = lidarCircleRadius, silent = false) {
+    lidarWaves.push({
+      x: ox,
+      y: oy,
+      radius: 0.2,
+      maxRadius,
+      speed: maxRadius / 0.62,
+    });
+    if (!silent) {
+      playLidarPulseSfx();
+    }
+
+    const rayCount = silent ? 56 : 112;
+    for (let i = 0; i < rayCount; i++) {
+      const ang = (i / rayCount) * Math.PI * 2;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      const hit = castRay(ox, oy, dx, dy, maxRadius);
+
+      const floorSteps = Math.floor(Math.min(hit.dist, maxRadius) / 1.05);
+      for (let s = 1; s <= floorSteps; s++) {
+        const d = s * 1.05 + (Math.random() - 0.5) * 0.18;
+        if (d < hit.dist - 0.15) {
+          addPoint3D(ox + dx * d, oy + dy * d, 0.015, 1.3, '#09090b');
+        }
+      }
+
+      if (hit.hit) {
+        const pull = 0.015;
+        const px = hit.hx - dx * pull;
+        const py = hit.hy - dy * pull;
+        markWallSlice(hit.mapX, hit.mapY, hit.face, hit.u, 0b111);
+
+        addPoint3D(px, py, 0.14 + Math.random() * 0.15, 1.7, '#09090b');
+        addPoint3D(px, py, 0.44 + Math.random() * 0.15, 1.8, '#09090b');
+        addPoint3D(px, py, 0.76 + Math.random() * 0.15, 1.7, '#09090b');
+
+        if (hit.u < 0.08 || hit.u > 0.92) {
+          addLine3D(px, py, 0.02, px, py, 0.98, '#09090b', 1.3);
+        }
+      }
+    }
+
+    revealEntitiesNearWave(ox, oy, maxRadius);
+  }
+
+  function triggerLidarPulse() {
+    if (status !== 'playing') return;
+    if (lidarCooldown > 0) {
+      showNotice(`LiDAR recharging (${lidarCooldown.toFixed(1)}s)`, 0.9);
+      return;
+    }
+    lidarCooldown = lidarMaxCooldown;
+    emitLidarWave(player.x, player.y, lidarCircleRadius, false);
+  }
+
+  function toggleWallScan() {
+    if (status !== 'playing') return;
+    wallScanActive = !wallScanActive;
+    wallScanPrevHits = [null, null, null];
+    wallScanLiveBeam = null;
+    if (wallScanActive) wallScanAngle = player.yaw;
+    playToggleSfx(wallScanActive, false);
+    showNotice(wallScanActive ? '360° Wall Scanner ON' : '360° Wall Scanner OFF', 1.3);
+    emitHud();
+  }
+
+  function toggleMotionRadar() {
+    if (status !== 'playing') return;
+    motionRadarActive = !motionRadarActive;
+    if (!motionRadarActive) {
+      motionLockedTargets = [];
+    }
+    playToggleSfx(motionRadarActive, true);
+    showNotice(motionRadarActive ? '360° Moving Radar ON' : '360° Moving Radar OFF', 1.3);
+    emitHud();
+  }
+
+  function fireShotgun() {
+    if (status !== 'playing') return;
+    if (shotgunCooldown > 0) return;
+
+    shotgunCooldown = shotgunMaxCooldown;
+    shotgunRecoil = 1.0;
+    muzzleFlashTimer = 0.08;
+    playShotgunSfx();
+
+    const pellets = 9;
+    const forwardX = Math.cos(player.yaw);
+    const forwardY = Math.sin(player.yaw);
+    let scoredHit = false;
+
+    for (let p = 0; p < pellets; p++) {
+      const spreadYaw = (Math.random() - 0.5) * 0.19;
+      const spreadPitch = (Math.random() - 0.5) * 0.12;
+      const ang = player.yaw + spreadYaw;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+
+      const wallHit = castRay(player.x, player.y, dx, dy, 15);
+      const maxEntityDist = wallHit.dist;
+
+      let bestRobot = null;
+      let bestRobotDist = maxEntityDist;
+      for (const r of robots) {
+        if (!r.alive) continue;
+        const rx = r.x - player.x;
+        const ry = r.y - player.y;
+        const proj = rx * dx + ry * dy;
+        if (proj <= 0.15 || proj >= bestRobotDist) continue;
+        const perp = Math.abs(rx * -dy + ry * dx);
+        if (perp < 0.34) {
+          bestRobotDist = proj;
+          bestRobot = r;
+        }
+      }
+
+      let bestCam = null;
+      let bestCamDist = bestRobot ? bestRobotDist : maxEntityDist;
+      for (const cam of cameras) {
+        if (!cam.alive) continue;
+        const cx = cam.x - player.x;
+        const cy = cam.y - player.y;
+        const proj = cx * dx + cy * dy;
+        if (proj <= 0.15 || proj >= bestCamDist) continue;
+        const perp = Math.abs(cx * -dy + cy * dx);
+        const aimZ = 0.5 + Math.tan(player.pitch + spreadPitch) * proj;
+        if (perp < 0.26 && Math.abs(aimZ - 0.80) < 0.36) {
+          bestCamDist = proj;
+          bestCam = cam;
+        }
+      }
+
+      if (bestCam) {
+        bestCam.hp -= 12;
+        bestCam.flashTimer = 0.16;
+        bestCam.revealTimer = Math.max(bestCam.revealTimer, 2.4);
+        scoredHit = true;
+        tracerBeams.push({
+          x1: player.x + forwardX * 0.35,
+          y1: player.y + forwardY * 0.35,
+          z1: 0.42,
+          x2: bestCam.x,
+          y2: bestCam.y,
+          z2: 0.80,
+          color: '#09090b',
+          ttl: 0.09,
+        });
+        if (bestCam.hp <= 0) destroyCamera(bestCam);
+      } else if (bestRobot) {
+        bestRobot.hp -= 13;
+        bestRobot.flashTimer = 0.16;
+        bestRobot.revealTimer = Math.max(bestRobot.revealTimer, 2.4);
+        bestRobot.alertTimer = 6.5;
+        bestRobot.targetX = player.x;
+        bestRobot.targetY = player.y;
+        const nx = bestRobot.x + dx * 0.04;
+        const ny = bestRobot.y + dy * 0.04;
+        if (!collidesWithWall(nx, ny, 0.28)) {
+          bestRobot.x = nx;
+          bestRobot.y = ny;
+        }
+        scoredHit = true;
+        tracerBeams.push({
+          x1: player.x + forwardX * 0.35,
+          y1: player.y + forwardY * 0.35,
+          z1: 0.42,
+          x2: bestRobot.x,
+          y2: bestRobot.y,
+          z2: 0.48,
+          color: '#09090b',
+          ttl: 0.09,
+        });
+        if (bestRobot.hp <= 0) destroyRobot(bestRobot);
+      } else if (wallHit.hit) {
+        const pull = 0.02;
+        const wx = wallHit.hx - dx * pull;
+        const wy = wallHit.hy - dy * pull;
+        const wz = Math.max(0.08, Math.min(0.92, 0.5 + (player.pitch + spreadPitch) * wallHit.dist * 0.7));
+        markWallSlice(wallHit.mapX, wallHit.mapY, wallHit.face, wallHit.u, 0b010);
+        addPoint3D(wx, wy, wz, 2.1, '#09090b');
+        addPoint3D(wx, wy, Math.min(0.95, wz + 0.04), 1.4, '#09090b');
+        tracerBeams.push({
+          x1: player.x + forwardX * 0.35,
+          y1: player.y + forwardY * 0.35,
+          z1: 0.42,
+          x2: wx,
+          y2: wy,
+          z2: wz,
+          color: 'rgba(9, 9, 11, 0.45)',
+          ttl: 0.08,
+        });
+      }
+    }
+
+    if (scoredHit) {
+      hitMarkerTimer = 0.16;
+      playHitSfx();
+    }
+  }
+
+  function destroyRobot(r) {
+    if (!r.alive) return;
+    r.alive = false;
+    r.laserLocked = false;
+    for (let i = 0; i < 16; i++) {
+      addPoint3D(
+        r.x + (Math.random() - 0.5) * 0.55,
+        r.y + (Math.random() - 0.5) * 0.55,
+        0.04 + Math.random() * 0.45,
+        2.1,
+        i % 3 === 0 ? '#ef4444' : '#09090b'
+      );
+    }
+    playTone(180, 48, 0.25, 'sawtooth', 0.09);
+  }
+
+  function destroyCamera(cam) {
+    if (!cam.alive) return;
+    cam.alive = false;
+    cam.laserLocked = false;
+    for (let i = 0; i < 10; i++) {
+      addPoint3D(
+        cam.x + (Math.random() - 0.5) * 0.3,
+        cam.y + (Math.random() - 0.5) * 0.3,
+        0.65 + Math.random() * 0.25,
+        1.9,
+        i % 2 === 0 ? '#ef4444' : '#09090b'
+      );
+    }
+    playTone(320, 75, 0.18, 'square', 0.07);
+  }
+
+  function collidesWithWall(x, y, r = 0.24) {
+    const minX = Math.floor(x - r);
+    const maxX = Math.floor(x + r);
+    const minY = Math.floor(y - r);
+    const maxY = Math.floor(y + r);
+    for (let gy = minY; gy <= maxY; gy++) {
+      for (let gx = minX; gx <= maxX; gx++) {
+        if (isSolid(gx, gy)) return true;
+      }
+    }
+    return false;
+  }
+
+  // Input State
+  const keys = new Set();
+
+  function onKeyDown(e) {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+
+    if (status !== 'playing') {
+      if (code === 'Enter' && (status === 'title' || status === 'won' || status === 'lost')) {
+        if (status === 'title') start();
+        else restart();
+      }
+      return;
+    }
+
+    keys.add(code);
+
+    if (!e.repeat && code === 'Digit1') {
+      toggleWallScan();
+    } else if (!e.repeat && code === 'Digit2') {
+      toggleMotionRadar();
+    } else if (!e.repeat && code === 'KeyX') {
+      fireShotgun();
+    } else if (!e.repeat && (code === 'Space' || code === 'KeyC')) {
+      triggerLidarPulse();
+    } else if (!e.repeat && code === 'KeyM') {
+      toggleMouseLook();
+    }
+  }
+
+  function onKeyUp(e) {
+    keys.delete(e.code);
+  }
+
+  function onMouseDown(e) {
+    if (status !== 'playing') return;
+    if (e.button === 0) {
+      fireShotgun();
+    } else if (e.button === 2) {
+      triggerLidarPulse();
+    }
+  }
+
+  function onContextMenu(e) {
+    e.preventDefault();
+  }
+
+  function onMouseMove(e) {
+    if (status !== 'playing') return;
+    if (document.pointerLockElement === canvas) {
+      player.yaw += e.movementX * 0.0024;
+      player.pitch = Math.max(-0.55, Math.min(0.55, player.pitch - e.movementY * 0.002));
+    }
+  }
+
+  function onPointerLockChange() {
+    mouseLookActive = document.pointerLockElement === canvas;
+  }
+
+  function toggleMouseLook() {
+    if (document.pointerLockElement === canvas) {
+      document.exitPointerLock?.();
+    } else {
+      canvas.requestPointerLock?.();
+    }
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('mousedown', onMouseDown);
+  canvas.addEventListener('contextmenu', onContextMenu);
+  window.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('pointerlockchange', onPointerLockChange);
+
+  // Simulation Update
+  function update(dt) {
+    if (status !== 'playing') return;
+
+    elapsedSeconds += dt;
+    if (lidarCooldown > 0) lidarCooldown = Math.max(0, lidarCooldown - dt);
+    if (shotgunCooldown > 0) shotgunCooldown = Math.max(0, shotgunCooldown - dt);
+    if (shotgunRecoil > 0) shotgunRecoil = Math.max(0, shotgunRecoil - dt * 5.0);
+    if (muzzleFlashTimer > 0) muzzleFlashTimer = Math.max(0, muzzleFlashTimer - dt);
+    if (hitMarkerTimer > 0) hitMarkerTimer = Math.max(0, hitMarkerTimer - dt);
+    if (damageFlashTimer > 0) damageFlashTimer = Math.max(0, damageFlashTimer - dt);
+    if (exitPingTimer > 0) exitPingTimer = Math.max(0, exitPingTimer - dt);
+    if (exitRevealTimer > 0) exitRevealTimer = Math.max(0, exitRevealTimer - dt);
+    if (noticeTimer > 0) {
+      noticeTimer -= dt;
+      if (noticeTimer <= 0) noticeText = null;
+    }
+
+    // Look with Arrow Keys
+    const yawSpeed = 2.35;
+    const pitchSpeed = 1.45;
+    if (keys.has('ArrowLeft')) player.yaw -= yawSpeed * dt;
+    if (keys.has('ArrowRight')) player.yaw += yawSpeed * dt;
+    if (keys.has('ArrowUp')) player.pitch = Math.min(0.55, player.pitch + pitchSpeed * dt);
+    if (keys.has('ArrowDown')) player.pitch = Math.max(-0.55, player.pitch - pitchSpeed * dt);
+
+    // Move with WASD
+    let moveF = 0;
+    let moveS = 0;
+    if (keys.has('KeyW')) moveF += 1;
+    if (keys.has('KeyS')) moveF -= 1;
+    if (keys.has('KeyD')) moveS += 1;
+    if (keys.has('KeyA')) moveS -= 1;
+
+    if (moveF !== 0 || moveS !== 0) {
+      const len = Math.hypot(moveF, moveS);
+      moveF /= len;
+      moveS /= len;
+      const speed = 3.2;
+      const cos = Math.cos(player.yaw);
+      const sin = Math.sin(player.yaw);
+      const vx = (cos * moveF - sin * moveS) * speed * dt;
+      const vy = (sin * moveF + cos * moveS) * speed * dt;
+
+      if (!collidesWithWall(player.x + vx, player.y, 0.24)) player.x += vx;
+      if (!collidesWithWall(player.x, player.y + vy, 0.24)) player.y += vy;
+      player.bobPhase += dt * 9.5;
+    }
+
+    // Update LiDAR expanding waves
+    for (let i = lidarWaves.length - 1; i >= 0; i--) {
+      const w = lidarWaves[i];
+      w.radius += w.speed * dt;
+      if (w.radius >= w.maxRadius) {
+        lidarWaves.splice(i, 1);
+      }
+    }
+
+    for (let i = tracerBeams.length - 1; i >= 0; i--) {
+      tracerBeams[i].ttl -= dt;
+      if (tracerBeams[i].ttl <= 0) tracerBeams.splice(i, 1);
+    }
+
+    // Decay LiDAR visibility timers and clear lock flags
+    for (const r of robots) {
+      r.laserLocked = false;
+      if (r.flashTimer > 0) r.flashTimer = Math.max(0, r.flashTimer - dt);
+      if (r.revealTimer > 0) r.revealTimer = Math.max(0, r.revealTimer - dt);
+    }
+    for (const cam of cameras) {
+      cam.laserLocked = false;
+      if (cam.flashTimer > 0) cam.flashTimer = Math.max(0, cam.flashTimer - dt);
+      if (cam.revealTimer > 0) cam.revealTimer = Math.max(0, cam.revealTimer - dt);
+    }
+    for (const obj of movingObjects) {
+      obj.laserLocked = false;
+      if (obj.revealTimer > 0) obj.revealTimer = Math.max(0, obj.revealTimer - dt);
+    }
+    for (const c of cores) {
+      if (c.revealTimer > 0) c.revealTimer = Math.max(0, c.revealTimer - dt);
+      if (c.pingTimer > 0) c.pingTimer = Math.max(0, c.pingTimer - dt);
+    }
+
+    // Update Random Moving Objects
+    for (const obj of movingObjects) {
+      obj.phase += dt * obj.speed;
+      const t = (Math.sin(obj.phase) + 1) * 0.5;
+      obj.x = obj.ax + (obj.bx - obj.ax) * t;
+      obj.y = obj.ay + (obj.by - obj.ay) * t;
+    }
+
+    // [1] Player 360° Wall-Line Scanner: sweeps around player drawing persistent black wall lines
+    const beamHeights = [0.26, 0.50, 0.74];
+    if (wallScanActive) {
+      const spinStep = 2.9 * dt;
+      const subSteps = 3;
+      for (let s = 0; s < subSteps; s++) {
+        wallScanAngle += spinStep / subSteps;
+        const dx = Math.cos(wallScanAngle);
+        const dy = Math.sin(wallScanAngle);
+        const hit = castRay(player.x, player.y, dx, dy, 9.5);
+
+        revealEntitiesAlongRay(player.x, player.y, dx, dy, hit.dist);
+        wallScanLiveBeam = { hx: hit.hx, hy: hit.hy };
+
+        if (hit.hit) {
+          const pull = 0.014;
+          const hx = hit.hx - dx * pull;
+          const hy = hit.hy - dy * pull;
+          markWallSlice(hit.mapX, hit.mapY, hit.face, hit.u, 0b111);
+
+          for (let b = 0; b < beamHeights.length; b++) {
+            const bz = beamHeights[b];
+            const prev = wallScanPrevHits[b];
+            if (
+              prev &&
+              prev.mapX === hit.mapX &&
+              prev.mapY === hit.mapY &&
+              prev.face === hit.face &&
+              Math.hypot(hx - prev.hx, hy - prev.hy) < 0.75
+            ) {
+              addLine3D(prev.hx, prev.hy, bz, hx, hy, bz, '#09090b', 1.25);
+            } else if (prev && prev.hit) {
+              addLine3D(hx, hy, 0.02, hx, hy, 0.98, '#09090b', 1.35);
+              addLine3D(prev.hx, prev.hy, 0.02, prev.hx, prev.hy, 0.98, '#09090b', 1.35);
+            }
+            wallScanPrevHits[b] = { hit: true, mapX: hit.mapX, mapY: hit.mapY, face: hit.face, hx, hy };
+          }
+        } else {
+          wallScanPrevHits = [null, null, null];
+        }
+      }
+    } else {
+      wallScanLiveBeam = null;
+    }
+
+    // [2] Player 360° Motion Radar: puts red dot & red laser beam on anything moving except player
+    motionLockedTargets = [];
+    if (motionRadarActive) {
+      const radarRange = 13.5;
+
+      for (const r of robots) {
+        if (!r.alive) continue;
+        const d = Math.hypot(r.x - player.x, r.y - player.y);
+        if (d < radarRange && hasLineOfSight(player.x, player.y, r.x, r.y)) {
+          r.laserLocked = true;
+          r.revealTimer = Math.max(r.revealTimer, 0.35);
+          motionLockedTargets.push({ entity: r, z: 0.50, dist: d });
+        }
+      }
+
+      for (const cam of cameras) {
+        if (!cam.alive) continue;
+        const d = Math.hypot(cam.x - player.x, cam.y - player.y);
+        if (d < radarRange && hasLineOfSight(player.x, player.y, cam.x, cam.y)) {
+          cam.laserLocked = true;
+          cam.revealTimer = Math.max(cam.revealTimer, 0.35);
+          motionLockedTargets.push({ entity: cam, z: 0.80, dist: d });
+        }
+      }
+
+      for (const obj of movingObjects) {
+        const d = Math.hypot(obj.x - player.x, obj.y - player.y);
+        if (d < radarRange && hasLineOfSight(player.x, player.y, obj.x, obj.y)) {
+          obj.laserLocked = true;
+          obj.revealTimer = Math.max(obj.revealTimer, 0.35);
+          motionLockedTargets.push({ entity: obj, z: obj.z, dist: d });
+        }
+      }
+    }
+
+    // Update Security Cameras
+    for (const cam of cameras) {
+      if (!cam.alive) continue;
+      cam.sweepPhase += dt * 1.15;
+      cam.angle = cam.baseAngle + Math.sin(cam.sweepPhase) * 0.95;
+      if (cam.alertTimer > 0) cam.alertTimer = Math.max(0, cam.alertTimer - dt);
+
+      const dx = player.x - cam.x;
+      const dy = player.y - cam.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 7.5) {
+        const angToPlayer = Math.atan2(dy, dx);
+        let diff = angToPlayer - cam.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) < 0.42 && hasLineOfSight(cam.x, cam.y, player.x, player.y)) {
+          if (cam.alertTimer <= 0.1) {
+            playAlertSfx();
+            showNotice('Security camera spotted you — slow robots converging', 1.8);
+          }
+          cam.alertTimer = 2.6;
+          cam.revealTimer = Math.max(cam.revealTimer, 1.5);
+          for (const r of robots) {
+            if (r.alive && Math.hypot(r.x - cam.x, r.y - cam.y) < 12.0) {
+              r.alertTimer = 6.5;
+              r.targetX = player.x;
+              r.targetY = player.y;
+            }
+          }
+        }
+      }
+    }
+
+    // Update Slower Robot Enemies
+    for (const r of robots) {
+      if (!r.alive) continue;
+      if (r.attackCooldown > 0) r.attackCooldown = Math.max(0, r.attackCooldown - dt);
+      if (r.alertTimer > 0) r.alertTimer = Math.max(0, r.alertTimer - dt);
+
+      const distToPlayer = Math.hypot(player.x - r.x, player.y - r.y);
+      if (distToPlayer < 7.5 && hasLineOfSight(r.x, r.y, player.x, player.y)) {
+        r.alertTimer = 4.5;
+        r.targetX = player.x;
+        r.targetY = player.y;
+      }
+
+      let destX = r.goingToPatrol ? r.patrolX : r.homeX;
+      let destY = r.goingToPatrol ? r.patrolY : r.homeY;
+      let baseSpeed = 0.46;
+
+      if (r.alertTimer > 0) {
+        destX = r.targetX;
+        destY = r.targetY;
+        baseSpeed = 0.68;
+      } else if (Math.hypot(destX - r.x, destY - r.y) < 0.35) {
+        r.goingToPatrol = !r.goingToPatrol;
+      }
+
+      const toDestX = destX - r.x;
+      const toDestY = destY - r.y;
+      const toDestLen = Math.hypot(toDestX, toDestY);
+
+      if (toDestLen > 0.2 && distToPlayer > 0.65) {
+        const dirX = toDestX / toDestLen;
+        const dirY = toDestY / toDestLen;
+        r.facing = Math.atan2(dirY, dirX);
+        const stepX = dirX * baseSpeed * dt;
+        const stepY = dirY * baseSpeed * dt;
+        if (!collidesWithWall(r.x + stepX, r.y, 0.25)) r.x += stepX;
+        if (!collidesWithWall(r.x, r.y + stepY, 0.25)) r.y += stepY;
+      }
+
+      if (distToPlayer < 0.88 && r.attackCooldown <= 0) {
+        r.attackCooldown = 1.2;
+        r.revealTimer = Math.max(r.revealTimer, 1.4);
+        player.health = Math.max(0, player.health - 15);
+        damageFlashTimer = 0.28;
+        playTone(110, 55, 0.22, 'sawtooth', 0.14);
+        if (player.health <= 0) {
+          status = 'lost';
+          if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+          emitHud();
+          return;
+        }
+      }
+    }
+
+    // Collect Data Cores
+    for (const c of cores) {
+      if (c.collected) continue;
+      if (Math.hypot(c.x - player.x, c.y - player.y) < 0.92) {
+        c.collected = true;
+        playCoreSfx();
+        const collectedCount = cores.filter((k) => k.collected).length;
+        if (collectedCount === cores.length) {
+          showNotice('All Data Cores secured — Extraction Exit unlocked!', 3.2);
+        } else {
+          showNotice(`Data Core ${collectedCount}/${cores.length} collected`, 2.0);
+        }
+      }
+    }
+
+    const allCoresCollected = cores.every((c) => c.collected);
+    if (allCoresCollected && Math.hypot(EXIT_POS.x - player.x, EXIT_POS.y - player.y) < 1.05) {
+      status = 'won';
+      playTone(523, 1318, 0.45, 'triangle', 0.12);
+      if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+      emitHud();
+    }
+  }
+
+  // 3D Rendering
+  function render() {
+    const w = canvas.width;
+    const h = canvas.height;
+    if (w === 0 || h === 0) return;
+
+    // 1. Pure White World Background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    const fov = 1.12;
+    const halfFov = fov * 0.5;
+    const projScale = (w * 0.5) / Math.tan(halfFov);
+    const bobOffset = Math.sin(player.bobPhase) * 0.012;
+    const horizonY = h * 0.5 + player.pitch * h * 0.48;
+
+    const rayStepPx = Math.max(2, Math.floor(w / 420));
+    const numCols = Math.ceil(w / rayStepPx);
+    const zBuffer = new Float32Array(numCols);
+
+    const cosYaw = Math.cos(player.yaw);
+    const sinYaw = Math.sin(player.yaw);
+
+    // 2. DDA Raycast Pass
+    let prevCellKey = '';
+    for (let c = 0; c < numCols; c++) {
+      const screenX = c * rayStepPx + rayStepPx * 0.5;
+      const cameraX = (screenX / w) * 2 - 1;
+      const rayAngleOffset = Math.atan(cameraX * Math.tan(halfFov));
+      const rayAng = player.yaw + rayAngleOffset;
+      const rdx = Math.cos(rayAng);
+      const rdy = Math.sin(rayAng);
+
+      const hit = castRay(player.x, player.y, rdx, rdy, 28);
+      const perpDist = Math.max(0.08, hit.dist * Math.cos(rayAngleOffset));
+      zBuffer[c] = perpDist;
+
+      if (!hit.hit) continue;
+
+      const cellKey = `${hit.mapX},${hit.mapY},${hit.face}`;
+      const sliceArr = scannedSlices.get(cellKey);
+      const sliceBin = Math.max(0, Math.min(SLICES_PER_WALL - 1, Math.floor(hit.u * SLICES_PER_WALL)));
+      const mask = sliceArr ? sliceArr[sliceBin] : 0;
+
+      if (mask !== 0) {
+        const wallScreenH = (1.0 / perpDist) * projScale;
+        const wallTop = horizonY - wallScreenH * (0.5 + bobOffset);
+        const wallBottom = wallTop + wallScreenH;
+        const depthAlpha = Math.max(0.18, Math.min(1.0, 1.15 - perpDist / 19));
+
+        ctx.fillStyle = `rgba(9, 9, 11, ${depthAlpha.toFixed(2)})`;
+
+        const lineThick = Math.max(1.2, Math.min(3.5, wallScreenH * 0.016));
+        ctx.fillRect(c * rayStepPx, wallTop, rayStepPx, lineThick);
+        ctx.fillRect(c * rayStepPx, wallBottom - lineThick, rayStepPx, lineThick);
+
+        if (mask & 0b010) {
+          ctx.fillRect(c * rayStepPx, wallTop + wallScreenH * 0.5, rayStepPx, Math.max(1, lineThick * 0.85));
+        }
+        if (mask & 0b001) {
+          ctx.fillRect(c * rayStepPx, wallTop + wallScreenH * 0.25, rayStepPx, Math.max(1, lineThick * 0.7));
+        }
+        if (mask & 0b100) {
+          ctx.fillRect(c * rayStepPx, wallTop + wallScreenH * 0.75, rayStepPx, Math.max(1, lineThick * 0.7));
+        }
+
+        if (cellKey !== prevCellKey && (hit.u < 0.1 || hit.u > 0.9)) {
+          ctx.fillRect(c * rayStepPx, wallTop, Math.max(1.5, rayStepPx * 0.9), wallScreenH);
+        }
+      }
+      prevCellKey = cellKey;
+    }
+
+    function project3D(wx, wy, wz) {
+      const dx = wx - player.x;
+      const dy = wy - player.y;
+      const forward = dx * cosYaw + dy * sinYaw;
+      if (forward <= 0.08) return null;
+      const right = -dx * sinYaw + dy * cosYaw;
+      const sx = w * 0.5 + (right / forward) * projScale;
+      const sy = horizonY - ((wz - 0.5 - bobOffset) / forward) * projScale;
+      return { sx, sy, depth: forward };
+    }
+
+    function isVisibleDepth(sx, depth, tolerance = 0.14) {
+      if (sx < -40 || sx > w + 40) return false;
+      const col = Math.max(0, Math.min(numCols - 1, Math.floor(sx / rayStepPx)));
+      return depth <= zBuffer[col] + tolerance;
+    }
+
+    function drawLine3D(x1, y1, z1, x2, y2, z2, color = '#09090b', width = 1.2, tolerance = 0.14) {
+      const steps = 6;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      let drawing = false;
+      ctx.beginPath();
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const p = project3D(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t);
+        if (p && isVisibleDepth(p.sx, p.depth, tolerance)) {
+          if (!drawing) {
+            ctx.moveTo(p.sx, p.sy);
+            drawing = true;
+          } else {
+            ctx.lineTo(p.sx, p.sy);
+          }
+        } else {
+          drawing = false;
+        }
+      }
+      ctx.stroke();
+    }
+
+    // 3. Render Persistent 3D Wall-Defining Lines
+    for (let i = 0; i < lines3D.length; i++) {
+      const seg = lines3D[i];
+      drawLine3D(seg.x1, seg.y1, seg.z1, seg.x2, seg.y2, seg.z2, seg.color, seg.width, 0.12);
+    }
+
+    // 4. Render Persistent 3D Point Cloud
+    for (let i = 0; i < points3D.length; i++) {
+      const pt = points3D[i];
+      const p = project3D(pt.x, pt.y, pt.z);
+      if (!p || p.sx < 0 || p.sx > w || p.sy < 0 || p.sy > h) continue;
+      if (!isVisibleDepth(p.sx, p.depth, 0.14)) continue;
+      const sz = Math.max(1.2, Math.min(4.2, (pt.size * 2.2) / Math.max(0.7, p.depth)));
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(p.sx - sz * 0.5, p.sy - sz * 0.5, sz, sz);
+    }
+
+    // 5. Render Active Expanding LiDAR Circle Waves on Floor
+    for (const wave of lidarWaves) {
+      const segs = 40;
+      for (let i = 0; i < segs; i++) {
+        const a1 = (i / segs) * Math.PI * 2;
+        const a2 = ((i + 1) / segs) * Math.PI * 2;
+        const alpha = Math.max(0.12, 1 - wave.radius / wave.maxRadius);
+        drawLine3D(
+          wave.x + Math.cos(a1) * wave.radius,
+          wave.y + Math.sin(a1) * wave.radius,
+          0.03,
+          wave.x + Math.cos(a2) * wave.radius,
+          wave.y + Math.sin(a2) * wave.radius,
+          0.03,
+          `rgba(9, 9, 11, ${alpha.toFixed(2)})`,
+          1.8,
+          0.1
+        );
+      }
+    }
+
+    // 6. Render Extraction Exit Gate
+    const allCores = cores.every((c) => c.collected);
+    const distToExit = Math.hypot(EXIT_POS.x - player.x, EXIT_POS.y - player.y);
+    if (exitRevealTimer > 0 || distToExit < 2.2) {
+      const exitAlpha = exitRevealTimer > 0 ? Math.min(1, exitRevealTimer * 0.6) : 1;
+      const exitColor = allCores
+        ? `rgba(29, 78, 216, ${exitAlpha.toFixed(2)})`
+        : `rgba(9, 9, 11, ${exitAlpha.toFixed(2)})`;
+      const ex = EXIT_POS.x;
+      const ey = EXIT_POS.y;
+      drawLine3D(ex - 0.38, ey - 0.38, 0.02, ex + 0.38, ey - 0.38, 0.02, exitColor, 2.0);
+      drawLine3D(ex + 0.38, ey - 0.38, 0.02, ex + 0.38, ey + 0.38, 0.02, exitColor, 2.0);
+      drawLine3D(ex + 0.38, ey + 0.38, 0.02, ex - 0.38, ey + 0.38, 0.02, exitColor, 2.0);
+      drawLine3D(ex - 0.38, ey + 0.38, 0.02, ex - 0.38, ey - 0.38, 0.02, exitColor, 2.0);
+      drawLine3D(ex - 0.34, ey - 0.34, 0.02, ex - 0.34, ey - 0.34, 0.88, exitColor, 1.8);
+      drawLine3D(ex + 0.34, ey - 0.34, 0.02, ex + 0.34, ey - 0.34, 0.88, exitColor, 1.8);
+      drawLine3D(ex + 0.34, ey + 0.34, 0.02, ex + 0.34, ey + 0.34, 0.88, exitColor, 1.8);
+      drawLine3D(ex - 0.34, ey + 0.34, 0.02, ex - 0.34, ey + 0.34, 0.88, exitColor, 1.8);
+      if (allCores) {
+        drawLine3D(ex - 0.34, ey, 0.45, ex, ey, 0.85, exitColor, 1.8);
+        drawLine3D(ex + 0.34, ey, 0.45, ex, ey, 0.85, exitColor, 1.8);
+        if (exitPingTimer > 0) {
+          const pExit = project3D(ex, ey, 0.96);
+          if (pExit && pExit.sx > 0 && pExit.sx < w) {
+            ctx.fillStyle = '#1d4ed8';
+            ctx.font = '600 11px monospace';
+            ctx.fillText('EXIT', pExit.sx - 14, pExit.sy);
+          }
+        }
+      }
+    }
+
+    // 7. Render Data Cores
+    const spinT = elapsedSeconds * 1.8;
+    for (const c of cores) {
+      if (c.collected) continue;
+      const distC = Math.hypot(c.x - player.x, c.y - player.y);
+      if (c.revealTimer <= 0 && distC > 2.2) continue;
+
+      const cAlpha = distC <= 2.2 ? 1 : Math.min(1, c.revealTimer * 0.65);
+      const r = 0.22;
+      const midZ = 0.44 + Math.sin(elapsedSeconds * 2.5 + c.id) * 0.05;
+      const pts = [];
+      for (let k = 0; k < 4; k++) {
+        const a = spinT + (k * Math.PI) / 2;
+        pts.push({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
+      }
+      const blueCol = `rgba(29, 78, 216, ${cAlpha.toFixed(2)})`;
+      const darkCol = `rgba(9, 9, 11, ${cAlpha.toFixed(2)})`;
+      for (let k = 0; k < 4; k++) {
+        const n = (k + 1) % 4;
+        drawLine3D(pts[k].x, pts[k].y, midZ, pts[n].x, pts[n].y, midZ, blueCol, 1.7);
+        drawLine3D(pts[k].x, pts[k].y, midZ, c.x, c.y, midZ + 0.24, blueCol, 1.7);
+        drawLine3D(pts[k].x, pts[k].y, midZ, c.x, c.y, midZ - 0.24, darkCol, 1.5);
+      }
+      if (c.pingTimer > 0) {
+        const pTop = project3D(c.x, c.y, 0.92);
+        if (pTop && pTop.sx > 0 && pTop.sx < w) {
+          ctx.fillStyle = '#1d4ed8';
+          ctx.font = '600 11px monospace';
+          ctx.fillText(`CORE ${c.id}`, pTop.sx - 18, pTop.sy);
+        }
+      }
+    }
+
+    // 8. Render Random Moving Objects (ONLY when LiDAR-revealed OR locked by Moving Radar)
+    for (const obj of movingObjects) {
+      if (obj.revealTimer <= 0 && !obj.laserLocked) continue;
+
+      const alpha = obj.laserLocked ? 0.9 : Math.min(1, obj.revealTimer * 0.55);
+      const col = `rgba(9, 9, 11, ${alpha.toFixed(2)})`;
+      const r = 0.18;
+
+      if (obj.kind === 'cube') {
+        drawLine3D(obj.x - r, obj.y - r, 0.04, obj.x + r, obj.y - r, 0.04, col, 1.5);
+        drawLine3D(obj.x + r, obj.y - r, 0.04, obj.x + r, obj.y + r, 0.04, col, 1.5);
+        drawLine3D(obj.x + r, obj.y + r, 0.04, obj.x - r, obj.y + r, 0.04, col, 1.5);
+        drawLine3D(obj.x - r, obj.y + r, 0.04, obj.x - r, obj.y - r, 0.04, col, 1.5);
+        drawLine3D(obj.x - r, obj.y - r, 0.36, obj.x + r, obj.y - r, 0.36, col, 1.5);
+        drawLine3D(obj.x + r, obj.y - r, 0.36, obj.x + r, obj.y + r, 0.36, col, 1.5);
+        drawLine3D(obj.x + r, obj.y + r, 0.36, obj.x - r, obj.y + r, 0.36, col, 1.5);
+        drawLine3D(obj.x - r, obj.y + r, 0.36, obj.x - r, obj.y - r, 0.36, col, 1.5);
+        drawLine3D(obj.x - r, obj.y - r, 0.04, obj.x - r, obj.y - r, 0.36, col, 1.5);
+        drawLine3D(obj.x + r, obj.y - r, 0.04, obj.x + r, obj.y - r, 0.36, col, 1.5);
+        drawLine3D(obj.x + r, obj.y + r, 0.04, obj.x + r, obj.y + r, 0.36, col, 1.5);
+        drawLine3D(obj.x - r, obj.y + r, 0.04, obj.x - r, obj.y + r, 0.36, col, 1.5);
+      } else {
+        const spin = elapsedSeconds * 2.2 + obj.id;
+        for (let k = 0; k < 4; k++) {
+          const a1 = spin + (k * Math.PI) / 2;
+          const a2 = spin + ((k + 1) * Math.PI) / 2;
+          const x1 = obj.x + Math.cos(a1) * r;
+          const y1 = obj.y + Math.sin(a1) * r;
+          const x2 = obj.x + Math.cos(a2) * r;
+          const y2 = obj.y + Math.sin(a2) * r;
+          drawLine3D(x1, y1, obj.z, x2, y2, obj.z, col, 1.5);
+          drawLine3D(x1, y1, obj.z, obj.x, obj.y, obj.z + 0.16, col, 1.4);
+          drawLine3D(x1, y1, obj.z, obj.x, obj.y, obj.z - 0.16, col, 1.4);
+        }
+      }
+
+      if (obj.laserLocked) {
+        const lockP = project3D(obj.x, obj.y, obj.z);
+        if (lockP && isVisibleDepth(lockP.sx, lockP.depth, 0.25)) {
+          const lr = Math.max(3.5, Math.min(10, 13 / lockP.depth));
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(lockP.sx, lockP.sy, lr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // 9. Render Security Cameras (ONLY when LiDAR-revealed OR locked by Moving Radar OR alerting)
+    for (const cam of cameras) {
+      if (!cam.alive) continue;
+      if (cam.revealTimer <= 0 && !cam.laserLocked && cam.alertTimer <= 0) continue;
+
+      const alpha = cam.laserLocked || cam.alertTimer > 0 ? 1 : Math.min(1, cam.revealTimer * 0.55);
+      const col =
+        cam.alertTimer > 0 || cam.flashTimer > 0
+          ? `rgba(239, 68, 68, ${alpha.toFixed(2)})`
+          : `rgba(9, 9, 11, ${alpha.toFixed(2)})`;
+      const camZ = 0.80;
+      const fx = Math.cos(cam.angle);
+      const fy = Math.sin(cam.angle);
+
+      drawLine3D(cam.x, cam.y, camZ + 0.08, cam.x + fx * 0.22, cam.y + fy * 0.22, camZ, col, 2.0);
+      drawLine3D(cam.x, cam.y, camZ - 0.06, cam.x + fx * 0.22, cam.y + fy * 0.22, camZ, col, 2.0);
+
+      const coneLen = 2.6;
+      const cLeft = cam.angle - 0.36;
+      const cRight = cam.angle + 0.36;
+      const coneColor =
+        cam.alertTimer > 0
+          ? `rgba(239, 68, 68, ${(0.65 * alpha).toFixed(2)})`
+          : `rgba(239, 68, 68, ${(0.28 * alpha).toFixed(2)})`;
+      drawLine3D(
+        cam.x + fx * 0.22,
+        cam.y + fy * 0.22,
+        camZ,
+        cam.x + Math.cos(cLeft) * coneLen,
+        cam.y + Math.sin(cLeft) * coneLen,
+        0.18,
+        coneColor,
+        1.1
+      );
+      drawLine3D(
+        cam.x + fx * 0.22,
+        cam.y + fy * 0.22,
+        camZ,
+        cam.x + Math.cos(cRight) * coneLen,
+        cam.y + Math.sin(cRight) * coneLen,
+        0.18,
+        coneColor,
+        1.1
+      );
+
+      if (cam.laserLocked) {
+        const pCam = project3D(cam.x + fx * 0.14, cam.y + fy * 0.14, camZ);
+        if (pCam && isVisibleDepth(pCam.sx, pCam.depth, 0.25)) {
+          const dotR = Math.max(3.5, Math.min(10, 14 / pCam.depth));
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(pCam.sx, pCam.sy, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // 10. Render Slow Robot Enemies (ONLY when LiDAR-revealed OR locked by Moving Radar)
+    for (const r of robots) {
+      if (!r.alive) continue;
+      if (r.revealTimer <= 0 && !r.laserLocked) continue;
+
+      const alpha = r.laserLocked ? 1 : Math.min(1, r.revealTimer * 0.55);
+      const col =
+        r.flashTimer > 0
+          ? `rgba(239, 68, 68, ${alpha.toFixed(2)})`
+          : `rgba(9, 9, 11, ${alpha.toFixed(2)})`;
+      const bob = Math.sin(elapsedSeconds * 3.5 + r.id) * 0.02;
+      const wHalf = 0.22;
+      const fx = Math.cos(r.facing);
+      const fy = Math.sin(r.facing);
+      const rx = -fy * wHalf;
+      const ry = fx * wHalf;
+
+      drawLine3D(r.x - rx, r.y - ry, 0.02, r.x - rx * 0.7, r.y - ry * 0.7, 0.34 + bob, col, 1.8);
+      drawLine3D(r.x + rx, r.y + ry, 0.02, r.x + rx * 0.7, r.y + ry * 0.7, 0.34 + bob, col, 1.8);
+      drawLine3D(r.x - rx, r.y - ry, 0.34 + bob, r.x + rx, r.y + ry, 0.34 + bob, col, 2.0);
+      drawLine3D(r.x - rx, r.y - ry, 0.66 + bob, r.x + rx, r.y + ry, 0.66 + bob, col, 2.0);
+      drawLine3D(r.x - rx, r.y - ry, 0.34 + bob, r.x - rx, r.y - ry, 0.66 + bob, col, 2.0);
+      drawLine3D(r.x + rx, r.y + ry, 0.34 + bob, r.x + rx, r.y + ry, 0.66 + bob, col, 2.0);
+      drawLine3D(r.x - rx * 0.5, r.y - ry * 0.5, 0.66 + bob, r.x, r.y, 0.78 + bob, col, 1.7);
+      drawLine3D(r.x + rx * 0.5, r.y + ry * 0.5, 0.66 + bob, r.x, r.y, 0.78 + bob, col, 1.7);
+
+      const eyeP = project3D(r.x + fx * 0.15, r.y + fy * 0.15, 0.60 + bob);
+      if (eyeP && isVisibleDepth(eyeP.sx, eyeP.depth, 0.2)) {
+        const er = Math.max(2.2, Math.min(7, 10 / eyeP.depth));
+        ctx.fillStyle = `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(eyeP.sx, eyeP.sy, er, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (r.laserLocked) {
+        const lockP = project3D(r.x, r.y, 0.50 + bob);
+        if (lockP && isVisibleDepth(lockP.sx, lockP.depth, 0.25)) {
+          const lr = Math.max(4, Math.min(12, 16 / lockP.depth));
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(lockP.sx, lockP.sy, lr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(lockP.sx, lockP.sy, lr * 1.85, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 11. Render Player-Mounted 360° Wall-Scan Beam [1] & Motion-Radar Beams [2]
+    if (status === 'playing') {
+      if (wallScanActive && wallScanLiveBeam) {
+        const emitterX = player.x + cosYaw * 0.22;
+        const emitterY = player.y + sinYaw * 0.22;
+        drawLine3D(
+          emitterX,
+          emitterY,
+          0.26,
+          wallScanLiveBeam.hx,
+          wallScanLiveBeam.hy,
+          0.48,
+          'rgba(9, 9, 11, 0.75)',
+          1.4,
+          0.2
+        );
+      }
+
+      if (motionRadarActive && motionLockedTargets.length > 0) {
+        const radarStartX = player.x + cosYaw * 0.25 - sinYaw * 0.14;
+        const radarStartY = player.y + sinYaw * 0.25 + cosYaw * 0.14;
+        for (const lt of motionLockedTargets) {
+          drawLine3D(
+            radarStartX,
+            radarStartY,
+            0.24,
+            lt.entity.x,
+            lt.entity.y,
+            lt.z,
+            'rgba(239, 68, 68, 0.85)',
+            1.8,
+            0.25
+          );
+        }
+      }
+    }
+
+    // 12. Render Brief Shotgun Pellet Tracers
+    for (const tr of tracerBeams) {
+      drawLine3D(tr.x1, tr.y1, tr.z1, tr.x2, tr.y2, tr.z2, tr.color, 1.15, 0.2);
+    }
+
+    // 13. Render First-Person Wireframe Shotgun Viewmodel
+    if (status === 'playing') {
+      const gunBobX = Math.cos(player.bobPhase * 0.5) * 6;
+      const gunBobY = Math.abs(Math.sin(player.bobPhase * 0.5)) * 6;
+      const kickY = shotgunRecoil * 26;
+      const kickX = shotgunRecoil * 12;
+      const gx = w * 0.73 + gunBobX + kickX;
+      const gy = h * 0.94 + gunBobY + kickY;
+
+      ctx.save();
+      ctx.strokeStyle = '#09090b';
+      ctx.fillStyle = '#ffffff';
+      ctx.lineWidth = 2.0;
+
+      ctx.beginPath();
+      ctx.moveTo(gx - 34, gy + 45);
+      ctx.lineTo(gx - 58, gy - 95);
+      ctx.lineTo(gx - 28, gy - 102);
+      ctx.lineTo(gx + 16, gy + 45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(gx - 42, gy - 99);
+      ctx.lineTo(gx - 18, gy + 24);
+      ctx.stroke();
+
+      if (muzzleFlashTimer > 0) {
+        const mx = gx - 44;
+        const my = gy - 104;
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 2.2;
+        for (let f = 0; f < 7; f++) {
+          const fa = (f / 7) * Math.PI * 2;
+          const fl = 18 + Math.random() * 22;
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          ctx.lineTo(mx + Math.cos(fa) * fl, my + Math.sin(fa) * fl);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 14. Crosshair & Hit Marker
+    if (status === 'playing') {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy);
+      ctx.lineTo(cx - 3, cy);
+      ctx.moveTo(cx + 3, cy);
+      ctx.lineTo(cx + 8, cy);
+      ctx.moveTo(cx, cy - 8);
+      ctx.lineTo(cx, cy - 3);
+      ctx.moveTo(cx, cy + 3);
+      ctx.lineTo(cx, cy + 8);
+      ctx.stroke();
+
+      if (hitMarkerTimer > 0) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(cx - 11, cy - 11);
+        ctx.lineTo(cx - 5, cy - 5);
+        ctx.moveTo(cx + 11, cy - 11);
+        ctx.lineTo(cx + 5, cy - 5);
+        ctx.moveTo(cx - 11, cy + 11);
+        ctx.lineTo(cx - 5, cy + 5);
+        ctx.moveTo(cx + 11, cy + 11);
+        ctx.lineTo(cx + 5, cy + 5);
+        ctx.stroke();
+      }
+    }
+
+    // 15. Damage Vignette Flash
+    if (damageFlashTimer > 0) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${(damageFlashTimer * 0.9).toFixed(2)})`;
+      ctx.fillRect(0, 0, w, 18);
+      ctx.fillRect(0, h - 18, w, 18);
+      ctx.fillRect(0, 0, 18, h);
+      ctx.fillRect(w - 18, 0, 18, h);
+    }
+  }
+
+  function getCoveragePercent() {
+    let scanned = 0;
+    scannedSlices.forEach((arr) => {
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] !== 0) scanned++;
+      }
+    });
+    return Math.min(100, Math.round((scanned / totalScannableSlices) * 100));
+  }
+
+  function emitHud() {
+    onHudUpdate({
+      status,
+      health: Math.ceil(player.health),
+      maxHealth: player.maxHealth,
+      coresCollected: cores.filter((c) => c.collected).length,
+      totalCores: cores.length,
+      wallScanActive,
+      motionRadarActive,
+      motionTargetsLocked: motionLockedTargets.length,
+      lidarCooldown,
+      lidarMaxCooldown,
+      shotgunCooldown,
+      shotgunMaxCooldown,
+      robotsRemaining: robots.filter((r) => r.alive).length,
+      camerasRemaining: cameras.filter((c) => c.alive).length,
+      exitUnlocked: cores.every((c) => c.collected),
+      notice: noticeText,
+      mouseLookActive,
+      muted,
+      elapsedSeconds,
+      coveragePercent: getCoveragePercent(),
+      hitMarkerTimer,
+      damageFlashTimer,
+    });
+  }
+
+  let rafId = 0;
+  let lastTime = performance.now();
+  let hudAccum = 0;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+
+    hudAccum += dt;
+    if (hudAccum >= 0.08) {
+      hudAccum = 0;
+      emitHud();
+    }
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function start() {
+    ensureAudio();
+    resetWorld();
+    status = 'playing';
+    emitHud();
+  }
+
+  function restart() {
+    ensureAudio();
+    resetWorld();
+    status = 'playing';
+    emitHud();
+  }
+
+  function setMuted(val) {
+    muted = Boolean(val);
+    emitHud();
+  }
+
+  resetWorld();
+  emitHud();
+  rafId = requestAnimationFrame(loop);
+
+  function destroy() {
+    cancelAnimationFrame(rafId);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    canvas.removeEventListener('mousedown', onMouseDown);
+    canvas.removeEventListener('contextmenu', onContextMenu);
+    window.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('pointerlockchange', onPointerLockChange);
+    if (document.pointerLockElement === canvas) {
+      document.exitPointerLock?.();
+    }
+  }
+
+  return {
+    start,
+    restart,
+    setMuted,
+    toggleWallScan,
+    toggleMotionRadar,
+    toggleMouseLook,
+    destroy,
+  };
+}
+
+
+      var canvas = document.getElementById('lidar-canvas');
+      var overlay = document.getElementById('overlay');
+      var overlayTitle = document.getElementById('overlay-title');
+      var overlayDesc = document.getElementById('overlay-desc');
+      var btnStart = document.getElementById('btn-start');
+      var btnRestart = document.getElementById('btn-restart');
+      var btnMute = document.getElementById('btn-mute');
+
+      var elHealth = document.getElementById('hud-health');
+      var elCores = document.getElementById('hud-cores');
+      var elThreats = document.getElementById('hud-threats');
+      var elSlot1 = document.getElementById('slot-1');
+      var elSlot2 = document.getElementById('slot-2');
+      var elSlot1State = document.getElementById('slot-1-state');
+      var elSlot2State = document.getElementById('slot-2-state');
+      var elLidarText = document.getElementById('hud-lidar-text');
+      var elLidarBar = document.getElementById('hud-lidar-bar');
+      var elShotgun = document.getElementById('hud-shotgun');
+      var elPrompt = document.getElementById('hud-prompt');
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      var currentStatus = 'title';
+      var isMuted = false;
+
+      var game = createLidarGame(canvas, {
+        onHudUpdate: function (hud) {
+          currentStatus = hud.status;
+          elHealth.textContent = String(hud.health);
+          elHealth.className = hud.health <= 30 ? 'val val-danger mono' : 'val mono';
+          elCores.textContent = hud.exitUnlocked
+            ? '4 / 4 · Exit Open'
+            : hud.coresCollected + ' / ' + hud.totalCores;
+          elThreats.textContent = hud.robotsRemaining + ' Bots · ' + hud.camerasRemaining + ' Cams';
+
+          elSlot1.className = hud.wallScanActive ? 'slot active-wall' : 'slot';
+          elSlot1State.textContent = hud.wallScanActive ? 'Scanning Walls' : 'Off';
+
+          elSlot2.className = hud.motionRadarActive ? 'slot active-radar' : 'slot';
+          elSlot2State.textContent = hud.motionRadarActive
+            ? hud.motionTargetsLocked + ' Moving Locked'
+            : 'Off';
+
+          if (hud.lidarCooldown <= 0.05) {
+            elLidarText.textContent = 'Ready';
+            elLidarBar.style.width = '100%';
+          } else {
+            elLidarText.textContent = hud.lidarCooldown.toFixed(1) + 's';
+            var pct = Math.max(0, Math.min(100, (1 - hud.lidarCooldown / hud.lidarMaxCooldown) * 100));
+            elLidarBar.style.width = pct.toFixed(0) + '%';
+          }
+
+          elShotgun.textContent = hud.shotgunCooldown <= 0.05 ? 'Ready' : 'Cycling';
+
+          if (hud.notice) {
+            elPrompt.textContent = hud.notice;
+            elPrompt.classList.remove('hidden');
+          } else {
+            elPrompt.classList.add('hidden');
+          }
+
+          if (hud.status === 'playing') {
+            overlay.classList.add('hidden');
+            btnRestart.classList.remove('hidden');
+          } else {
+            overlay.classList.remove('hidden');
+            if (hud.status === 'won') {
+              overlayTitle.textContent = 'Facility Extracted';
+              overlayDesc.textContent = 'All 4 Data Cores secured in ' + Math.round(hud.elapsedSeconds) + 's with ' + hud.coveragePercent + '% wall scan coverage.';
+              btnStart.textContent = 'Play Again';
+            } else if (hud.status === 'lost') {
+              overlayTitle.textContent = 'Signal Lost';
+              overlayDesc.textContent = 'A patrol robot neutralized you inside the white sector. Use 1 and 2 to scan walls and moving threats around you.';
+              btnStart.textContent = 'Retry Mission';
+            } else {
+              overlayTitle.textContent = 'Whiteout LiDAR';
+              btnStart.textContent = 'Start Mission';
+            }
+          }
+        }
+      });
+
+      btnStart.addEventListener('click', function () {
+        if (currentStatus === 'title') game.start();
+        else game.restart();
+        canvas.focus();
+      });
+
+      btnRestart.addEventListener('click', function () {
+        game.restart();
+        canvas.focus();
+      });
+
+      elSlot1.addEventListener('click', function () {
+        game.toggleWallScan();
+        canvas.focus();
+      });
+
+      elSlot2.addEventListener('click', function () {
+        game.toggleMotionRadar();
+        canvas.focus();
+      });
+
+      btnMute.addEventListener('click', function () {
+        isMuted = !isMuted;
+        game.setMuted(isMuted);
+        btnMute.textContent = isMuted ? 'Unmute Audio' : 'Mute Audio';
+        canvas.focus();
+      });
+    })();
+  </script>
+</body>
+</html>

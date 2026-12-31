@@ -1,0 +1,3655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vector Strike</title>
+  <meta name="description" content="Single-file multiplayer top-down arena blaster with dash, pickups, closing storm ring, and serverless MQTT WebSocket lobbies." />
+  <meta property="og:title" content="Vector Strike" />
+  <meta property="og:description" content="Single-file multiplayer top-down arena blaster with dash, pickups, closing storm ring, and serverless MQTT WebSocket lobbies." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --bg-canvas: #0b1120;
+      --bg-arena: #0f172a;
+      --bg-surface: #151e31;
+      --bg-surface-hover: #1e293b;
+      --border-hairline: #2a374f;
+      --border-strong: #3b4c6b;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-amber: #f59e0b;
+      --accent-amber-hover: #fbbf24;
+      --accent-amber-ink: #0b1120;
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-crimson: #ef4444;
+      --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 10px 18px;
+      min-height: 40px;
+      font-weight: 600;
+      font-size: 14px;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                  color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 150ms ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent-amber);
+      outline-offset: 2px;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent-amber);
+      color: var(--accent-amber-ink);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-amber-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: #27354c;
+      border-color: #4f6488;
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      border-color: var(--border-hairline);
+      color: var(--text-secondary);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background-color: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-danger {
+      background-color: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: rgba(239, 68, 68, 0.24);
+      color: #ffffff;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 14px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      transition: border-color 150ms ease;
+    }
+
+    input[type="text"]:hover, select:hover {
+      border-color: var(--border-strong);
+    }
+
+    input[type="text"]::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Shell & Top Bar */
+    .app-shell {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border-hairline);
+      background-color: rgba(11, 17, 32, 0.94);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent-amber);
+      flex-shrink: 0;
+    }
+
+    .conn-dot.ok {
+      background-color: var(--accent-emerald);
+    }
+
+    .conn-dot.err {
+      background-color: var(--accent-crimson);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .topbar-link-btn {
+      padding: 6px 12px;
+      min-height: 34px;
+      font-size: 13px;
+      font-weight: 500;
+      background: transparent;
+      border-color: var(--border-hairline);
+      color: var(--text-secondary);
+    }
+
+    .topbar-link-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      flex: 1;
+    }
+
+    .view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Main Menu */
+    .menu-container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 36px 28px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      flex: 1;
+    }
+
+    .menu-hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .menu-hero h1 {
+      margin: 0 0 8px 0;
+      font-size: clamp(1.9rem, 3.2vw, 2.75rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+      max-width: 18ch;
+    }
+
+    .menu-hero p {
+      margin: 0;
+      color: var(--text-secondary);
+      max-width: 58ch;
+      font-size: 15px;
+    }
+
+    .callsign-box {
+      min-width: 280px;
+      flex: 0 1 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 430px) 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .panel-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .segmented button {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .segmented button.selected {
+      background-color: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 120px;
+      gap: 12px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .divider-hairline {
+      height: 1px;
+      background-color: var(--border-hairline);
+      margin: 4px 0;
+    }
+
+    .code-input {
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    /* Public Lobbies List */
+    .lobbies-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .lobby-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 4px;
+      border-bottom: 1px solid var(--border-hairline);
+      transition: background-color 150ms ease;
+    }
+
+    .lobby-row:hover {
+      background-color: rgba(30, 41, 59, 0.45);
+    }
+
+    .lobby-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .lobby-name {
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lobby-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .empty-state {
+      padding: 40px 16px;
+      text-align: center;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .empty-state strong {
+      color: var(--text-primary);
+      font-size: 15px;
+    }
+
+    .mode-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      padding-top: 8px;
+    }
+
+    .mode-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mode-card h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .mode-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .menu-footer {
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Waiting Room */
+    .waiting-container {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .room-banner {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .room-code-display {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 16px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+    }
+
+    .room-code-chars {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--accent-amber);
+      line-height: 1;
+    }
+
+    .roster-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .roster-table th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .roster-table td {
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 14px;
+    }
+
+    .roster-host-label {
+      color: var(--accent-amber);
+      font-weight: 600;
+      font-size: 13px;
+      margin-left: 8px;
+    }
+
+    .roster-you-label {
+      color: var(--text-secondary);
+      font-size: 13px;
+      margin-left: 6px;
+    }
+
+    .waiting-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    /* Arena View */
+    #view-arena {
+      position: relative;
+      background-color: #060a14;
+      overflow: hidden;
+      height: calc(100vh - 63px);
+      height: calc(100dvh - 63px);
+    }
+
+    .arena-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 20px;
+      background-color: rgba(15, 23, 42, 0.94);
+      border-bottom: 1px solid var(--border-hairline);
+      z-index: 15;
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .hud-stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .hud-stat-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .meter-track {
+      width: 110px;
+      height: 7px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 100ms linear;
+    }
+
+    .canvas-stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #arena-canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      background-color: var(--bg-arena);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .kill-feed {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 12;
+      align-items: flex-end;
+    }
+
+    .kill-item {
+      background-color: rgba(11, 17, 32, 0.86);
+      border: 1px solid var(--border-hairline);
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .kill-item strong {
+      color: var(--text-primary);
+    }
+
+    .center-banner {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: rgba(11, 17, 32, 0.9);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+      white-space: nowrap;
+    }
+
+    .center-banner.visible {
+      display: block;
+    }
+
+    /* Touch Controls */
+    .touch-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 16;
+      display: none;
+    }
+
+    .touch-overlay.active {
+      display: block;
+    }
+
+    .touch-stick-base {
+      position: absolute;
+      bottom: 22px;
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.55);
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .touch-stick-base.left {
+      left: 22px;
+    }
+
+    .touch-stick-base.right {
+      right: 22px;
+    }
+
+    .touch-stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-top: -24px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.85);
+      border: 2px solid #fef3c7;
+      pointer-events: none;
+    }
+
+    .touch-stick-base.right .touch-stick-knob {
+      background: rgba(56, 189, 248, 0.85);
+      border-color: #e0f2fe;
+    }
+
+    .touch-dash-btn {
+      position: absolute;
+      right: 164px;
+      bottom: 36px;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.9);
+      color: #0b1120;
+      border: 2px solid #fef3c7;
+      font-weight: 700;
+      font-size: 13px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    /* Scoreboard Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(6, 10, 20, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 40;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .toast-banner {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: var(--bg-surface-hover);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+
+    .toast-banner.visible {
+      opacity: 1;
+    }
+
+    @media (max-width: 900px) {
+      .menu-grid {
+        grid-template-columns: 1fr;
+      }
+      .mode-summary-strip {
+        grid-template-columns: 1fr;
+      }
+      .topbar {
+        padding: 12px 16px;
+        gap: 12px;
+      }
+      .menu-container, .waiting-container {
+        padding: 20px 16px;
+      }
+      .arena-hud {
+        padding: 8px 12px;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .meter-track {
+        width: 72px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">Vector Strike</div>
+      <div class="topbar-status" aria-live="polite">
+        <span id="conn-dot" class="conn-dot"></span>
+        <span id="conn-text">Connecting to EMQX...</span>
+        <button id="btn-switch-broker" class="topbar-link-btn" type="button" title="Switch public MQTT broker">Switch Broker</button>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-sound" class="topbar-link-btn" type="button">Sound: On</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: MAIN MENU -->
+    <main id="view-menu" class="view active">
+      <div class="menu-container">
+        <section class="menu-hero">
+          <div>
+            <h1>Real-Time Arena Combat in One File</h1>
+            <p>Connect directly across devices over MQTT WebSockets. Host a public match, share a 5-character private code, or drop straight into an active lobby.</p>
+          </div>
+          <div class="callsign-box">
+            <label class="field-label" for="input-nickname">Player Callsign</label>
+            <div class="input-row">
+              <input id="input-nickname" type="text" maxlength="16" placeholder="Enter callsign" />
+              <button id="btn-random-name" class="btn-secondary" type="button">Random</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="menu-grid">
+          <!-- Left Column: Create or Join Private -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Host a Lobby</h2>
+              <span class="panel-sub">Authoritative host</span>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Visibility</span>
+              <div class="segmented" role="group" aria-label="Lobby visibility">
+                <button id="vis-public" type="button" class="selected">Public Lobby</button>
+                <button id="vis-private" type="button">Private Code</button>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label class="field-label" for="select-mode">Game Mode</label>
+                <select id="select-mode">
+                  <option value="ffa">Free-For-All (Bounty)</option>
+                  <option value="tdm">Team vs Team (Squad Clash)</option>
+                  <option value="sudden">Sudden Death (Storm Survival)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="select-max">Max Players</label>
+                <select id="select-max">
+                  <option value="2">2</option>
+                  <option value="4">4</option>
+                  <option value="6" selected>6</option>
+                  <option value="8">8</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="btn-create-lobby" class="btn-primary" type="button">Create Lobby</button>
+
+            <div class="divider-hairline"></div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-join-code">Join by 5-Character Code</label>
+              <div class="input-row">
+                <input id="input-join-code" class="code-input" type="text" maxlength="5" placeholder="K7P2M" />
+                <button id="btn-join-code" class="btn-secondary" type="button">Join Code</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Live Public Lobbies -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Public Lobbies</h2>
+                <span class="panel-sub">Live discovery · auto-expires after 6s silence</span>
+              </div>
+              <span id="lobby-count-label" class="panel-sub tabular">0 rooms open</span>
+            </div>
+
+            <div id="public-lobbies-list" class="lobbies-list">
+              <div class="empty-state">
+                <strong>No public lobbies active right now</strong>
+                <span>Create a public lobby on the left or join a private room by code.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="mode-summary-strip" aria-label="Game modes overview">
+          <div class="mode-card">
+            <h3>Free-For-All (Bounty)</h3>
+            <p>Every pilot for themselves. First to 10 eliminations or top score at 120s wins. Respawn in 2.5s while the storm tightens late-game.</p>
+          </div>
+          <div class="mode-card">
+            <h3>Team vs Team (Squad Clash)</h3>
+            <p>Amber Squad vs Cyan Squad with friendly fire off. Shared team score to 15 eliminations with flank respawns and distinct team hulls.</p>
+          </div>
+          <div class="mode-card">
+            <h3>Sudden Death (Storm Survival)</h3>
+            <p>Best of 3 rounds with zero respawns. The crimson storm closes in from the opening seconds—last pilot standing wins the round.</p>
+          </div>
+        </section>
+
+        <footer class="menu-footer">
+          <span>Controls: WASD / Arrows to move · Mouse to aim · Click / Space to shoot · Shift / Right-Click to dash · Touch joysticks supported</span>
+        </footer>
+      </div>
+    </main>
+
+    <!-- VIEW 2: WAITING ROOM -->
+    <main id="view-waiting" class="view">
+      <div class="waiting-container">
+        <div class="room-banner">
+          <div>
+            <div id="wait-visibility-label" class="panel-sub">Public Lobby</div>
+            <h1 id="wait-room-title" style="margin: 4px 0 6px; font-size: 24px;">Waiting Room</h1>
+            <div id="wait-mode-desc" class="panel-sub">Mode details</div>
+          </div>
+
+          <div id="private-code-box" class="room-code-display" style="display: none;">
+            <div>
+              <div class="hud-stat-label">Room Code</div>
+              <div id="wait-code-chars" class="room-code-chars">K7P2M</div>
+            </div>
+            <button id="btn-copy-code" class="btn-secondary" type="button">Copy Code</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Connected Pilots</h2>
+            <span id="wait-player-cap" class="panel-sub tabular">1 / 6 players</span>
+          </div>
+
+          <table class="roster-table">
+            <thead>
+              <tr>
+                <th>Pilot</th>
+                <th id="th-team" style="display: none;">Squad</th>
+                <th style="text-align: right;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="wait-roster-body"></tbody>
+          </table>
+
+          <div id="team-switch-bar" style="display: none; align-items: center; justify-content: space-between; gap: 12px; padding-top: 6px;">
+            <span class="panel-sub">Select your squad for Team vs Team:</span>
+            <div class="segmented" style="width: 260px;">
+              <button id="btn-team-amber" type="button" class="selected">Amber Squad</button>
+              <button id="btn-team-cyan" type="button">Cyan Squad</button>
+            </div>
+          </div>
+
+          <div class="waiting-actions">
+            <button id="btn-leave-room" class="btn-danger" type="button">Leave Lobby</button>
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span id="wait-hint-text" class="panel-sub">Waiting for host to start...</span>
+              <button id="btn-start-match" class="btn-primary" type="button" style="display: none;">Start Game</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 3: ACTIVE ARENA -->
+    <main id="view-arena" class="view">
+      <div class="arena-hud">
+        <div class="hud-group">
+          <div class="hud-stat">
+            <span class="hud-stat-label">Mode</span>
+            <span id="hud-mode" class="hud-stat-val">Free-For-All</span>
+          </div>
+          <div class="hud-stat">
+            <span id="hud-score-label" class="hud-stat-label">Target</span>
+            <span id="hud-score-val" class="hud-stat-val tabular">0 / 10</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-label">Clock</span>
+            <span id="hud-timer" class="hud-stat-val mono">02:00</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-stat">
+            <span id="hud-hp-text" class="hud-stat-label tabular">HP 100 · SHD 0</span>
+            <div class="meter-track">
+              <div id="hud-hp-bar" class="meter-fill" style="background-color: var(--accent-emerald); width: 100%;"></div>
+            </div>
+          </div>
+          <div class="hud-stat">
+            <span id="hud-dash-text" class="hud-stat-label tabular">Dash Ready</span>
+            <div class="meter-track">
+              <div id="hud-dash-bar" class="meter-fill" style="background-color: var(--accent-amber); width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group" style="gap: 8px;">
+          <button id="btn-toggle-touch" class="topbar-link-btn" type="button">Touch: Auto</button>
+          <button id="btn-exit-match" class="btn-danger" type="button" style="min-height: 34px; padding: 6px 12px; font-size: 13px;">Exit</button>
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvas-stage">
+        <canvas id="arena-canvas" width="1200" height="800"></canvas>
+        <div id="center-banner" class="center-banner"></div>
+        <div id="kill-feed" class="kill-feed"></div>
+
+        <div id="touch-overlay" class="touch-overlay">
+          <div id="touch-move-base" class="touch-stick-base left">
+            <div id="touch-move-knob" class="touch-stick-knob"></div>
+          </div>
+          <button id="touch-dash-btn" class="touch-dash-btn" type="button">DASH</button>
+          <div id="touch-aim-base" class="touch-stick-base right">
+            <div id="touch-aim-knob" class="touch-stick-knob"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- END-OF-ROUND SCOREBOARD MODAL -->
+  <div id="scoreboard-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sb-title">
+    <div class="modal-card">
+      <div>
+        <div id="sb-kicker" class="panel-sub">Match Complete</div>
+        <h2 id="sb-title" style="margin: 4px 0 0; font-size: 26px;">Victory</h2>
+      </div>
+
+      <table class="roster-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Pilot</th>
+            <th style="text-align: right;">Elims</th>
+            <th style="text-align: right;">Deaths</th>
+            <th style="text-align: right;">Score</th>
+          </tr>
+        </thead>
+        <tbody id="sb-body"></tbody>
+      </table>
+
+      <div class="waiting-actions">
+        <button id="btn-sb-menu" class="btn-ghost" type="button">Leave to Menu</button>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span id="sb-wait-note" class="panel-sub">Waiting for host...</span>
+          <button id="btn-sb-lobby" class="btn-primary" type="button" style="display: none;">Back to Lobby</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+         1. INLINE BINARY MQTT 3.1.1 OVER WEBSOCKETS CLIENT
+         ========================================================================= */
+      const BROKERS = [
+        { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
+        { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' }
+      ];
+      const TOPIC_PREFIX = 'mp_singlefile_v1/';
+
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+
+      function encodeUtf8String(str) {
+        const bytes = encoder.encode(str);
+        const out = new Uint8Array(2 + bytes.length);
+        out[0] = (bytes.length >> 8) & 0xff;
+        out[1] = bytes.length & 0xff;
+        out.set(bytes, 2);
+        return out;
+      }
+
+      function encodeVarInt(len) {
+        const bytes = [];
+        do {
+          let b = len % 128;
+          len = Math.floor(len / 128);
+          if (len > 0) b |= 0x80;
+          bytes.push(b);
+        } while (len > 0);
+        return bytes;
+      }
+
+      function decodeVarInt(buf, offset) {
+        let multiplier = 1;
+        let value = 0;
+        let bytesRead = 0;
+        while (true) {
+          if (offset + bytesRead >= buf.length) return null;
+          const b = buf[offset + bytesRead];
+          bytesRead++;
+          value += (b & 127) * multiplier;
+          if ((b & 128) === 0) break;
+          multiplier *= 128;
+          if (multiplier > 2097152) throw new Error('Malformed MQTT remaining length');
+        }
+        return { value, bytesRead };
+      }
+
+      function concatBytes(arrays) {
+        let total = 0;
+        for (let i = 0; i < arrays.length; i++) total += arrays[i].length;
+        const out = new Uint8Array(total);
+        let pos = 0;
+        for (let i = 0; i < arrays.length; i++) {
+          out.set(arrays[i], pos);
+          pos += arrays[i].length;
+        }
+        return out;
+      }
+
+      function buildMqttPacket(firstByte, bodyBytes) {
+        const rem = new Uint8Array(encodeVarInt(bodyBytes.length));
+        const pkt = new Uint8Array(1 + rem.length + bodyBytes.length);
+        pkt[0] = firstByte;
+        pkt.set(rem, 1);
+        pkt.set(bodyBytes, 1 + rem.length);
+        return pkt;
+      }
+
+      function topicMatches(filter, topic) {
+        if (filter === topic) return true;
+        const fParts = filter.split('/');
+        const tParts = topic.split('/');
+        for (let i = 0; i < fParts.length; i++) {
+          if (fParts[i] === '#') return true;
+          if (i >= tParts.length) return false;
+          if (fParts[i] !== '+' && fParts[i] !== tParts[i]) return false;
+        }
+        return fParts.length === tParts.length;
+      }
+
+      class InlineMqttClient {
+        constructor() {
+          this.brokerIndex = 0;
+          this.ws = null;
+          this.connected = false;
+          this.connecting = false;
+          this.clientId = 'vs_' + Math.random().toString(36).slice(2, 10);
+          this.packetId = 1;
+          this.subscriptions = new Map(); // filter -> Set<callback>
+          this.will = null;
+          this.rxBuffer = new Uint8Array(0);
+          this.pingTimer = null;
+          this.pongTimeout = null;
+          this.connectTimeout = null;
+          this.reconnectTimer = null;
+          this.manualClose = false;
+          this.onStatusChange = null;
+          this.readyResolvers = [];
+        }
+
+        nextPacketId() {
+          this.packetId = (this.packetId % 65534) + 1;
+          return this.packetId;
+        }
+
+        currentBroker() {
+          return BROKERS[this.brokerIndex];
+        }
+
+        emitStatus(state, detail) {
+          if (this.onStatusChange) {
+            this.onStatusChange(state, this.currentBroker().name, detail || '');
+          }
+        }
+
+        connect() {
+          if (this.ws) {
+            try { this.ws.onclose = null; this.ws.onerror = null; this.ws.onmessage = null; this.ws.close(); } catch (_) {}
+            this.ws = null;
+          }
+          clearTimeout(this.connectTimeout);
+          clearTimeout(this.reconnectTimer);
+          clearInterval(this.pingTimer);
+          clearTimeout(this.pongTimeout);
+
+          this.manualClose = false;
+          this.connected = false;
+          this.connecting = true;
+          this.rxBuffer = new Uint8Array(0);
+          this.clientId = 'vs_' + Math.random().toString(36).slice(2, 10);
+
+          const broker = this.currentBroker();
+          this.emitStatus('connecting', 'Connecting to ' + broker.name + '...');
+
+          let ws;
+          try {
+            ws = new WebSocket(broker.url, 'mqtt');
+          } catch (err) {
+            this.handleConnectFailure();
+            return;
+          }
+          ws.binaryType = 'arraybuffer';
+          this.ws = ws;
+
+          this.connectTimeout = setTimeout(() => {
+            if (!this.connected) {
+              try { ws.close(); } catch (_) {}
+              this.handleConnectFailure();
+            }
+          }, 5000);
+
+          ws.onopen = () => {
+            this.sendConnectPacket();
+          };
+
+          ws.onmessage = (ev) => {
+            if (ev.data instanceof ArrayBuffer) {
+              const incoming = new Uint8Array(ev.data);
+              const merged = new Uint8Array(this.rxBuffer.length + incoming.length);
+              merged.set(this.rxBuffer, 0);
+              merged.set(incoming, this.rxBuffer.length);
+              this.rxBuffer = merged;
+              this.processRxBuffer();
+            }
+          };
+
+          ws.onerror = () => {
+            if (!this.connected) {
+              this.handleConnectFailure();
+            }
+          };
+
+          ws.onclose = () => {
+            clearInterval(this.pingTimer);
+            clearTimeout(this.pongTimeout);
+            clearTimeout(this.connectTimeout);
+            const wasConnected = this.connected;
+            this.connected = false;
+            this.connecting = false;
+            if (this.manualClose) return;
+            if (!wasConnected) {
+              this.handleConnectFailure();
+            } else {
+              this.emitStatus('reconnecting', 'Reconnecting...');
+              this.reconnectTimer = setTimeout(() => this.connect(), 1500);
+            }
+          };
+        }
+
+        handleConnectFailure() {
+          clearTimeout(this.connectTimeout);
+          if (this.manualClose) return;
+          this.connecting = false;
+          this.connected = false;
+          this.brokerIndex = (this.brokerIndex + 1) % BROKERS.length;
+          const nextBroker = this.currentBroker();
+          this.emitStatus('fallback', 'Switching to ' + nextBroker.name + '...');
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = setTimeout(() => this.connect(), 700);
+        }
+
+        switchBroker() {
+          this.brokerIndex = (this.brokerIndex + 1) % BROKERS.length;
+          this.connect();
+        }
+
+        reconnectWithWill(willConfig) {
+          this.will = willConfig || null;
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            try {
+              this.manualClose = true;
+              this.ws.send(new Uint8Array([0xe0, 0x00])); // DISCONNECT gracefully
+              this.ws.close();
+            } catch (_) {}
+          }
+          return new Promise((resolve) => {
+            this.readyResolvers.push(resolve);
+            this.connect();
+            setTimeout(() => resolve(this.connected), 5500);
+          });
+        }
+
+        sendConnectPacket() {
+          if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+          let flags = 0x02; // Clean Session
+          const parts = [encodeUtf8String(this.clientId)];
+          if (this.will && this.will.topic) {
+            flags |= 0x04;
+            if (this.will.retain) flags |= 0x20;
+            parts.push(encodeUtf8String(this.will.topic));
+            parts.push(encodeUtf8String(this.will.message || ''));
+          }
+          const keepAlive = 25;
+          const varHeader = new Uint8Array([
+            0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, // MQTT
+            0x04, // Level 4 (3.1.1)
+            flags,
+            (keepAlive >> 8) & 0xff,
+            keepAlive & 0xff
+          ]);
+          const body = concatBytes([varHeader, ...parts]);
+          this.ws.send(buildMqttPacket(0x10, body));
+        }
+
+        processRxBuffer() {
+          while (this.rxBuffer.length >= 2) {
+            const firstByte = this.rxBuffer[0];
+            const type = (firstByte >> 4) & 0x0f;
+            const flags = firstByte & 0x0f;
+            let remInfo;
+            try {
+              remInfo = decodeVarInt(this.rxBuffer, 1);
+            } catch (_) {
+              this.rxBuffer = new Uint8Array(0);
+              return;
+            }
+            if (!remInfo) return;
+            const headerLen = 1 + remInfo.bytesRead;
+            const totalLen = headerLen + remInfo.value;
+            if (this.rxBuffer.length < totalLen) return;
+
+            const payload = this.rxBuffer.subarray(headerLen, totalLen);
+            this.rxBuffer = this.rxBuffer.slice(totalLen);
+
+            if (type === 2) {
+              // CONNACK
+              const rc = payload[1];
+              clearTimeout(this.connectTimeout);
+              if (rc === 0) {
+                this.connected = true;
+                this.connecting = false;
+                this.emitStatus('connected', this.currentBroker().name + ' · Connected');
+                this.startKeepAlive();
+                for (const filter of this.subscriptions.keys()) {
+                  this.sendSubscribe(filter);
+                }
+                while (this.readyResolvers.length > 0) {
+                  const fn = this.readyResolvers.shift();
+                  fn(true);
+                }
+              } else {
+                this.handleConnectFailure();
+              }
+            } else if (type === 3) {
+              // PUBLISH
+              const qos = (flags >> 1) & 0x03;
+              if (payload.length < 2) continue;
+              const topicLen = (payload[0] << 8) | payload[1];
+              let pos = 2 + topicLen;
+              if (pos > payload.length) continue;
+              const topic = decoder.decode(payload.subarray(2, pos));
+              if (qos > 0) {
+                if (pos + 2 > payload.length) continue;
+                const pid = (payload[pos] << 8) | payload[pos + 1];
+                pos += 2;
+                if (qos === 1 && this.ws && this.ws.readyState === WebSocket.OPEN) {
+                  this.ws.send(new Uint8Array([0x40, 0x02, (pid >> 8) & 0xff, pid & 0xff]));
+                }
+              }
+              const message = decoder.decode(payload.subarray(pos));
+              this.dispatchMessage(topic, message);
+            } else if (type === 13) {
+              // PINGRESP
+              clearTimeout(this.pongTimeout);
+            }
+          }
+        }
+
+        startKeepAlive() {
+          clearInterval(this.pingTimer);
+          this.pingTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN && this.connected) {
+              this.ws.send(new Uint8Array([0xc0, 0x00]));
+              clearTimeout(this.pongTimeout);
+              this.pongTimeout = setTimeout(() => {
+                if (this.ws) {
+                  try { this.ws.close(); } catch (_) {}
+                }
+              }, 8000);
+            }
+          }, 18000);
+        }
+
+        sendSubscribe(filter) {
+          if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.connected) return;
+          const pid = this.nextPacketId();
+          const fBytes = encodeUtf8String(filter);
+          const body = new Uint8Array(2 + fBytes.length + 1);
+          body[0] = (pid >> 8) & 0xff;
+          body[1] = pid & 0xff;
+          body.set(fBytes, 2);
+          body[2 + fBytes.length] = 0x00;
+          this.ws.send(buildMqttPacket(0x82, body));
+        }
+
+        subscribe(filter, callback) {
+          if (!this.subscriptions.has(filter)) {
+            this.subscriptions.set(filter, new Set());
+            this.sendSubscribe(filter);
+          }
+          this.subscriptions.get(filter).add(callback);
+        }
+
+        unsubscribe(filter, callback) {
+          const set = this.subscriptions.get(filter);
+          if (!set) return;
+          if (callback) set.delete(callback);
+          if (!callback || set.size === 0) {
+            this.subscriptions.delete(filter);
+            if (this.ws && this.ws.readyState === WebSocket.OPEN && this.connected) {
+              const pid = this.nextPacketId();
+              const fBytes = encodeUtf8String(filter);
+              const body = new Uint8Array(2 + fBytes.length);
+              body[0] = (pid >> 8) & 0xff;
+              body[1] = pid & 0xff;
+              body.set(fBytes, 2);
+              this.ws.send(buildMqttPacket(0xa2, body));
+            }
+          }
+        }
+
+        publish(topic, payloadObj, retain = false) {
+          if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.connected) return false;
+          const tBytes = encodeUtf8String(topic);
+          const msgStr = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj);
+          const mBytes = encoder.encode(msgStr);
+          const body = concatBytes([tBytes, mBytes]);
+          const firstByte = 0x30 | (retain ? 0x01 : 0x00);
+          this.ws.send(buildMqttPacket(firstByte, body));
+          return true;
+        }
+
+        dispatchMessage(topic, rawMsg) {
+          for (const [filter, callbacks] of this.subscriptions.entries()) {
+            if (topicMatches(filter, topic)) {
+              for (const cb of callbacks) {
+                try { cb(topic, rawMsg); } catch (_) {}
+              }
+            }
+          }
+        }
+      }
+
+      /* =========================================================================
+         2. SYNTHESIZED WEB AUDIO FX
+         ========================================================================= */
+      const SoundFX = {
+        enabled: true,
+        ctx: null,
+        ensureCtx() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        },
+        tone(freqStart, freqEnd, dur, type, vol) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || 'triangle';
+          osc.frequency.setValueAtTime(freqStart, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
+          gain.gain.setValueAtTime(vol || 0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        },
+        shoot() { this.tone(720, 220, 0.09, 'triangle', 0.06); },
+        hit() { this.tone(360, 140, 0.07, 'square', 0.05); },
+        dash() { this.tone(240, 560, 0.14, 'sine', 0.08); },
+        pickup() {
+          this.tone(520, 780, 0.09, 'sine', 0.07);
+          setTimeout(() => this.tone(780, 1040, 0.12, 'sine', 0.07), 70);
+        },
+        elim() { this.tone(220, 55, 0.28, 'sawtooth', 0.1); },
+        win() {
+          [440, 554, 659, 880].forEach((f, idx) => {
+            setTimeout(() => this.tone(f, f * 1.02, 0.18, 'triangle', 0.07), idx * 90);
+          });
+        }
+      };
+
+      /* =========================================================================
+         3. CONSTANTS, MODES, AND ARENA GEOMETRY
+         ========================================================================= */
+      const ARENA_W = 1200;
+      const ARENA_H = 800;
+      const PLAYER_R = 18;
+      const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+      const MODE_META = {
+        ffa: {
+          title: 'Free-For-All (Bounty)',
+          short: 'Free-For-All',
+          desc: 'First to 10 eliminations or top score in 120s. Respawn 2.5s. Storm closes late-game.',
+          target: 10,
+          duration: 120
+        },
+        tdm: {
+          title: 'Team vs Team (Squad Clash)',
+          short: 'Team vs Team',
+          desc: 'Amber Squad vs Cyan Squad. Friendly fire off. First squad to 15 eliminations or 120s.',
+          target: 15,
+          duration: 120
+        },
+        sudden: {
+          title: 'Sudden Death (Storm Survival)',
+          short: 'Sudden Death',
+          desc: 'Best of 3 rounds. No respawns per round. Storm shrinks immediately—last pilot standing scores.',
+          target: 3,
+          duration: 60
+        }
+      };
+
+      const OBSTACLES = [
+        { x: 300, y: 190, w: 84, h: 84 },
+        { x: 816, y: 190, w: 84, h: 84 },
+        { x: 300, y: 526, w: 84, h: 84 },
+        { x: 816, y: 526, w: 84, h: 84 },
+        { x: 545, y: 256, w: 110, h: 28 },
+        { x: 545, y: 516, w: 110, h: 28 },
+        { x: 156, y: 340, w: 28, h: 120 },
+        { x: 1016, y: 340, w: 28, h: 120 }
+      ];
+
+      const PICKUP_PADS = [
+        { x: 600, y: 400 },
+        { x: 600, y: 120 },
+        { x: 600, y: 680 },
+        { x: 250, y: 400 },
+        { x: 950, y: 400 }
+      ];
+
+      const SPAWN_POINTS_FFA = [
+        { x: 95, y: 95 },
+        { x: 1105, y: 95 },
+        { x: 95, y: 705 },
+        { x: 1105, y: 705 },
+        { x: 600, y: 90 },
+        { x: 600, y: 710 },
+        { x: 95, y: 400 },
+        { x: 1105, y: 400 }
+      ];
+
+      const SPAWN_TEAM_A = [
+        { x: 85, y: 140 },
+        { x: 85, y: 400 },
+        { x: 85, y: 660 },
+        { x: 210, y: 120 }
+      ];
+
+      const SPAWN_TEAM_B = [
+        { x: 1115, y: 140 },
+        { x: 1115, y: 400 },
+        { x: 1115, y: 660 },
+        { x: 990, y: 680 }
+      ];
+
+      function generateRoomCode() {
+        let code = '';
+        for (let i = 0; i < 5; i++) {
+          code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+        }
+        return code;
+      }
+
+      function randomNickname() {
+        const adj = ['Apex', 'Cobalt', 'Nova', 'Drift', 'Vector', 'Pulse', 'Iron', 'Solar', 'Razor', 'Vanguard'];
+        const noun = ['Pilot', 'Falcon', 'Fox', 'Spark', 'Striker', 'Comet', 'Viper', 'Hawk', 'Lynx', 'Core'];
+        return adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] + '-' + (10 + Math.floor(Math.random() * 89));
+      }
+
+      function clamp(v, min, max) {
+        return v < min ? min : v > max ? max : v;
+      }
+
+      function distSq(ax, ay, bx, by) {
+        const dx = ax - bx;
+        const dy = ay - by;
+        return dx * dx + dy * dy;
+      }
+
+      function circleRectCollide(cx, cy, r, rect) {
+        const nearestX = clamp(cx, rect.x, rect.x + rect.w);
+        const nearestY = clamp(cy, rect.y, rect.y + rect.h);
+        const dx = cx - nearestX;
+        const dy = cy - nearestY;
+        return (dx * dx + dy * dy) < (r * r);
+      }
+
+      function resolveCircleRect(ent, r, rect) {
+        const nearestX = clamp(ent.x, rect.x, rect.x + rect.w);
+        const nearestY = clamp(ent.y, rect.y, rect.y + rect.h);
+        const dx = ent.x - nearestX;
+        const dy = ent.y - nearestY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= r * r) return;
+        const d = Math.sqrt(d2);
+        if (d > 0.0001) {
+          const push = r - d;
+          ent.x += (dx / d) * push;
+          ent.y += (dy / d) * push;
+        } else {
+          // Inside rect center fallback
+          const leftPen = ent.x - rect.x;
+          const rightPen = (rect.x + rect.w) - ent.x;
+          const topPen = ent.y - rect.y;
+          const botPen = (rect.y + rect.h) - ent.y;
+          const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+          if (minPen === leftPen) ent.x = rect.x - r;
+          else if (minPen === rightPen) ent.x = rect.x + rect.w + r;
+          else if (minPen === topPen) ent.y = rect.y - r;
+          else ent.y = rect.y + rect.h + r;
+        }
+      }
+
+      /* =========================================================================
+         4. APPLICATION STATE & DOM REFERENCES
+         ========================================================================= */
+      const mqtt = new InlineMqttClient();
+      const myId = 'p_' + Math.random().toString(36).slice(2, 10);
+
+      const els = {
+        connDot: document.getElementById('conn-dot'),
+        connText: document.getElementById('conn-text'),
+        btnSwitchBroker: document.getElementById('btn-switch-broker'),
+        btnSound: document.getElementById('btn-sound'),
+        viewMenu: document.getElementById('view-menu'),
+        viewWaiting: document.getElementById('view-waiting'),
+        viewArena: document.getElementById('view-arena'),
+        inputNickname: document.getElementById('input-nickname'),
+        btnRandomName: document.getElementById('btn-random-name'),
+        visPublic: document.getElementById('vis-public'),
+        visPrivate: document.getElementById('vis-private'),
+        selectMode: document.getElementById('select-mode'),
+        selectMax: document.getElementById('select-max'),
+        btnCreateLobby: document.getElementById('btn-create-lobby'),
+        inputJoinCode: document.getElementById('input-join-code'),
+        btnJoinCode: document.getElementById('btn-join-code'),
+        publicLobbiesList: document.getElementById('public-lobbies-list'),
+        lobbyCountLabel: document.getElementById('lobby-count-label'),
+        waitVisLabel: document.getElementById('wait-visibility-label'),
+        waitRoomTitle: document.getElementById('wait-room-title'),
+        waitModeDesc: document.getElementById('wait-mode-desc'),
+        privateCodeBox: document.getElementById('private-code-box'),
+        waitCodeChars: document.getElementById('wait-code-chars'),
+        btnCopyCode: document.getElementById('btn-copy-code'),
+        waitPlayerCap: document.getElementById('wait-player-cap'),
+        thTeam: document.getElementById('th-team'),
+        waitRosterBody: document.getElementById('wait-roster-body'),
+        teamSwitchBar: document.getElementById('team-switch-bar'),
+        btnTeamAmber: document.getElementById('btn-team-amber'),
+        btnTeamCyan: document.getElementById('btn-team-cyan'),
+        btnLeaveRoom: document.getElementById('btn-leave-room'),
+        waitHintText: document.getElementById('wait-hint-text'),
+        btnStartMatch: document.getElementById('btn-start-match'),
+        hudMode: document.getElementById('hud-mode'),
+        hudScoreLabel: document.getElementById('hud-score-label'),
+        hudScoreVal: document.getElementById('hud-score-val'),
+        hudTimer: document.getElementById('hud-timer'),
+        hudHpText: document.getElementById('hud-hp-text'),
+        hudHpBar: document.getElementById('hud-hp-bar'),
+        hudDashText: document.getElementById('hud-dash-text'),
+        hudDashBar: document.getElementById('hud-dash-bar'),
+        btnToggleTouch: document.getElementById('btn-toggle-touch'),
+        btnExitMatch: document.getElementById('btn-exit-match'),
+        canvasStage: document.getElementById('canvas-stage'),
+        canvas: document.getElementById('arena-canvas'),
+        centerBanner: document.getElementById('center-banner'),
+        killFeed: document.getElementById('kill-feed'),
+        touchOverlay: document.getElementById('touch-overlay'),
+        touchMoveBase: document.getElementById('touch-move-base'),
+        touchMoveKnob: document.getElementById('touch-move-knob'),
+        touchAimBase: document.getElementById('touch-aim-base'),
+        touchAimKnob: document.getElementById('touch-aim-knob'),
+        touchDashBtn: document.getElementById('touch-dash-btn'),
+        sbModal: document.getElementById('scoreboard-modal'),
+        sbKicker: document.getElementById('sb-kicker'),
+        sbTitle: document.getElementById('sb-title'),
+        sbBody: document.getElementById('sb-body'),
+        btnSbMenu: document.getElementById('btn-sb-menu'),
+        sbWaitNote: document.getElementById('sb-wait-note'),
+        btnSbLobby: document.getElementById('btn-sb-lobby'),
+        toast: document.getElementById('toast-banner')
+      };
+
+      const ctx = els.canvas.getContext('2d');
+
+      const appState = {
+        view: 'menu', // 'menu' | 'waiting' | 'arena'
+        nickname: localStorage.getItem('vs_nickname') || randomNickname(),
+        selectedVisibility: 'public',
+        publicLobbies: new Map(), // roomId -> { roomId, name, mode, players, maxPlayers, status, lastSeen }
+        room: null, // { id, isHost, isPublic, mode, maxPlayers, hostId, phase }
+        roster: [], // [{ id, name, team, lastPing }]
+        hostHeartbeatTimer: null,
+        guestPingTimer: null,
+        joinRetryTimer: null,
+        joinTimeoutTimer: null,
+        roomLastStateAt: 0,
+        touchMode: 'auto', // 'auto' | 'on' | 'off'
+        touchDetected: false
+      };
+
+      els.inputNickname.value = appState.nickname;
+
+      function showToast(msg, duration = 2600) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('visible');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => els.toast.classList.remove('visible'), duration);
+      }
+
+      function switchView(next) {
+        appState.view = next;
+        els.viewMenu.classList.toggle('active', next === 'menu');
+        els.viewWaiting.classList.toggle('active', next === 'waiting');
+        els.viewArena.classList.toggle('active', next === 'arena');
+        if (next === 'arena') {
+          fitCanvas();
+          updateTouchOverlay();
+        }
+      }
+
+      function getCleanNickname() {
+        const raw = els.inputNickname.value.trim().slice(0, 16);
+        const val = raw || randomNickname();
+        els.inputNickname.value = val;
+        appState.nickname = val;
+        localStorage.setItem('vs_nickname', val);
+        return val;
+      }
+
+      /* =========================================================================
+         5. LOBBY DISCOVERY & ROOM LIFECYCLE
+         ========================================================================= */
+      function renderPublicLobbies() {
+        const now = Date.now();
+        for (const [id, item] of appState.publicLobbies.entries()) {
+          if (now - item.lastSeen > 6000) {
+            appState.publicLobbies.delete(id);
+          }
+        }
+
+        const list = Array.from(appState.publicLobbies.values()).sort((a, b) => b.lastSeen - a.lastSeen);
+        els.lobbyCountLabel.textContent = list.length + (list.length === 1 ? ' room open' : ' rooms open');
+
+        if (list.length === 0) {
+          els.publicLobbiesList.innerHTML =
+            '<div class="empty-state"><strong>No public lobbies active right now</strong><span>Create a public lobby on the left or join a private room by code.</span></div>';
+          return;
+        }
+
+        els.publicLobbiesList.innerHTML = '';
+        for (const lobby of list) {
+          const row = document.createElement('div');
+          row.className = 'lobby-row';
+
+          const info = document.createElement('div');
+          info.className = 'lobby-info';
+
+          const title = document.createElement('div');
+          title.className = 'lobby-name';
+          title.textContent = lobby.name + "'s Room";
+
+          const meta = document.createElement('div');
+          meta.className = 'lobby-meta tabular';
+          const modeLabel = (MODE_META[lobby.mode] && MODE_META[lobby.mode].short) || lobby.mode;
+          const statusLabel = lobby.status === 'playing' ? 'In Match' : 'Waiting';
+          meta.textContent = modeLabel + '  ·  ' + lobby.players + '/' + lobby.maxPlayers + ' players  ·  ' + statusLabel;
+
+          info.appendChild(title);
+          info.appendChild(meta);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = lobby.players >= lobby.maxPlayers ? 'btn-ghost' : 'btn-secondary';
+          btn.textContent = lobby.players >= lobby.maxPlayers ? 'Full' : 'Join';
+          btn.disabled = lobby.players >= lobby.maxPlayers;
+          btn.addEventListener('click', () => joinRoomById(lobby.roomId, true));
+
+          row.appendChild(info);
+          row.appendChild(btn);
+          els.publicLobbiesList.appendChild(row);
+        }
+      }
+
+      // Periodically prune stale public lobbies (> 6 seconds without heartbeat)
+      setInterval(() => {
+        if (appState.view === 'menu') {
+          renderPublicLobbies();
+        }
+      }, 1000);
+
+      function handleLobbyDiscoveryMsg(topic, rawMsg) {
+        let data;
+        try { data = JSON.parse(rawMsg); } catch (_) { return; }
+        if (!data || !data.roomId) return;
+        if (data.action === 'close') {
+          appState.publicLobbies.delete(data.roomId);
+          renderPublicLobbies();
+          return;
+        }
+        if (data.action === 'heartbeat') {
+          appState.publicLobbies.set(data.roomId, {
+            roomId: data.roomId,
+            name: String(data.name || 'Pilot').slice(0, 16),
+            mode: data.mode || 'ffa',
+            players: Number(data.players || 1),
+            maxPlayers: Number(data.maxPlayers || 6),
+            status: data.status || 'waiting',
+            lastSeen: Date.now()
+          });
+          renderPublicLobbies();
+        }
+      }
+
+      mqtt.subscribe(TOPIC_PREFIX + 'lobbies/+', handleLobbyDiscoveryMsg);
+
+      function renderWaitingRoom() {
+        const room = appState.room;
+        if (!room) return;
+        const meta = MODE_META[room.mode] || MODE_META.ffa;
+        els.waitVisLabel.textContent = room.isPublic ? 'Public Lobby' : 'Private Lobby';
+        els.waitRoomTitle.textContent = meta.title;
+        els.waitModeDesc.textContent = meta.desc;
+
+        if (!room.isPublic) {
+          els.privateCodeBox.style.display = 'flex';
+          els.waitCodeChars.textContent = room.id;
+        } else {
+          els.privateCodeBox.style.display = 'none';
+        }
+
+        els.waitPlayerCap.textContent = appState.roster.length + ' / ' + room.maxPlayers + ' players';
+        const isTdm = room.mode === 'tdm';
+        els.thTeam.style.display = isTdm ? '' : 'none';
+        els.teamSwitchBar.style.display = isTdm ? 'flex' : 'none';
+
+        const me = appState.roster.find(p => p.id === myId);
+        if (me && isTdm) {
+          els.btnTeamAmber.classList.toggle('selected', me.team === 'A');
+          els.btnTeamCyan.classList.toggle('selected', me.team === 'B');
+        }
+
+        els.waitRosterBody.innerHTML = '';
+        for (const p of appState.roster) {
+          const tr = document.createElement('tr');
+          const tdName = document.createElement('td');
+          const nameStrong = document.createElement('strong');
+          nameStrong.textContent = p.name;
+          tdName.appendChild(nameStrong);
+          if (p.id === room.hostId) {
+            const hl = document.createElement('span');
+            hl.className = 'roster-host-label';
+            hl.textContent = 'Host';
+            tdName.appendChild(hl);
+          }
+          if (p.id === myId) {
+            const yl = document.createElement('span');
+            yl.className = 'roster-you-label';
+            yl.textContent = '(You)';
+            tdName.appendChild(yl);
+          }
+
+          tr.appendChild(tdName);
+
+          if (isTdm) {
+            const tdTeam = document.createElement('td');
+            tdTeam.style.color = p.team === 'A' ? 'var(--accent-amber)' : 'var(--accent-cyan)';
+            tdTeam.style.fontWeight = '600';
+            tdTeam.textContent = p.team === 'A' ? 'Amber Squad' : 'Cyan Squad';
+            tr.appendChild(tdTeam);
+          }
+
+          const tdStatus = document.createElement('td');
+          tdStatus.style.textAlign = 'right';
+          tdStatus.style.color = 'var(--accent-emerald)';
+          tdStatus.textContent = 'Ready';
+          tr.appendChild(tdStatus);
+          els.waitRosterBody.appendChild(tr);
+        }
+
+        if (room.isHost) {
+          els.btnStartMatch.style.display = 'inline-flex';
+          els.waitHintText.textContent = appState.roster.length < 2
+            ? 'You can start solo to practice or wait for players'
+            : 'Ready to launch';
+        } else {
+          els.btnStartMatch.style.display = 'none';
+          els.waitHintText.textContent = 'Waiting for host to start...';
+        }
+      }
+
+      async function createLobby() {
+        if (!mqtt.connected) {
+          showToast('Still connecting to MQTT broker...');
+          return;
+        }
+        const nick = getCleanNickname();
+        const isPublic = appState.selectedVisibility === 'public';
+        const mode = els.selectMode.value;
+        const maxPlayers = parseInt(els.selectMax.value, 10) || 6;
+        const roomId = generateRoomCode();
+
+        els.btnCreateLobby.disabled = true;
+        els.btnCreateLobby.textContent = 'Creating...';
+
+        // Set MQTT Last Will for automatic close broadcast on unexpected disconnect
+        const willCfg = isPublic
+          ? {
+              topic: TOPIC_PREFIX + 'lobbies/' + roomId,
+              message: JSON.stringify({ action: 'close', roomId }),
+              retain: false
+            }
+          : {
+              topic: TOPIC_PREFIX + 'rooms/' + roomId + '/state',
+              message: JSON.stringify({ type: 'host_closed', roomId }),
+              retain: false
+            };
+
+        await mqtt.reconnectWithWill(willCfg);
+        els.btnCreateLobby.disabled = false;
+        els.btnCreateLobby.textContent = 'Create Lobby';
+
+        if (!mqtt.connected) {
+          showToast('Could not establish broker session. Try switching broker.');
+          return;
+        }
+
+        appState.room = {
+          id: roomId,
+          isHost: true,
+          isPublic,
+          mode,
+          maxPlayers,
+          hostId: myId,
+          phase: 'WAITING'
+        };
+        appState.roster = [{ id: myId, name: nick, team: 'A', lastPing: Date.now() }];
+        appState.roomLastStateAt = Date.now();
+
+        subscribeRoomTopics(roomId);
+        broadcastHostWaitingState();
+
+        if (isPublic) {
+          publishPublicHeartbeat();
+          appState.hostHeartbeatTimer = setInterval(publishPublicHeartbeat, 2000);
+        }
+
+        switchView('waiting');
+        renderWaitingRoom();
+      }
+
+      function publishPublicHeartbeat() {
+        const room = appState.room;
+        if (!room || !room.isHost || !room.isPublic) return;
+        const hostEntry = appState.roster.find(p => p.id === myId);
+        mqtt.publish(TOPIC_PREFIX + 'lobbies/' + room.id, {
+          action: 'heartbeat',
+          roomId: room.id,
+          name: hostEntry ? hostEntry.name : appState.nickname,
+          mode: room.mode,
+          players: appState.roster.length,
+          maxPlayers: room.maxPlayers,
+          status: room.phase === 'PLAYING' ? 'playing' : 'waiting',
+          ts: Date.now()
+        });
+      }
+
+      function broadcastHostWaitingState() {
+        const room = appState.room;
+        if (!room || !room.isHost) return;
+        mqtt.publish(TOPIC_PREFIX + 'rooms/' + room.id + '/state', {
+          type: 'waiting_state',
+          roomId: room.id,
+          hostId: myId,
+          mode: room.mode,
+          maxPlayers: room.maxPlayers,
+          isPublic: room.isPublic,
+          phase: room.phase,
+          roster: appState.roster.map(p => ({ id: p.id, name: p.name, team: p.team }))
+        });
+      }
+
+      function joinRoomById(code, fromPublicList) {
+        if (!mqtt.connected) {
+          showToast('Waiting for MQTT connection...');
+          return;
+        }
+        const roomId = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (roomId.length !== 5) {
+          showToast('Enter a valid 5-character room code');
+          return;
+        }
+
+        const nick = getCleanNickname();
+        cleanupRoomSession(false);
+
+        appState.room = {
+          id: roomId,
+          isHost: false,
+          isPublic: !!fromPublicList,
+          mode: 'ffa',
+          maxPlayers: 6,
+          hostId: '',
+          phase: 'JOINING'
+        };
+        appState.roomLastStateAt = Date.now();
+        subscribeRoomTopics(roomId);
+
+        const sendJoin = () => {
+          if (!appState.room || appState.room.id !== roomId) return;
+          mqtt.publish(TOPIC_PREFIX + 'rooms/' + roomId + '/input', {
+            type: 'join',
+            clientId: myId,
+            name: nick
+          });
+        };
+
+        sendJoin();
+        appState.joinRetryTimer = setInterval(sendJoin, 650);
+        showToast('Joining lobby ' + roomId + '...');
+
+        appState.joinTimeoutTimer = setTimeout(() => {
+          if (appState.room && appState.room.phase === 'JOINING') {
+            cleanupRoomSession(false);
+            switchView('menu');
+            showToast('No response from room ' + roomId + '. Check the code or broker.');
+          }
+        }, 6500);
+      }
+
+      function subscribeRoomTopics(roomId) {
+        if (appState.room && appState.room.isHost) {
+          mqtt.subscribe(TOPIC_PREFIX + 'rooms/' + roomId + '/input', onHostReceiveInput);
+        } else {
+          mqtt.subscribe(TOPIC_PREFIX + 'rooms/' + roomId + '/state', onGuestReceiveState);
+        }
+      }
+
+      function cleanupRoomSession(publishLeave) {
+        clearInterval(appState.hostHeartbeatTimer);
+        clearInterval(appState.guestPingTimer);
+        clearInterval(appState.joinRetryTimer);
+        clearTimeout(appState.joinTimeoutTimer);
+        appState.hostHeartbeatTimer = null;
+        appState.guestPingTimer = null;
+        appState.joinRetryTimer = null;
+        appState.joinTimeoutTimer = null;
+
+        const room = appState.room;
+        if (room) {
+          if (publishLeave) {
+            if (room.isHost) {
+              if (room.isPublic) {
+                mqtt.publish(TOPIC_PREFIX + 'lobbies/' + room.id, { action: 'close', roomId: room.id });
+              }
+              mqtt.publish(TOPIC_PREFIX + 'rooms/' + room.id + '/state', { type: 'host_closed', roomId: room.id });
+              // Clear Will by reconnecting cleanly without Will
+              setTimeout(() => {
+                if (!appState.room) mqtt.reconnectWithWill(null);
+              }, 120);
+            } else {
+              mqtt.publish(TOPIC_PREFIX + 'rooms/' + room.id + '/input', { type: 'leave', clientId: myId });
+            }
+          }
+          mqtt.unsubscribe(TOPIC_PREFIX + 'rooms/' + room.id + '/input', onHostReceiveInput);
+          mqtt.unsubscribe(TOPIC_PREFIX + 'rooms/' + room.id + '/state', onGuestReceiveState);
+        }
+
+        appState.room = null;
+        appState.roster = [];
+        stopGameLoops();
+        els.sbModal.classList.remove('visible');
+      }
+
+      function leaveToMenu() {
+        cleanupRoomSession(true);
+        switchView('menu');
+        renderPublicLobbies();
+      }
+
+      /* =========================================================================
+         6. ARENA ENGINE (HOST AUTHORITATIVE SIMULATION & GUEST INTERPOLATION)
+         ========================================================================= */
+      const sim = {
+        running: false,
+        rafId: null,
+        syncTimer: null,
+        lastTime: 0,
+        players: new Map(), // id -> player state
+        inputs: new Map(),  // id -> { mx, my, aim, fire, dash }
+        projectiles: [],
+        pickups: [],
+        particles: [],
+        killFeed: [],
+        pendingEvents: [],
+        nextProjId: 1,
+        nextPickupId: 1,
+        pickupSpawnTimer: 3,
+        matchTimer: 120,
+        roundNum: 1,
+        roundCooldown: 0,
+        storm: { x: ARENA_W / 2, y: ARENA_H / 2, radius: 780 },
+        teamScores: { A: 0, B: 0 },
+        roundWins: new Map(), // id -> wins (Sudden Death)
+        bannerText: '',
+        bannerUntil: 0,
+        // Guest interpolation snapshots
+        snapPrev: null,
+        snapCurr: null,
+        snapPrevAt: 0,
+        snapCurrAt: 0,
+        seenEventIds: new Set()
+      };
+
+      const localInput = {
+        keys: new Set(),
+        mx: 0,
+        my: 0,
+        aim: 0,
+        mouseX: ARENA_W / 2,
+        mouseY: ARENA_H / 2,
+        mouseDown: false,
+        dashQueued: false,
+        lastSentAt: 0,
+        seq: 0,
+        touchMove: { active: false, id: null, dx: 0, dy: 0 },
+        touchAim: { active: false, id: null, dx: 0, dy: 0, firing: false }
+      };
+
+      function pickSpawn(playerIdx, team, mode) {
+        if (mode === 'tdm') {
+          const pool = team === 'B' ? SPAWN_TEAM_B : SPAWN_TEAM_A;
+          return pool[playerIdx % pool.length];
+        }
+        return SPAWN_POINTS_FFA[playerIdx % SPAWN_POINTS_FFA.length];
+      }
+
+      function initHostMatch() {
+        const room = appState.room;
+        if (!room || !room.isHost) return;
+        const meta = MODE_META[room.mode] || MODE_META.ffa;
+
+        room.phase = 'PLAYING';
+        sim.players.clear();
+        sim.inputs.clear();
+        sim.projectiles = [];
+        sim.pickups = [];
+        sim.particles = [];
+        sim.killFeed = [];
+        sim.pendingEvents = [];
+        sim.roundWins.clear();
+        sim.teamScores = { A: 0, B: 0 };
+        sim.roundNum = 1;
+        sim.roundCooldown = 0;
+        sim.matchTimer = meta.duration;
+        sim.pickupSpawnTimer = 2.0;
+        sim.storm = { x: ARENA_W / 2, y: ARENA_H / 2, radius: 780 };
+        sim.bannerText = room.mode === 'sudden' ? 'Round 1 — Survive the Storm' : meta.title;
+        sim.bannerUntil = Date.now() + 2600;
+
+        appState.roster.forEach((r, idx) => {
+          const sp = pickSpawn(idx, r.team, room.mode);
+          sim.roundWins.set(r.id, 0);
+          sim.players.set(r.id, {
+            id: r.id,
+            name: r.name,
+            team: r.team,
+            x: sp.x,
+            y: sp.y,
+            vx: 0,
+            vy: 0,
+            angle: r.team === 'B' ? Math.PI : 0,
+            hp: 100,
+            shield: 0,
+            alive: true,
+            respawnTimer: 0,
+            spawnShield: 1.5,
+            dashTimer: 0,
+            dashCd: 0,
+            dashDx: 1,
+            dashDy: 0,
+            fireCd: 0,
+            overdrive: 0,
+            kills: 0,
+            deaths: 0,
+            score: 0
+          });
+          sim.inputs.set(r.id, { mx: 0, my: 0, aim: 0, fire: false, dash: false });
+        });
+
+        spawnPickup();
+        spawnPickup();
+        publishPublicHeartbeat();
+        startGameLoops();
+        broadcastHostGameState();
+        switchView('arena');
+        els.sbModal.classList.remove('visible');
+      }
+
+      function spawnPickup() {
+        if (sim.pickups.length >= 4) return;
+        const available = PICKUP_PADS.filter(pad =>
+          !sim.pickups.some(pk => distSq(pk.x, pk.y, pad.x, pad.y) < 900)
+        );
+        if (available.length === 0) return;
+        const pad = available[Math.floor(Math.random() * available.length)];
+        const types = ['medkit', 'shield', 'overdrive'];
+        const kind = types[Math.floor(Math.random() * types.length)];
+        sim.pickups.push({
+          id: sim.nextPickupId++,
+          x: pad.x,
+          y: pad.y,
+          kind
+        });
+      }
+
+      function addParticleBurst(x, y, color, count, speed) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const s = (0.3 + Math.random() * 0.7) * speed;
+          sim.particles.push({
+            x, y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            life: 0.25 + Math.random() * 0.25,
+            maxLife: 0.5,
+            color,
+            size: 2 + Math.random() * 3
+          });
+        }
+      }
+
+      function pushHostEvent(kind, text) {
+        const ev = { id: Math.random().toString(36).slice(2, 9), kind, text };
+        sim.pendingEvents.push(ev);
+        if (sim.pendingEvents.length > 10) sim.pendingEvents.shift();
+        handleGameEvent(ev);
+      }
+
+      function handleGameEvent(ev) {
+        if (sim.seenEventIds.has(ev.id)) return;
+        sim.seenEventIds.add(ev.id);
+        if (sim.seenEventIds.size > 80) {
+          const first = sim.seenEventIds.values().next().value;
+          sim.seenEventIds.delete(first);
+        }
+        if (ev.kind === 'shoot') SoundFX.shoot();
+        else if (ev.kind === 'hit') SoundFX.hit();
+        else if (ev.kind === 'dash') SoundFX.dash();
+        else if (ev.kind === 'pickup') SoundFX.pickup();
+        else if (ev.kind === 'elim') {
+          SoundFX.elim();
+          if (ev.text) {
+            sim.killFeed.unshift({ text: ev.text, at: Date.now() });
+            if (sim.killFeed.length > 4) sim.killFeed.pop();
+            renderKillFeed();
+          }
+        } else if (ev.kind === 'banner') {
+          sim.bannerText = ev.text;
+          sim.bannerUntil = Date.now() + 2600;
+        } else if (ev.kind === 'win') {
+          SoundFX.win();
+        }
+      }
+
+      function renderKillFeed() {
+        const now = Date.now();
+        sim.killFeed = sim.killFeed.filter(k => now - k.at < 5000);
+        els.killFeed.innerHTML = '';
+        for (const item of sim.killFeed) {
+          const div = document.createElement('div');
+          div.className = 'kill-item';
+          div.textContent = item.text;
+          els.killFeed.appendChild(div);
+        }
+      }
+
+      function startSuddenDeathNextRound() {
+        sim.roundNum++;
+        sim.matchTimer = MODE_META.sudden.duration;
+        sim.storm = {
+          x: ARENA_W / 2 + (Math.random() - 0.5) * 180,
+          y: ARENA_H / 2 + (Math.random() - 0.5) * 120,
+          radius: 780
+        };
+        sim.projectiles = [];
+        sim.pickups = [];
+        let idx = 0;
+        for (const p of sim.players.values()) {
+          const sp = pickSpawn(idx++, p.team, 'ffa');
+          p.x = sp.x;
+          p.y = sp.y;
+          p.vx = 0;
+          p.vy = 0;
+          p.hp = 100;
+          p.shield = 0;
+          p.alive = true;
+          p.respawnTimer = 0;
+          p.spawnShield = 1.5;
+          p.dashTimer = 0;
+          p.dashCd = 0;
+          p.overdrive = 0;
+        }
+        spawnPickup();
+        spawnPickup();
+        pushHostEvent('banner', 'Round ' + sim.roundNum + ' — Storm Closing');
+      }
+
+      function stepHostSimulation(dt) {
+        const room = appState.room;
+        if (!room || !room.isHost || room.phase !== 'PLAYING') return;
+
+        // Prune silent guests after 8s
+        const now = Date.now();
+        for (let i = appState.roster.length - 1; i >= 0; i--) {
+          const r = appState.roster[i];
+          if (r.id !== myId && now - r.lastPing > 8500) {
+            appState.roster.splice(i, 1);
+            sim.players.delete(r.id);
+            sim.inputs.delete(r.id);
+          }
+        }
+
+        // Update host's own input
+        computeLocalInput();
+        sim.inputs.set(myId, {
+          mx: localInput.mx,
+          my: localInput.my,
+          aim: localInput.aim,
+          fire: localInput.mouseDown || localInput.keys.has('Space') || localInput.touchAim.firing,
+          dash: localInput.dashQueued
+        });
+        localInput.dashQueued = false;
+
+        // Handle round cooldown in Sudden Death
+        if (sim.roundCooldown > 0) {
+          sim.roundCooldown -= dt;
+          if (sim.roundCooldown <= 0) {
+            startSuddenDeathNextRound();
+          }
+          return;
+        }
+
+        // Match clock & Storm radius
+        sim.matchTimer = Math.max(0, sim.matchTimer - dt);
+        if (room.mode === 'sudden') {
+          const elapsed = MODE_META.sudden.duration - sim.matchTimer;
+          if (elapsed > 3) {
+            const prog = clamp((elapsed - 3) / 42, 0, 1);
+            sim.storm.radius = 780 - prog * 695; // shrinks down to 85
+          }
+        } else {
+          const total = MODE_META[room.mode].duration;
+          const elapsed = total - sim.matchTimer;
+          if (elapsed > total - 45) {
+            const prog = clamp((elapsed - (total - 45)) / 45, 0, 1);
+            sim.storm.radius = 780 - prog * 450; // shrinks to 330 late game
+          }
+        }
+
+        // Pickups spawn cadence
+        sim.pickupSpawnTimer -= dt;
+        if (sim.pickupSpawnTimer <= 0) {
+          sim.pickupSpawnTimer = 6.5;
+          spawnPickup();
+        }
+
+        // Step Players
+        let idx = 0;
+        for (const p of sim.players.values()) {
+          idx++;
+          if (!p.alive) {
+            if (room.mode !== 'sudden') {
+              p.respawnTimer -= dt;
+              if (p.respawnTimer <= 0) {
+                const sp = pickSpawn(idx + Math.floor(Math.random() * 4), p.team, room.mode);
+                p.x = sp.x;
+                p.y = sp.y;
+                p.vx = 0;
+                p.vy = 0;
+                p.hp = 100;
+                p.shield = 0;
+                p.alive = true;
+                p.spawnShield = 1.6;
+                p.overdrive = 0;
+              }
+            }
+            continue;
+          }
+
+          if (p.spawnShield > 0) p.spawnShield = Math.max(0, p.spawnShield - dt);
+          if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+          if (p.fireCd > 0) p.fireCd = Math.max(0, p.fireCd - dt);
+          if (p.overdrive > 0) p.overdrive = Math.max(0, p.overdrive - dt);
+
+          const inp = sim.inputs.get(p.id) || { mx: 0, my: 0, aim: p.angle, fire: false, dash: false };
+          p.angle = inp.aim;
+
+          // Dash trigger
+          if (inp.dash && p.dashCd <= 0 && p.dashTimer <= 0) {
+            inp.dash = false;
+            p.dashTimer = 0.18;
+            p.dashCd = 2.4;
+            const len = Math.hypot(inp.mx, inp.my);
+            if (len > 0.15) {
+              p.dashDx = inp.mx / len;
+              p.dashDy = inp.my / len;
+            } else {
+              p.dashDx = Math.cos(p.angle);
+              p.dashDy = Math.sin(p.angle);
+            }
+            addParticleBurst(p.x, p.y, '#f59e0b', 8, 170);
+            pushHostEvent('dash');
+          }
+
+          if (p.dashTimer > 0) {
+            p.dashTimer -= dt;
+            p.vx = p.dashDx * 680;
+            p.vy = p.dashDy * 680;
+          } else {
+            const len = Math.hypot(inp.mx, inp.my);
+            const speed = p.overdrive > 0 ? 285 : 240;
+            const tx = len > 0.05 ? (inp.mx / Math.max(1, len)) * speed : 0;
+            const ty = len > 0.05 ? (inp.my / Math.max(1, len)) * speed : 0;
+            p.vx += (tx - p.vx) * Math.min(1, dt * 16);
+            p.vy += (ty - p.vy) * Math.min(1, dt * 16);
+          }
+
+          p.x = clamp(p.x + p.vx * dt, PLAYER_R, ARENA_W - PLAYER_R);
+          p.y = clamp(p.y + p.vy * dt, PLAYER_R, ARENA_H - PLAYER_R);
+
+          for (const rect of OBSTACLES) {
+            resolveCircleRect(p, PLAYER_R, rect);
+          }
+
+          // Fire weapon
+          if (inp.fire && p.fireCd <= 0) {
+            p.fireCd = p.overdrive > 0 ? 0.12 : 0.22;
+            const spd = p.overdrive > 0 ? 820 : 660;
+            const dmg = p.overdrive > 0 ? 26 : 22;
+            const muzzleX = p.x + Math.cos(p.angle) * (PLAYER_R + 8);
+            const muzzleY = p.y + Math.sin(p.angle) * (PLAYER_R + 8);
+            sim.projectiles.push({
+              id: sim.nextProjId++,
+              ownerId: p.id,
+              team: p.team,
+              x: muzzleX,
+              y: muzzleY,
+              vx: Math.cos(p.angle) * spd,
+              vy: Math.sin(p.angle) * spd,
+              dmg,
+              life: 1.5,
+              color: room.mode === 'tdm' ? (p.team === 'A' ? '#f59e0b' : '#38bdf8') : '#fbbf24'
+            });
+            if (p.id === myId) SoundFX.shoot();
+          }
+
+          // Pickup collision
+          for (let k = sim.pickups.length - 1; k >= 0; k--) {
+            const pk = sim.pickups[k];
+            if (distSq(p.x, p.y, pk.x, pk.y) < (PLAYER_R + 16) * (PLAYER_R + 16)) {
+              if (pk.kind === 'medkit') p.hp = Math.min(100, p.hp + 35);
+              else if (pk.kind === 'shield') p.shield = Math.min(60, p.shield + 40);
+              else if (pk.kind === 'overdrive') p.overdrive = 6.5;
+              addParticleBurst(pk.x, pk.y, pk.kind === 'shield' ? '#38bdf8' : pk.kind === 'medkit' ? '#10b981' : '#f59e0b', 10, 140);
+              sim.pickups.splice(k, 1);
+              pushHostEvent('pickup');
+            }
+          }
+
+          // Storm damage
+          const distFromStorm = Math.hypot(p.x - sim.storm.x, p.y - sim.storm.y);
+          if (distFromStorm > sim.storm.radius && p.spawnShield <= 0) {
+            const stormDps = room.mode === 'sudden' ? 18 : 12;
+            p.hp -= stormDps * dt;
+            if (p.hp <= 0) {
+              eliminatePlayer(p, null, 'storm');
+            }
+          }
+        }
+
+        // Step Projectiles
+        for (let i = sim.projectiles.length - 1; i >= 0; i--) {
+          const pr = sim.projectiles[i];
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          pr.life -= dt;
+
+          let remove = pr.life <= 0 || pr.x < 0 || pr.x > ARENA_W || pr.y < 0 || pr.y > ARENA_H;
+          if (!remove) {
+            for (const rect of OBSTACLES) {
+              if (circleRectCollide(pr.x, pr.y, 4, rect)) {
+                addParticleBurst(pr.x, pr.y, '#94a3b8', 4, 110);
+                remove = true;
+                break;
+              }
+            }
+          }
+
+          if (!remove) {
+            for (const target of sim.players.values()) {
+              if (!target.alive || target.id === pr.ownerId) continue;
+              if (room.mode === 'tdm' && target.team === pr.team) continue;
+              if (target.dashTimer > 0 || target.spawnShield > 0) continue;
+
+              if (distSq(pr.x, pr.y, target.x, target.y) <= (PLAYER_R + 5) * (PLAYER_R + 5)) {
+                let remaining = pr.dmg;
+                if (target.shield > 0) {
+                  const absorbed = Math.min(target.shield, remaining);
+                  target.shield -= absorbed;
+                  remaining -= absorbed;
+                }
+                target.hp -= remaining;
+                target.vx += (pr.vx / 660) * 110;
+                target.vy += (pr.vy / 660) * 110;
+                addParticleBurst(pr.x, pr.y, target.shield > 0 ? '#38bdf8' : '#ef4444', 6, 140);
+                pushHostEvent('hit');
+                remove = true;
+
+                if (target.hp <= 0) {
+                  const killer = sim.players.get(pr.ownerId) || null;
+                  eliminatePlayer(target, killer, 'blaster');
+                }
+                break;
+              }
+            }
+          }
+
+          if (remove) {
+            sim.projectiles.splice(i, 1);
+          }
+        }
+
+        // Check Win / Round End Conditions
+        checkMatchWinConditions();
+      }
+
+      function eliminatePlayer(victim, killer, cause) {
+        if (!victim.alive) return;
+        victim.alive = false;
+        victim.hp = 0;
+        victim.shield = 0;
+        victim.deaths++;
+        victim.respawnTimer = 2.5;
+        addParticleBurst(victim.x, victim.y, '#ef4444', 18, 220);
+
+        if (killer && killer.id !== victim.id) {
+          killer.kills++;
+          if (appState.room.mode === 'ffa') {
+            killer.score = killer.kills;
+          } else if (appState.room.mode === 'tdm') {
+            killer.score = killer.kills;
+            sim.teamScores[killer.team] = (sim.teamScores[killer.team] || 0) + 1;
+          }
+          pushHostEvent('elim', killer.name + ' eliminated ' + victim.name);
+        } else {
+          pushHostEvent('elim', victim.name + (cause === 'storm' ? ' lost to the storm' : ' was eliminated'));
+        }
+      }
+
+      function checkMatchWinConditions() {
+        const room = appState.room;
+        if (!room || room.phase !== 'PLAYING') return;
+
+        if (room.mode === 'ffa') {
+          let top = null;
+          for (const p of sim.players.values()) {
+            if (!top || p.kills > top.kills) top = p;
+          }
+          if ((top && top.kills >= MODE_META.ffa.target) || sim.matchTimer <= 0) {
+            finishHostMatch(top ? top.name + ' Wins Bounty' : 'Match Complete');
+          }
+        } else if (room.mode === 'tdm') {
+          const a = sim.teamScores.A || 0;
+          const b = sim.teamScores.B || 0;
+          if (a >= MODE_META.tdm.target || b >= MODE_META.tdm.target || sim.matchTimer <= 0) {
+            const msg = a > b ? 'Amber Squad Wins' : b > a ? 'Cyan Squad Wins' : 'Squad Draw';
+            finishHostMatch(msg);
+          }
+        } else if (room.mode === 'sudden') {
+          const aliveList = Array.from(sim.players.values()).filter(p => p.alive);
+          const totalPlayers = sim.players.size;
+          const soloDone = totalPlayers === 1 && aliveList.length === 0;
+          const multiDone = totalPlayers > 1 && aliveList.length <= 1;
+
+          if (soloDone || multiDone || sim.matchTimer <= 0) {
+            const winner = aliveList[0] || null;
+            if (winner && totalPlayers > 1) {
+              const prev = sim.roundWins.get(winner.id) || 0;
+              const nextWins = prev + 1;
+              sim.roundWins.set(winner.id, nextWins);
+              winner.score = nextWins;
+              if (nextWins >= MODE_META.sudden.target) {
+                finishHostMatch(winner.name + ' Wins Sudden Death');
+                return;
+              }
+              pushHostEvent('banner', winner.name + ' wins Round ' + sim.roundNum);
+            } else if (soloDone) {
+              finishHostMatch('Storm Practice Ended');
+              return;
+            } else {
+              pushHostEvent('banner', 'Round ' + sim.roundNum + ' Draw');
+            }
+            sim.roundCooldown = 2.6;
+          }
+        }
+      }
+
+      function finishHostMatch(headline) {
+        const room = appState.room;
+        if (!room) return;
+        room.phase = 'FINISHED';
+        pushHostEvent('win', headline);
+        publishPublicHeartbeat();
+        broadcastHostGameState(headline);
+        showScoreboard(headline);
+      }
+
+      function buildStateSnapshot(winHeadline) {
+        const room = appState.room;
+        const playersArr = [];
+        for (const p of sim.players.values()) {
+          playersArr.push({
+            id: p.id,
+            name: p.name,
+            team: p.team,
+            x: Math.round(p.x * 10) / 10,
+            y: Math.round(p.y * 10) / 10,
+            angle: Math.round(p.angle * 100) / 100,
+            hp: Math.max(0, Math.round(p.hp)),
+            shield: Math.max(0, Math.round(p.shield)),
+            alive: p.alive,
+            dashCd: Math.round(p.dashCd * 10) / 10,
+            dashActive: p.dashTimer > 0,
+            spawnShield: p.spawnShield > 0,
+            overdrive: p.overdrive > 0,
+            kills: p.kills,
+            deaths: p.deaths,
+            score: p.score
+          });
+        }
+        return {
+          type: 'game_state',
+          roomId: room.id,
+          hostId: myId,
+          phase: room.phase,
+          mode: room.mode,
+          maxPlayers: room.maxPlayers,
+          timer: Math.ceil(sim.matchTimer),
+          round: sim.roundNum,
+          teamScores: sim.teamScores,
+          storm: {
+            x: Math.round(sim.storm.x),
+            y: Math.round(sim.storm.y),
+            radius: Math.round(sim.storm.radius)
+          },
+          players: playersArr,
+          projectiles: sim.projectiles.map(pr => ({
+            id: pr.id,
+            x: Math.round(pr.x),
+            y: Math.round(pr.y),
+            vx: Math.round(pr.vx),
+            vy: Math.round(pr.vy),
+            c: pr.color
+          })),
+          pickups: sim.pickups,
+          events: sim.pendingEvents,
+          winHeadline: winHeadline || ''
+        };
+      }
+
+      function broadcastHostGameState(winHeadline) {
+        const room = appState.room;
+        if (!room || !room.isHost) return;
+        const snap = buildStateSnapshot(winHeadline);
+        mqtt.publish(TOPIC_PREFIX + 'rooms/' + room.id + '/state', snap);
+        sim.pendingEvents = [];
+      }
+
+      /* =========================================================================
+         7. MESSAGE HANDLERS (HOST INPUT & GUEST STATE)
+         ========================================================================= */
+      function onHostReceiveInput(topic, rawMsg) {
+        const room = appState.room;
+        if (!room || !room.isHost) return;
+        let msg;
+        try { msg = JSON.parse(rawMsg); } catch (_) { return; }
+        if (!msg || !msg.clientId || msg.clientId === myId) return;
+
+        if (msg.type === 'join') {
+          const existing = appState.roster.find(p => p.id === msg.clientId);
+          if (!existing) {
+            if (appState.roster.length >= room.maxPlayers) {
+              mqtt.publish(TOPIC_PREFIX + 'rooms/' + room.id + '/state', {
+                type: 'rejected',
+                targetId: msg.clientId,
+                reason: 'Lobby is full (' + room.maxPlayers + '/' + room.maxPlayers + ')'
+              });
+              return;
+            }
+            const countA = appState.roster.filter(p => p.team === 'A').length;
+            const countB = appState.roster.filter(p => p.team === 'B').length;
+            const team = countA <= countB ? 'A' : 'B';
+            const cleanName = String(msg.name || 'Pilot').slice(0, 16);
+            appState.roster.push({ id: msg.clientId, name: cleanName, team, lastPing: Date.now() });
+
+            // Late-join during match
+            if (room.phase === 'PLAYING') {
+              const sp = pickSpawn(appState.roster.length, team, room.mode);
+              sim.roundWins.set(msg.clientId, 0);
+              sim.players.set(msg.clientId, {
+                id: msg.clientId,
+                name: cleanName,
+                team,
+                x: sp.x,
+                y: sp.y,
+                vx: 0,
+                vy: 0,
+                angle: 0,
+                hp: 100,
+                shield: 0,
+                alive: room.mode !== 'sudden',
+                respawnTimer: 0,
+                spawnShield: 1.5,
+                dashTimer: 0,
+                dashCd: 0,
+                dashDx: 1,
+                dashDy: 0,
+                fireCd: 0,
+                overdrive: 0,
+                kills: 0,
+                deaths: 0,
+                score: 0
+              });
+              sim.inputs.set(msg.clientId, { mx: 0, my: 0, aim: 0, fire: false, dash: false });
+            }
+            if (room.isPublic) publishPublicHeartbeat();
+          } else {
+            existing.lastPing = Date.now();
+          }
+          if (room.phase === 'WAITING') {
+            broadcastHostWaitingState();
+            renderWaitingRoom();
+          }
+        } else if (msg.type === 'leave') {
+          appState.roster = appState.roster.filter(p => p.id !== msg.clientId);
+          sim.players.delete(msg.clientId);
+          sim.inputs.delete(msg.clientId);
+          if (room.isPublic) publishPublicHeartbeat();
+          if (room.phase === 'WAITING') {
+            broadcastHostWaitingState();
+            renderWaitingRoom();
+          }
+        } else if (msg.type === 'team') {
+          const entry = appState.roster.find(p => p.id === msg.clientId);
+          if (entry && (msg.team === 'A' || msg.team === 'B')) {
+            entry.team = msg.team;
+            entry.lastPing = Date.now();
+            broadcastHostWaitingState();
+            renderWaitingRoom();
+          }
+        } else if (msg.type === 'ping') {
+          const entry = appState.roster.find(p => p.id === msg.clientId);
+          if (entry) entry.lastPing = Date.now();
+        } else if (msg.type === 'input') {
+          const entry = appState.roster.find(p => p.id === msg.clientId);
+          if (entry) entry.lastPing = Date.now();
+          const prev = sim.inputs.get(msg.clientId);
+          sim.inputs.set(msg.clientId, {
+            mx: clamp(Number(msg.mx) || 0, -1, 1),
+            my: clamp(Number(msg.my) || 0, -1, 1),
+            aim: Number(msg.aim) || 0,
+            fire: !!msg.fire,
+            dash: (prev && prev.dash) || !!msg.dash
+          });
+        }
+      }
+
+      function onGuestReceiveState(topic, rawMsg) {
+        const room = appState.room;
+        if (!room || room.isHost) return;
+        let msg;
+        try { msg = JSON.parse(rawMsg); } catch (_) { return; }
+        if (!msg) return;
+
+        if (msg.type === 'rejected' && msg.targetId === myId) {
+          cleanupRoomSession(false);
+          switchView('menu');
+          showToast(msg.reason || 'Unable to join lobby');
+          return;
+        }
+
+        if (msg.type === 'host_closed') {
+          cleanupRoomSession(false);
+          switchView('menu');
+          showToast('Host closed the lobby');
+          return;
+        }
+
+        appState.roomLastStateAt = Date.now();
+
+        if (msg.type === 'waiting_state') {
+          room.hostId = msg.hostId;
+          room.mode = msg.mode;
+          room.maxPlayers = msg.maxPlayers;
+          room.isPublic = msg.isPublic;
+          room.phase = 'WAITING';
+          appState.roster = (msg.roster || []).map(p => ({ ...p, lastPing: Date.now() }));
+
+          const amInRoster = appState.roster.some(p => p.id === myId);
+          if (amInRoster) {
+            clearInterval(appState.joinRetryTimer);
+            clearTimeout(appState.joinTimeoutTimer);
+            if (!appState.guestPingTimer) {
+              appState.guestPingTimer = setInterval(() => {
+                if (appState.room) {
+                  mqtt.publish(TOPIC_PREFIX + 'rooms/' + appState.room.id + '/input', { type: 'ping', clientId: myId });
+                }
+              }, 2000);
+            }
+            els.sbModal.classList.remove('visible');
+            if (appState.view !== 'waiting') switchView('waiting');
+            renderWaitingRoom();
+          }
+        } else if (msg.type === 'game_state') {
+          clearInterval(appState.joinRetryTimer);
+          clearTimeout(appState.joinTimeoutTimer);
+          room.hostId = msg.hostId;
+          room.mode = msg.mode;
+          room.maxPlayers = msg.maxPlayers;
+          room.phase = msg.phase;
+
+          sim.snapPrev = sim.snapCurr || msg;
+          sim.snapPrevAt = sim.snapCurrAt || performance.now();
+          sim.snapCurr = msg;
+          sim.snapCurrAt = performance.now();
+
+          sim.matchTimer = msg.timer;
+          sim.roundNum = msg.round;
+          sim.teamScores = msg.teamScores || { A: 0, B: 0 };
+          sim.storm = msg.storm || sim.storm;
+          sim.pickups = msg.pickups || [];
+
+          if (Array.isArray(msg.events)) {
+            for (const ev of msg.events) handleGameEvent(ev);
+          }
+
+          if (msg.phase === 'PLAYING') {
+            if (appState.view !== 'arena') {
+              els.sbModal.classList.remove('visible');
+              startGameLoops();
+              switchView('arena');
+            }
+          } else if (msg.phase === 'FINISHED') {
+            if (appState.view !== 'arena') {
+              startGameLoops();
+              switchView('arena');
+            }
+            showScoreboard(msg.winHeadline || 'Match Complete');
+          }
+        }
+      }
+
+      // Check for host timeout on guest side
+      setInterval(() => {
+        const room = appState.room;
+        if (room && !room.isHost && room.phase !== 'JOINING') {
+          if (Date.now() - appState.roomLastStateAt > 7000) {
+            cleanupRoomSession(false);
+            switchView('menu');
+            showToast('Host disconnected');
+          }
+        }
+      }, 2000);
+
+      /* =========================================================================
+         8. GAME LOOPS, HUD, RENDERER & INPUT
+         ========================================================================= */
+      function startGameLoops() {
+        stopGameLoops();
+        sim.running = true;
+        sim.lastTime = performance.now();
+
+        const loop = (now) => {
+          if (!sim.running) return;
+          const dt = Math.min(0.05, Math.max(0.001, (now - sim.lastTime) / 1000));
+          sim.lastTime = now;
+
+          if (appState.room && appState.room.isHost) {
+            stepHostSimulation(dt);
+          } else {
+            stepGuestClient(dt);
+          }
+          stepParticles(dt);
+          renderArena(now);
+          updateHud();
+
+          sim.rafId = requestAnimationFrame(loop);
+        };
+        sim.rafId = requestAnimationFrame(loop);
+
+        if (appState.room && appState.room.isHost) {
+          sim.syncTimer = setInterval(() => {
+            if (appState.room && appState.room.phase === 'PLAYING') {
+              broadcastHostGameState();
+            }
+          }, 55); // ~18 updates/sec
+        }
+      }
+
+      function stopGameLoops() {
+        sim.running = false;
+        if (sim.rafId) cancelAnimationFrame(sim.rafId);
+        clearInterval(sim.syncTimer);
+        sim.rafId = null;
+        sim.syncTimer = null;
+        sim.snapPrev = null;
+        sim.snapCurr = null;
+      }
+
+      function stepParticles(dt) {
+        for (let i = sim.particles.length - 1; i >= 0; i--) {
+          const pt = sim.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) sim.particles.splice(i, 1);
+        }
+      }
+
+      function stepGuestClient(dt) {
+        const room = appState.room;
+        if (!room || room.isHost || room.phase !== 'PLAYING') return;
+        computeLocalInput();
+
+        const fire = localInput.mouseDown || localInput.keys.has('Space') || localInput.touchAim.firing;
+        const dash = localInput.dashQueued;
+        const now = performance.now();
+
+        if (dash || now - localInput.lastSentAt >= 40) {
+          localInput.lastSentAt = now;
+          localInput.dashQueued = false;
+          mqtt.publish(TOPIC_PREFIX + 'rooms/' + room.id + '/input', {
+            type: 'input',
+            clientId: myId,
+            seq: ++localInput.seq,
+            mx: Math.round(localInput.mx * 100) / 100,
+            my: Math.round(localInput.my * 100) / 100,
+            aim: Math.round(localInput.aim * 100) / 100,
+            fire,
+            dash
+          });
+        }
+      }
+
+      let lastMyRenderPos = null;
+
+      function getRenderPlayers(now) {
+        if (appState.room && appState.room.isHost) {
+          const list = Array.from(sim.players.values());
+          const me = list.find(p => p.id === myId);
+          if (me) lastMyRenderPos = { x: me.x, y: me.y };
+          return list;
+        }
+        const curr = sim.snapCurr;
+        if (!curr || !Array.isArray(curr.players)) return [];
+        const prev = sim.snapPrev || curr;
+        const span = Math.max(20, sim.snapCurrAt - sim.snapPrevAt);
+        const alpha = clamp((now - sim.snapCurrAt) / span, 0, 1.15);
+
+        return curr.players.map(cp => {
+          const pp = (prev.players || []).find(p => p.id === cp.id) || cp;
+          const x = pp.x + (cp.x - pp.x) * alpha;
+          const y = pp.y + (cp.y - pp.y) * alpha;
+          if (cp.id === myId) lastMyRenderPos = { x, y };
+          return {
+            ...cp,
+            x,
+            y,
+            angle: cp.id === myId ? localInput.aim : cp.angle
+          };
+        });
+      }
+
+      function getRenderProjectiles(now) {
+        if (appState.room && appState.room.isHost) {
+          return sim.projectiles;
+        }
+        const curr = sim.snapCurr;
+        if (!curr || !Array.isArray(curr.projectiles)) return [];
+        const elapsedSec = clamp((now - sim.snapCurrAt) / 1000, 0, 0.12);
+        return curr.projectiles.map(pr => ({
+          ...pr,
+          x: pr.x + pr.vx * elapsedSec,
+          y: pr.y + pr.vy * elapsedSec,
+          color: pr.c
+        }));
+      }
+
+      function renderArena(now) {
+        ctx.clearRect(0, 0, ARENA_W, ARENA_H);
+
+        // Tactical Grid Background
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let gx = 60; gx < ARENA_W; gx += 60) {
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, ARENA_H);
+        }
+        for (let gy = 60; gy < ARENA_H; gy += 60) {
+          ctx.moveTo(0, gy);
+          ctx.lineTo(ARENA_W, gy);
+        }
+        ctx.stroke();
+
+        // Pickup Spawn Pads
+        for (const pad of PICKUP_PADS) {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(pad.x, pad.y, 18, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Obstacles (Tactical Cover)
+        for (const r of OBSTACLES) {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(r.x, r.y, r.w, r.h);
+          ctx.strokeStyle = '#3b4c6b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+        }
+
+        // Pickups
+        for (const pk of sim.pickups) {
+          const pulse = 1 + Math.sin(now * 0.006) * 0.08;
+          ctx.save();
+          ctx.translate(pk.x, pk.y);
+          ctx.scale(pulse, pulse);
+          if (pk.kind === 'medkit') {
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#10b981';
+            ctx.fillRect(-7, -2.5, 14, 5);
+            ctx.fillRect(-2.5, -7, 5, 14);
+          } else if (pk.kind === 'shield') {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let s = 0; s < 6; s++) {
+              const a = (s * Math.PI) / 3 - Math.PI / 6;
+              const px = Math.cos(a) * 14;
+              const py = Math.sin(a) * 14;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, -14);
+            ctx.lineTo(12, 0);
+            ctx.lineTo(0, 14);
+            ctx.lineTo(-12, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Particles
+        for (const pt of sim.particles) {
+          ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Projectiles
+        const projectiles = getRenderProjectiles(now);
+        for (const pr of projectiles) {
+          ctx.fillStyle = pr.color || '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Players
+        const players = getRenderPlayers(now);
+        const mode = (appState.room && appState.room.mode) || 'ffa';
+
+        for (const p of players) {
+          if (!p.alive) continue;
+          const isMe = p.id === myId;
+          const baseColor = mode === 'tdm'
+            ? (p.team === 'A' ? '#f59e0b' : '#38bdf8')
+            : (isMe ? '#f59e0b' : '#38bdf8');
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+
+          // Spawn invuln or active shield ring
+          if (p.shield > 0) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, PLAYER_R + 5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (p.spawnShield) {
+            ctx.strokeStyle = 'rgba(241, 245, 249, 0.65)';
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, PLAYER_R + 9, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          if (p.overdrive) {
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, PLAYER_R + 7, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Rotated ship hull
+          ctx.save();
+          ctx.rotate(p.angle);
+          ctx.fillStyle = p.dashActive ? '#fef3c7' : baseColor;
+          ctx.strokeStyle = '#0b1120';
+          ctx.lineWidth = 2;
+
+          ctx.beginPath();
+          if (mode === 'tdm' && p.team === 'B') {
+            // Cyan Squad distinct diamond-chevron silhouette
+            ctx.moveTo(PLAYER_R + 4, 0);
+            ctx.lineTo(0, -PLAYER_R + 2);
+            ctx.lineTo(-PLAYER_R + 2, 0);
+            ctx.lineTo(0, PLAYER_R - 2);
+          } else {
+            // Crisp delta chevron hull
+            ctx.moveTo(PLAYER_R + 5, 0);
+            ctx.lineTo(-PLAYER_R + 4, -PLAYER_R + 3);
+            ctx.lineTo(-PLAYER_R + 9, 0);
+            ctx.lineTo(-PLAYER_R + 4, PLAYER_R - 3);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Cannon barrel
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(6, -3, 16, 6);
+          ctx.restore();
+
+          // Name & HP bar above pilot
+          ctx.font = '600 12px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isMe ? '#fef3c7' : '#e2e8f0';
+          ctx.fillText(p.name, 0, -PLAYER_R - 14);
+
+          const barW = 38;
+          ctx.fillStyle = 'rgba(11, 17, 32, 0.85)';
+          ctx.fillRect(-barW / 2, -PLAYER_R - 10, barW, 5);
+          ctx.fillStyle = p.hp > 35 ? '#10b981' : '#ef4444';
+          ctx.fillRect(-barW / 2, -PLAYER_R - 10, barW * clamp(p.hp / 100, 0, 1), 5);
+
+          ctx.restore();
+        }
+
+        // Storm Ring Danger Overlay (Outer Masked Region)
+        if (sim.storm && sim.storm.radius < 780) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, ARENA_W, ARENA_H);
+          ctx.arc(sim.storm.x, sim.storm.y, Math.max(10, sim.storm.radius), 0, Math.PI * 2, true);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          ctx.fill();
+
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath();
+          ctx.arc(sim.storm.x, sim.storm.y, Math.max(10, sim.storm.radius), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        // Center Banner
+        if (sim.bannerText && Date.now() < sim.bannerUntil) {
+          els.centerBanner.textContent = sim.bannerText;
+          els.centerBanner.classList.add('visible');
+        } else {
+          els.centerBanner.classList.remove('visible');
+        }
+      }
+
+      function updateHud() {
+        const room = appState.room;
+        if (!room) return;
+        const meta = MODE_META[room.mode] || MODE_META.ffa;
+        els.hudMode.textContent = meta.short;
+
+        const mins = Math.floor(sim.matchTimer / 60);
+        const secs = Math.floor(sim.matchTimer % 60);
+        els.hudTimer.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+
+        const players = room.isHost ? Array.from(sim.players.values()) : ((sim.snapCurr && sim.snapCurr.players) || []);
+        const me = players.find(p => p.id === myId);
+
+        if (room.mode === 'tdm') {
+          els.hudScoreLabel.textContent = 'Amber vs Cyan (15)';
+          els.hudScoreVal.textContent = (sim.teamScores.A || 0) + ' : ' + (sim.teamScores.B || 0);
+        } else if (room.mode === 'sudden') {
+          els.hudScoreLabel.textContent = 'Round ' + sim.roundNum + ' (First to 3)';
+          els.hudScoreVal.textContent = (me ? me.score : 0) + ' / 3 wins';
+        } else {
+          els.hudScoreLabel.textContent = 'Eliminations';
+          els.hudScoreVal.textContent = (me ? me.kills : 0) + ' / ' + meta.target;
+        }
+
+        if (me) {
+          els.hudHpText.textContent = me.alive ? ('HP ' + me.hp + ' · SHD ' + me.shield) : 'Respawning...';
+          els.hudHpBar.style.width = clamp(me.hp, 0, 100) + '%';
+          els.hudHpBar.style.backgroundColor = me.hp > 35 ? 'var(--accent-emerald)' : 'var(--accent-crimson)';
+
+          const dashPct = me.dashCd <= 0 ? 100 : clamp((1 - me.dashCd / 2.4) * 100, 0, 100);
+          els.hudDashText.textContent = me.dashCd <= 0 ? 'Dash Ready' : ('Dash ' + me.dashCd.toFixed(1) + 's');
+          els.hudDashBar.style.width = dashPct + '%';
+        }
+      }
+
+      function showScoreboard(headline) {
+        const room = appState.room;
+        if (!room) return;
+        const players = room.isHost ? Array.from(sim.players.values()) : ((sim.snapCurr && sim.snapCurr.players) || []);
+        const sorted = [...players].sort((a, b) => (b.score - a.score) || (b.kills - a.kills) || (a.deaths - b.deaths));
+
+        els.sbKicker.textContent = (MODE_META[room.mode] && MODE_META[room.mode].title) || 'Match Complete';
+        els.sbTitle.textContent = headline || 'Match Complete';
+        els.sbBody.innerHTML = '';
+
+        sorted.forEach((p, idx) => {
+          const tr = document.createElement('tr');
+          const tdRank = document.createElement('td');
+          tdRank.className = 'tabular';
+          tdRank.textContent = String(idx + 1);
+
+          const tdName = document.createElement('td');
+          tdName.textContent = p.name + (p.id === myId ? ' (You)' : '');
+          if (room.mode === 'tdm') {
+            tdName.style.color = p.team === 'A' ? 'var(--accent-amber)' : 'var(--accent-cyan)';
+          }
+
+          const tdKills = document.createElement('td');
+          tdKills.className = 'tabular';
+          tdKills.style.textAlign = 'right';
+          tdKills.textContent = String(p.kills);
+
+          const tdDeaths = document.createElement('td');
+          tdDeaths.className = 'tabular';
+          tdDeaths.style.textAlign = 'right';
+          tdDeaths.textContent = String(p.deaths);
+
+          const tdScore = document.createElement('td');
+          tdScore.className = 'tabular';
+          tdScore.style.textAlign = 'right';
+          tdScore.style.fontWeight = '700';
+          tdScore.textContent = String(p.score);
+
+          tr.appendChild(tdRank);
+          tr.appendChild(tdName);
+          tr.appendChild(tdKills);
+          tr.appendChild(tdDeaths);
+          tr.appendChild(tdScore);
+          els.sbBody.appendChild(tr);
+        });
+
+        if (room.isHost) {
+          els.btnSbLobby.style.display = 'inline-flex';
+          els.sbWaitNote.style.display = 'none';
+        } else {
+          els.btnSbLobby.style.display = 'none';
+          els.sbWaitNote.style.display = 'inline';
+        }
+
+        els.sbModal.classList.add('visible');
+      }
+
+      /* =========================================================================
+         9. KEYBOARD, MOUSE & TOUCH INPUT CONTROLLERS
+         ========================================================================= */
+      function computeLocalInput() {
+        let mx = 0;
+        let my = 0;
+        if (localInput.keys.has('KeyA') || localInput.keys.has('ArrowLeft')) mx -= 1;
+        if (localInput.keys.has('KeyD') || localInput.keys.has('ArrowRight')) mx += 1;
+        if (localInput.keys.has('KeyW') || localInput.keys.has('ArrowUp')) my -= 1;
+        if (localInput.keys.has('KeyS') || localInput.keys.has('ArrowDown')) my += 1;
+
+        if (localInput.touchMove.active) {
+          mx = localInput.touchMove.dx;
+          my = localInput.touchMove.dy;
+        }
+        localInput.mx = mx;
+        localInput.my = my;
+
+        if (localInput.touchAim.active) {
+          if (Math.hypot(localInput.touchAim.dx, localInput.touchAim.dy) > 0.15) {
+            localInput.aim = Math.atan2(localInput.touchAim.dy, localInput.touchAim.dx);
+          }
+        } else if (lastMyRenderPos) {
+          localInput.aim = Math.atan2(localInput.mouseY - lastMyRenderPos.y, localInput.mouseX - lastMyRenderPos.x);
+        }
+      }
+
+      function fitCanvas() {
+        const rect = els.canvasStage.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const scale = Math.min(rect.width / ARENA_W, rect.height / ARENA_H);
+        els.canvas.style.width = Math.floor(ARENA_W * scale) + 'px';
+        els.canvas.style.height = Math.floor(ARENA_H * scale) + 'px';
+      }
+      window.addEventListener('resize', fitCanvas);
+
+      window.addEventListener('keydown', (e) => {
+        if (appState.view !== 'arena') return;
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
+          localInput.dashQueued = true;
+        }
+        localInput.keys.add(e.code);
+      });
+
+      window.addEventListener('keyup', (e) => {
+        localInput.keys.delete(e.code);
+      });
+
+      function updateMouseWorld(e) {
+        const rect = els.canvas.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        localInput.mouseX = ((e.clientX - rect.left) / rect.width) * ARENA_W;
+        localInput.mouseY = ((e.clientY - rect.top) / rect.height) * ARENA_H;
+      }
+
+      els.canvas.addEventListener('mousemove', updateMouseWorld);
+      els.canvas.addEventListener('mousedown', (e) => {
+        updateMouseWorld(e);
+        if (e.button === 0) localInput.mouseDown = true;
+        else if (e.button === 2) localInput.dashQueued = true;
+      });
+      window.addEventListener('mouseup', (e) => {
+        if (e.button === 0) localInput.mouseDown = false;
+      });
+      els.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Touch controls
+      function updateTouchOverlay() {
+        const active = appState.touchMode === 'on' || (appState.touchMode === 'auto' && appState.touchDetected);
+        els.touchOverlay.classList.toggle('active', active);
+      }
+
+      window.addEventListener('touchstart', () => {
+        if (!appState.touchDetected) {
+          appState.touchDetected = true;
+          updateTouchOverlay();
+        }
+      }, { passive: true });
+
+      function bindVirtualStick(baseEl, knobEl, stateObj, isAim) {
+        const maxR = 42;
+        const updateStick = (touch) => {
+          const rect = baseEl.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          let dx = touch.clientX - cx;
+          let dy = touch.clientY - cy;
+          const d = Math.hypot(dx, dy);
+          if (d > maxR) {
+            dx = (dx / d) * maxR;
+            dy = (dy / d) * maxR;
+          }
+          knobEl.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+          stateObj.dx = dx / maxR;
+          stateObj.dy = dy / maxR;
+          if (isAim) stateObj.firing = d > 14;
+        };
+
+        baseEl.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          const t = e.changedTouches[0];
+          stateObj.active = true;
+          stateObj.id = t.identifier;
+          updateStick(t);
+        }, { passive: false });
+
+        baseEl.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          for (const t of e.changedTouches) {
+            if (t.identifier === stateObj.id) updateStick(t);
+          }
+        }, { passive: false });
+
+        const endStick = (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === stateObj.id) {
+              stateObj.active = false;
+              stateObj.id = null;
+              stateObj.dx = 0;
+              stateObj.dy = 0;
+              if (isAim) stateObj.firing = false;
+              knobEl.style.transform = 'translate(0px, 0px)';
+            }
+          }
+        };
+        baseEl.addEventListener('touchend', endStick);
+        baseEl.addEventListener('touchcancel', endStick);
+      }
+
+      bindVirtualStick(els.touchMoveBase, els.touchMoveKnob, localInput.touchMove, false);
+      bindVirtualStick(els.touchAimBase, els.touchAimKnob, localInput.touchAim, true);
+
+      els.touchDashBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        localInput.dashQueued = true;
+      }, { passive: false });
+
+      /* =========================================================================
+         10. UI EVENT WIRING & BOOTSTRAP
+         ========================================================================= */
+      mqtt.onStatusChange = (state, brokerName, detail) => {
+        els.connDot.className = 'conn-dot' + (state === 'connected' ? ' ok' : (state === 'fallback' || state === 'reconnecting') ? ' err' : '');
+        els.connText.textContent = detail || (brokerName + ' · ' + state);
+      };
+
+      els.btnSwitchBroker.addEventListener('click', () => {
+        mqtt.switchBroker();
+        showToast('Switching broker to ' + mqtt.currentBroker().name + '...');
+      });
+
+      els.btnSound.addEventListener('click', () => {
+        SoundFX.enabled = !SoundFX.enabled;
+        els.btnSound.textContent = 'Sound: ' + (SoundFX.enabled ? 'On' : 'Off');
+      });
+
+      els.btnRandomName.addEventListener('click', () => {
+        const n = randomNickname();
+        els.inputNickname.value = n;
+        appState.nickname = n;
+        localStorage.setItem('vs_nickname', n);
+      });
+
+      els.inputNickname.addEventListener('change', getCleanNickname);
+
+      els.visPublic.addEventListener('click', () => {
+        appState.selectedVisibility = 'public';
+        els.visPublic.classList.add('selected');
+        els.visPrivate.classList.remove('selected');
+      });
+
+      els.visPrivate.addEventListener('click', () => {
+        appState.selectedVisibility = 'private';
+        els.visPrivate.classList.add('selected');
+        els.visPublic.classList.remove('selected');
+      });
+
+      els.btnCreateLobby.addEventListener('click', createLobby);
+
+      els.inputJoinCode.addEventListener('input', () => {
+        els.inputJoinCode.value = els.inputJoinCode.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      });
+      els.inputJoinCode.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') joinRoomById(els.inputJoinCode.value, false);
+      });
+      els.btnJoinCode.addEventListener('click', () => joinRoomById(els.inputJoinCode.value, false));
+
+      els.btnCopyCode.addEventListener('click', () => {
+        const code = els.waitCodeChars.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => showToast('Copied room code ' + code));
+        } else {
+          showToast('Room code: ' + code);
+        }
+      });
+
+      function selectTeam(team) {
+        if (!appState.room) return;
+        if (appState.room.isHost) {
+          const me = appState.roster.find(p => p.id === myId);
+          if (me) me.team = team;
+          broadcastHostWaitingState();
+          renderWaitingRoom();
+        } else {
+          mqtt.publish(TOPIC_PREFIX + 'rooms/' + appState.room.id + '/input', {
+            type: 'team',
+            clientId: myId,
+            team
+          });
+        }
+      }
+
+      els.btnTeamAmber.addEventListener('click', () => selectTeam('A'));
+      els.btnTeamCyan.addEventListener('click', () => selectTeam('B'));
+
+      els.btnLeaveRoom.addEventListener('click', leaveToMenu);
+      els.btnStartMatch.addEventListener('click', initHostMatch);
+      els.btnExitMatch.addEventListener('click', leaveToMenu);
+      els.btnSbMenu.addEventListener('click', leaveToMenu);
+
+      els.btnSbLobby.addEventListener('click', () => {
+        const room = appState.room;
+        if (!room || !room.isHost) return;
+        stopGameLoops();
+        room.phase = 'WAITING';
+        els.sbModal.classList.remove('visible');
+        publishPublicHeartbeat();
+        broadcastHostWaitingState();
+        switchView('waiting');
+        renderWaitingRoom();
+      });
+
+      els.btnToggleTouch.addEventListener('click', () => {
+        const order = ['auto', 'on', 'off'];
+        appState.touchMode = order[(order.indexOf(appState.touchMode) + 1) % order.length];
+        const label = appState.touchMode === 'auto' ? 'Auto' : appState.touchMode === 'on' ? 'On' : 'Off';
+        els.btnToggleTouch.textContent = 'Touch: ' + label;
+        updateTouchOverlay();
+      });
+
+      // Graceful close signal on tab unload
+      window.addEventListener('beforeunload', () => {
+        const room = appState.room;
+        if (room && room.isHost && room.isPublic) {
+          mqtt.publish(TOPIC_PREFIX + 'lobbies/' + room.id, { action: 'close', roomId: room.id });
+        }
+      });
+
+      // Boot MQTT connection
+      mqtt.connect();
+    })();
+  </script>
+</body>
+</html>

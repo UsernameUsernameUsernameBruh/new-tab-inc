@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f6f8;
+      color: #222;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+      margin: 0;
+    }
+    .card {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+    input, textarea {
+      width: 90%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    textarea {
+      height: 100px;
+      resize: vertical;
+    }
+    button {
+      background-color: #1a73e8;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-size: 15px;
+      cursor: pointer;
+      margin: 5px;
+    }
+    button:hover {
+      background-color: #1557b0;
+    }
+    .logout-btn {
+      background-color: #d93025;
+    }
+    .logout-btn:hover {
+      background-color: #a50e0e;
+    }
+    .status {
+      color: #188038;
+      font-size: 14px;
+      margin-top: 8px;
+      height: 18px;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <!-- LOGIN SCREEN -->
+    <div id="loginBox">
+      <h2>Player Login</h2>
+      <p>Enter a username to load or save your game progress on this device.</p>
+      <input type="text" id="usernameInput" placeholder="Enter your username..." />
+      <br>
+      <button onclick="loginUser()">Log In</button>
+    </div>
+
+    <!-- DASHBOARD SCREEN -->
+    <div id="dashboardBox" class="hidden">
+      <h2>Welcome, <span id="displayUser"></span>!</h2>
+      <p>Save your game levels, passwords, or high scores below:</p>
+      <textarea id="progressNotes" placeholder="Example: Slope High Score: 45 | Run 3 Level: 12"></textarea>
+      <br>
+      <button onclick="saveNotes()">Save Progress</button>
+      <button class="logout-btn" onclick="logoutUser()">Log Out</button>
+      <div class="status" id="statusMsg"></div>
+    </div>
+  </div>
+
+  <script>
+    // Check if someone is already logged in when the page loads
+    window.onload = function() {
+      const activeUser = localStorage.getItem("gameSite_activeUser");
+      if (activeUser) {
+        showDashboard(activeUser);
+      }
+    };
+
+    function loginUser() {
+      const username = document.getElementById("usernameInput").value.trim();
+      if (!username) {
+        alert("Please enter a username.");
+        return;
+      }
+      localStorage.setItem("gameSite_activeUser", username);
+      showDashboard(username);
+    }
+
+    function showDashboard(username) {
+      document.getElementById("loginBox").classList.add("hidden");
+      document.getElementById("dashboardBox").classList.remove("hidden");
+      document.getElementById("displayUser").textContent = username;
+
+      // Load saved progress specifically for this username
+      const savedData = localStorage.getItem("gameSite_data_" + username) || "";
+      document.getElementById("progressNotes").value = savedData;
+    }
+
+    function saveNotes() {
+      const username = localStorage.getItem("gameSite_activeUser");
+      const notes = document.getElementById("progressNotes").value;
+      localStorage.setItem("gameSite_data_" + username, notes);
+
+      const status = document.getElementById("statusMsg");
+      status.textContent = "Progress saved!";
+      setTimeout(() => { status.textContent = ""; }, 2500);
+    }
+
+    function logoutUser() {
+      localStorage.removeItem("gameSite_activeUser");
+      document.getElementById("usernameInput").value = "";
+      document.getElementById("dashboardBox").classList.add("hidden");
+      document.getElementById("loginBox").classList.remove("hidden");
+    }
+  </script>
+
+</body>
+</html>

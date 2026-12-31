@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NTi Coins & Loot Boxes</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ padding:25px 15px;
+ background:#101b35;
+ color:white;
+ font-family:Arial,sans-serif;
+ text-align:center;
+}
+
+main{max-width:750px;margin:auto}
+
+h1{color:#ffad45}
+
+#balance{
+ font-size:27px;
+ font-weight:bold;
+ color:#ffe16b;
+ margin:20px;
+}
+
+button{
+ cursor:pointer;
+ border:0;
+ border-radius:12px;
+ padding:15px;
+ background:#ff9d35;
+ color:#281500;
+ font-weight:bold;
+ font-size:15px;
+}
+
+button:hover{filter:brightness(1.15)}
+button:disabled{opacity:.4;cursor:not-allowed}
+
+.panel{
+ background:#ffffff10;
+ border:1px solid #ffffff30;
+ border-radius:15px;
+ padding:20px;
+ margin:15px 0;
+}
+
+#watch{
+ width:100%;
+ max-width:300px;
+ font-size:18px;
+}
+
+#player-container{
+ display:none;
+ margin:20px auto;
+ max-width:560px;
+}
+
+#player{
+ width:100%;
+ aspect-ratio:16/9;
+}
+
+#status{
+ min-height:25px;
+ color:#ffe16b;
+ font-weight:bold;
+ margin-top:12px;
+}
+
+.boxes{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;
+}
+
+.boxes button{
+ min-height:95px;
+ background:#304e80;
+ color:white;
+ border:1px solid #729bd4;
+}
+
+.boxes button:hover{background:#426aa5}
+
+#result{
+ min-height:35px;
+ font-size:20px;
+ color:#ffe16b;
+ font-weight:bold;
+}
+
+@media(max-width:420px){
+ .boxes{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>💻🍊 NTi COINS</h1>
+<p>Watch advertisements. Earn coins. Open loot boxes!</p>
+
+<div id="balance">🪙 0 Coins</div>
+
+<div class="panel">
+ <h2>📺 Earn Coins</h2>
+
+ <button id="watch">▶ WATCH AD · EARN COINS</button>
+
+ <div id="player-container">
+  <div id="player"></div>
+ </div>
+
+ <div id="status">Watch an advertisement to earn coins.</div>
+</div>
+
+<div class="panel">
+ <h2>🎰 LOOT BOXES</h2>
+
+ <div class="boxes">
+  <button data-box="MemeBox">😂<br>MEME BOX<br>20 COINS</button>
+  <button data-box="AdBox">📢<br>AD BOX<br>30 COINS</button>
+  <button data-box="NTiBox">🎮<br>NTi BOX<br>50 COINS</button>
+  <button data-box="RewardBox">🎁<br>REWARD BOX<br>40 COINS</button>
+  <button data-box="MysteryBox">❓<br>MYSTERY BOX<br>60 COINS</button>
+  <button data-box="DevBox">👤<br>DEV BOX<br>5000 COINS</button>
+ </div>
+</div>
+
+<div class="panel">
+ <h2>🎉 RESULT</h2>
+ <div id="result">Good luck!</div>
+</div>
+
+</main>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+
+<script>
+
+/* =====================================
+   NTi ADVERTISEMENT TABLE
+
+   Add YouTube links here.
+===================================== */
+
+const AD_VIDEOS=[
+ "https://www.youtube.com/watch?v=xLwq_jjKWo4",
+"https://youtube.com/watch?v=YmpO2qoB928",
+ "https://www.youtube.com/watch?v=E5VxCfVjsIY"
+
+ // Add more:
+ // "https://www.youtube.com/watch?v=VIDEO_ID",
+ // "https://www.youtube.com/watch?v=VIDEO_ID",
+];
+
+
+/* =====================================
+   LOOT BOX REWARDS
+===================================== */
+
+const BOXES={
+ MemeBox:{
+  price:20,
+  rewards:[
+   "100+ Age Rate Video",
+   "Jet-To-Holiday",
+   "yoy",
+   "YOYAAAAA!!!!",
+   `
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⡴⠒⠋⠉⠭⠓⠲⣤⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡼⡋⠀⠀⠀⠀⠀⠀⠀⠀⠙⢦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⣧⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣸⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⣀⣀⣀⣀⠀⡼⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⣾⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⡤⠶⠛⠋⠁⠀⠀⠀⠁⠹⠝⠛⠢⢤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⢀⣴⠞⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠑⢨⠛⢦⣄⠀⠀⠀⠀⢀⡼⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⢀⡴⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠑⠲⣌⠙⢦⣰⠿⠋⢀⣀⡠⠴⠶⠒⠚⣫⣽⣯⣉⡛⠒⠲⠶⣤⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⢀⣴⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⣶⢻⣶⠚⠋⠁⠀⢀⣠⢤⣾⡿⠟⠛⠻⢿⣤⣀⣀⠀⠀⠉⠓⠢⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⢀⡞⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠹⣾⣧⠀⠚⠉⠉⠁⡿⠋⠀⠀⠀⠀⠈⠀⠀⠉⠛⠲⣤⢀⠀⢀⣽⣶⣄⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⣾⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠓⠒⠲⠦⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠽⡇⠀⠀⠀⠀⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⢹⠿⠻⢿⣿⣗⣆⠀⠀⠀⠀⠀⠀
+⢸⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠓⠦⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢻⡀⠀⠀⠀⢀⣠⣤⣂⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⣿⣿⠈⠳⡄⠀⠀⠀⠀
+⣸⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⠲⢄⡀⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⢠⣿⠟⠉⠀⠈⠓⣆⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⠛⠀⠀⠙⣆⠀⠀⠀
+⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠐⢦⡀⠙⢦⡀⠀⠀⠀⠀⣼⠁⠀⠀⡾⠁⠀⣠⣀⡀⠀⠈⣧⠀⠀⠀⠀⣠⡴⠖⠦⣤⡀⠀⠀⠀⠀⠀⠘⣧⠀⠀
+⢿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢦⡀⠙⢦⡀⢀⡴⠃⠀⠀⢰⠃⢠⡞⠙⣿⣿⡆⠀⠸⡆⠀⠀⣼⠃⣅⣀⣀⠀⠉⢳⡄⠀⠀⠀⠀⠸⣆⠀
+⢸⡀⠀⠀⠀⠀⠀⠀⠀⠀⠘⠶⠤⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢦⠀⢻⡉⠐⠓⠒⠤⢼⣀⢸⣿⣶⣿⣿⣿⠀⢀⡇⠀⠀⡇⣾⠛⢻⣿⣧⠀⠀⢹⡀⠀⠀⠀⠀⠹⡀
+⠘⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠙⠲⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠣⠘⡇⠀⠀⠀⠀⠀⠈⠛⢿⣿⣬⣿⠃⠀⣼⠁⠀⠀⣷⣿⣷⣿⣿⣿⠀⠀⠀⣷⠀⠀⠀⠀⠀⡇
+⠀⠻⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠳⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⢰⣇⣠⠤⣤⣀⡀⠀⠀⠀⠻⡉⠁⢀⡴⠁⠀⠀⠀⠘⣿⣿⣇⣿⡟⠀⠀⢂⡟⠀⠀⠀⠀⠀⠁
+⠀⠀⠹⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠤⡈⠻⣦⠀⠀⠀⠀⠀⠀⣠⠟⠁⠀⠀⠀⢻⡙⠂⠀⠀⠀⢹⠔⠋⠀⠀⠀⠀⠀⠀⠙⢎⡉⠁⢀⣠⠤⠾⠦⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠘⢦⡶⣤⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⢆⠈⢧⣀⣀⣠⡤⠞⠁⠀⠀⠀⠀⠀⠀⢻⣄⠄⠀⠀⠘⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣹⠞⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠙⠳⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⡀⢸⠉⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⣿⣷⢦⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠀⠀⣀⣤⣤⣀⠀⠀⠀⠀⠀⡀
+⠀⠀⠀⠀⠀⠀⠀⠈⠙⠶⣄⣀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣳⠏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⠽⣿⣆⠈⠙⠲⠦⣄⣀⣀⣀⠀⠀⠀⠀⢀⣀⣈⡵⠞⠁⠈⠁⠀⠀⠀⢀⠇
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠓⠲⠤⠤⠤⠴⠖⠺⣏⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠠⢿⣿⣷⣄⠀⠀⠀⠀⠀⠉⠉⠉⣿⣿⠟⠉⠀⠀⠀⠀⠀⠀⠀⠀⢀⡾⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢹⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠾⡟⠻⢿⣷⣶⣤⣄⣀⣀⣤⣾⣿⠏⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⣿⠁⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠻⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠹⣄⠀⠻⠿⣿⣿⣿⣿⣿⣿⡟⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⡽⠃⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠹⣆⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢷⣄⣘⣦⣿⣿⣿⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀⢸⡿⠁⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠳⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠿⠿⠿⠿⠟⠋⠀⠀⠀⠀⠀⠀⠀⠀⢀⡼⠋⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠲⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠰⠦⠖⠒⠀⠀⠀⠀⠀⠀⠀⣠⡴⠋⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠦⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⡴⠞⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠲⠤⢤⣀⡀⠀⠀⠀⠀⠀⠀⠀⢀⣠⠴⠷⠚⠋⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀`
+  ]
+ },
+
+ AdBox:{
+  price:30,
+  rewards:[
+   "🎵 SFX Studio is our musician!",
+   "🛍️ NTi sponsor! (None yet GNG)",
+   "ADus"
+  ]
+ },
+
+ NTiBox:{
+  price:50,
+  rewards:[
+   "Splakaplakatoon/Splatpen 3D",
+   "Books VS Zondies",
+   "Astro Boat"
+  ]
+ },
+
+ RewardBox:{
+  price:40,
+  rewards:[
+   {text:"+10 COINS",coins:10},
+   {text:"+25 COINS",coins:25},
+   {text:"+50 COINS",coins:50},
+   {text:"+100 COINS",coins:100},
+   {text:"+200 COINS",coins:200}
+  ]
+ },
+
+ MysteryBox:{
+  price:60,
+  rewards:[
+   {text:"You won 20 coins!",coins:20},
+   {text:"You won 50 coins!",coins:50},
+   {text:"You won 100 coins!",coins:100},
+   {text:"Nothing! 💀",coins:0},
+   {text:"JACKPOT! +250 COINS!",coins:250},
+   {text:"You won NTi net worth!",coins:5}
+  ]
+ },
+
+ DevBox:{
+  price:5000,
+  rewards:[
+  {text:"Maxim D. Owner. Creator. Legend.",coins:10000},
+  {text:"Wyatt L. Friend. Vibecoder. Rulebreaker.",coins:9990},
+  {text:"Xander L. Clever. Fresh-Viewing. Nice",coins:4999},
+  {text:"Marcus S. Sees logic. Feeling. Friend.",coins:3500},
+  {text:"Araya L. Weird. Designer. Useless.",coins:-5001}
+  ]
+ }
+};
+
+
+/* =====================================
+   GAME SYSTEM
+===================================== */
+
+let savedCoins=Number(localStorage.getItem("ntiCoins"));
+
+let coins=Number.isFinite(savedCoins)&&savedCoins>0
+ ? Math.floor(savedCoins)
+ : 0;
+
+let player=null;
+let videoIndex=0;
+let apiReady=false;
+
+let adActive=false;
+let rewardGiven=false;
+
+let watchedProgress=0;
+let playingSeconds=0;
+let lastWallTime=null;
+let progressTimer=null;
+
+const $=id=>document.getElementById(id);
+
+function updateBalance(){
+ $("balance").textContent="🪙 "+coins+" Coins";
+ localStorage.setItem("ntiCoins",String(coins));
+}
+
+function getVideoID(url){
+ try{
+  const u=new URL(url);
+
+  if(u.hostname.includes("youtu.be")){
+   return u.pathname.substring(1);
+  }
+
+  return u.searchParams.get("v");
+
+ }catch(e){
+  return null;
+ }
+}
+
+
+/* =====================================
+   YOUTUBE API
+===================================== */
+
+window.onYouTubeIframeAPIReady=function(){
+ apiReady=true;
+};
+
+
+/* =====================================
+   PLAYBACK TRACKING
+===================================== */
+
+function stopTracking(){
+
+ if(progressTimer){
+  clearInterval(progressTimer);
+  progressTimer=null;
+ }
+
+ lastWallTime=null;
+}
+
+function startTracking(){
+ stopTracking();
+ lastWallTime=null;
+
+ progressTimer=setInterval(checkProgress,200);
+}
+
+function checkProgress(){
+
+ if(!adActive || !player)return;
+
+ if(player.getPlayerState()!==YT.PlayerState.PLAYING){
+  lastWallTime=null;
+  return;
+ }
+
+ const now=performance.now();
+ const current=player.getCurrentTime();
+
+ if(lastWallTime===null){
+  lastWallTime=now;
+  return;
+ }
+
+ // Count real time spent playing.
+ const elapsed=(now-lastWallTime)/1000;
+ playingSeconds+=elapsed;
+ lastWallTime=now;
+
+ // Allow a small timing tolerance.
+ // This prevents normal playback delays from
+ // being mistaken for attempts to skip.
+ const maximumAllowed=playingSeconds+0.8;
+
+ // Forward seeking detection.
+ if(current>maximumAllowed){
+
+  player.seekTo(watchedProgress,true);
+
+  $("status").textContent=
+   "⛔ Skipping detected! Watch the advertisement.";
+
+  return;
+ }
+
+ // Backward seeking detection.
+ if(current<watchedProgress-0.5){
+
+  player.seekTo(watchedProgress,true);
+
+  $("status").textContent=
+   "⛔ Rewinding is disabled!";
+
+  return;
+ }
+
+ // Record verified playback progress.
+ if(current>watchedProgress){
+  watchedProgress=current;
+ }
+}
+
+
+/* =====================================
+   START ADVERTISEMENT
+===================================== */
+
+function startAd(){
+
+ if(!apiReady){
+  $("status").textContent=
+   "YouTube is still loading. Try again!";
+  return;
+ }
+
+ if(!AD_VIDEOS.length){
+  $("status").textContent=
+   "No advertisements available!";
+  return;
+ }
+
+ const id=getVideoID(AD_VIDEOS[videoIndex]);
+
+ if(!id){
+  $("status").textContent=
+   "Invalid video link!";
+  return;
+ }
+
+ adActive=true;
+ rewardGiven=false;
+
+ watchedProgress=0;
+ playingSeconds=0;
+ lastWallTime=null;
+
+ $("watch").disabled=true;
+ $("player-container").style.display="block";
+
+ $("status").textContent=
+  "📺 Advertisement loading...";
+
+ if(player){
+
+  player.loadVideoById({
+   videoId:id,
+   startSeconds:0
+  });
+
+ }else{
+
+  player=new YT.Player("player",{
+
+   videoId:id,
+
+   playerVars:{
+    autoplay:1,
+    controls:0,
+    disablekb:1,
+    fs:0,
+    rel:0,
+    playsinline:1,
+    iv_load_policy:3
+   },
+
+   events:{
+
+    onReady:function(event){
+     event.target.playVideo();
+    },
+
+    onStateChange:onPlayerStateChange,
+
+    onError:function(){
+
+     adActive=false;
+     stopTracking();
+
+     $("status").textContent=
+      "❌ Video unavailable. No coins awarded.";
+
+     $("watch").disabled=false;
+    }
+   }
+
+  });
+ }
+
+ // Prepare the next advertisement.
+ videoIndex=(videoIndex+1)%AD_VIDEOS.length;
+}
+
+
+/* =====================================
+   PLAYER STATE
+===================================== */
+
+function onPlayerStateChange(event){
+
+ if(event.data===YT.PlayerState.PLAYING){
+
+  $("status").textContent=
+   "▶︎ Advertisement playing...";
+
+  startTracking();
+ }
+
+ if(event.data===YT.PlayerState.PAUSED){
+
+  lastWallTime=null;
+
+  $("status").textContent=
+   "⏸ Advertisement paused.";
+ }
+
+ if(event.data===YT.PlayerState.BUFFERING){
+
+  lastWallTime=null;
+
+  $("status").textContent=
+   "⏳ Buffering...";
+ }
+
+ if(event.data===YT.PlayerState.ENDED){
+  finishAd();
+ }
+}
+
+
+/* =====================================
+   REWARD CALCULATION
+===================================== */
+
+function finishAd(){
+
+ if(!adActive || rewardGiven)return;
+
+ const duration=player.getDuration();
+
+ if(!duration || !Number.isFinite(duration)){
+  $("status").textContent=
+   "ERROR! Could not calculate video length. Sorry. Please contact NTi on Feedback page";
+
+  adActive=false;
+  stopTracking();
+  $("watch").disabled=false;
+  return;
+ }
+
+ // Allow a small margin for the final playback sample.
+ if(watchedProgress<duration-1){
+
+  $("status").textContent=
+   "ERORR! ⛔ Playback not fully verified. Continuing...";
+
+  player.seekTo(watchedProgress,true);
+  player.playVideo();
+
+  return;
+ }
+
+ rewardGiven=true;
+ adActive=false;
+
+ stopTracking();
+
+
+//----------------------------------------------------------//
+//   Number represents amount of coins per second cs/s      //
+//----------------------------------------------------------//
+ const earned=Math.floor(duration*2);
+
+ coins+=earned;
+ updateBalance();
+
+ $("status").textContent=
+  "✅ Advertisement completed! +"+earned+" coins!";
+
+ $("watch").disabled=false;
+}
+
+
+/* =====================================
+   WATCH BUTTON
+===================================== */
+
+$("watch").onclick=function(){
+
+ if(adActive)return;
+
+ startAd();
+};
+
+
+/* =====================================
+   LOOT BOX SYSTEM
+===================================== */
+
+document.querySelectorAll("[data-box]").forEach(button=>{
+
+ button.onclick=function(){
+
+  const name=button.dataset.box;
+  const box=BOXES[name];
+
+  if(coins<box.price){
+
+   $("result").textContent=
+    "❌ Not enough coins!";
+
+   return;
+  }
+
+  coins-=box.price;
+
+  const reward=box.rewards[
+   Math.floor(Math.random()*box.rewards.length)
+  ];
+
+  if(typeof reward==="string"){
+
+   $("result").textContent=reward;
+
+  }else{
+
+   coins=Math.max(0,coins+reward.coins);
+   $("result").textContent=reward.text;
+  }
+
+  updateBalance();
+ };
+});
+
+
+/* =====================================
+   INITIALIZE
+===================================== */
+
+updateBalance();
+
+</script>
+
+</body>
+</html>

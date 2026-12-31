@@ -1,0 +1,1705 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ElasticFluid — Soft-Body &amp; Liquid Physics Simulator</title>
+    <style>
+      :root {
+        --bg-canvas: #f8fafc;
+        --bg-panel: #ffffff;
+        --bg-tray: #f1f5f9;
+        --border: #e2e8f0;
+        --text-main: #0f172a;
+        --text-muted: #64748b;
+        --accent: #0284c7;
+        --accent-soft: #e0f2fe;
+        --danger: #dc2626;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-canvas);
+        color: var(--text-main);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .app {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+      }
+
+      .topbar {
+        height: 48px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 0 16px;
+        background: var(--bg-panel);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+
+      .preset-bar {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+      }
+
+      .preset-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 140ms ease, color 140ms ease;
+      }
+
+      .preset-btn:hover {
+        color: var(--text-main);
+        background: var(--bg-tray);
+      }
+
+      .preset-btn.active {
+        background: var(--accent-soft);
+        color: #0369a1;
+        border-color: #bae6fd;
+      }
+
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .btn {
+        border: 1px solid var(--border);
+        background: var(--bg-panel);
+        color: var(--text-main);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 140ms ease, border-color 140ms ease;
+      }
+
+      .btn:hover {
+        background: var(--bg-tray);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: #0369a1;
+      }
+
+      .workspace {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+      }
+
+      .sidebar {
+        width: 284px;
+        flex-shrink: 0;
+        background: var(--bg-panel);
+        border-right: 1px solid var(--border);
+        padding: 14px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .sidebar.collapsed {
+        display: none;
+      }
+
+      .section-title {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin: 0 0 8px 0;
+        letter-spacing: 0.02em;
+      }
+
+      .tool-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .tool-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-panel);
+        color: var(--text-main);
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+      }
+
+      .tool-btn:hover {
+        background: var(--bg-tray);
+      }
+
+      .tool-btn.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .shortcut {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        opacity: 0.65;
+      }
+
+      .seg-group {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+        padding: 3px;
+        background: var(--bg-tray);
+        border-radius: 7px;
+      }
+
+      .seg-group.two-col {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .seg-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 500;
+        padding: 5px 6px;
+        border-radius: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .seg-btn.active {
+        background: var(--bg-panel);
+        color: var(--text-main);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      }
+
+      .slider-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+
+      .slider-row:last-child {
+        margin-bottom: 0;
+      }
+
+      .slider-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 12px;
+      }
+
+      .slider-val {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--border);
+        outline: none;
+        cursor: pointer;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: var(--accent);
+        border: 2px solid #ffffff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      }
+
+      .stage {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        background: var(--bg-canvas);
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      .hud {
+        position: absolute;
+        top: 12px;
+        left: 16px;
+        pointer-events: none;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 11px;
+        color: var(--text-muted);
+        background: rgba(255, 255, 255, 0.84);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 4px 10px;
+      }
+
+      .hint {
+        position: absolute;
+        bottom: 12px;
+        left: 16px;
+        pointer-events: none;
+        font-size: 11px;
+        color: var(--text-muted);
+        background: rgba(255, 255, 255, 0.84);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 4px 10px;
+      }
+
+      @media (max-width: 720px) {
+        .sidebar {
+          position: absolute;
+          z-index: 20;
+          top: 48px;
+          bottom: 0;
+          left: 0;
+          box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+        }
+        .preset-bar {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <button id="toggle-rail" class="btn" title="Toggle Controls">Controls</button>
+          <span class="brand">ElasticFluid</span>
+        </div>
+
+        <nav class="preset-bar" aria-label="Simulation Presets">
+          <button class="preset-btn active" data-preset="buoyancy">Buoyancy Tank</button>
+          <button class="preset-btn" data-preset="funnel">Funnel &amp; Trampoline</button>
+          <button class="preset-btn" data-preset="tower">Soft Stack</button>
+          <button class="preset-btn" data-preset="empty">Empty Grid</button>
+        </nav>
+
+        <div class="top-actions">
+          <button id="btn-play" class="btn btn-primary">Pause</button>
+          <button id="btn-step" class="btn">Step</button>
+          <button id="btn-reset" class="btn">Reset</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside id="sidebar" class="sidebar">
+          <div>
+            <p class="section-title">Interactive Tools</p>
+            <div class="tool-grid" id="tool-grid">
+              <button class="tool-btn active" data-tool="grab"><span>Grab &amp; Stir</span><span class="shortcut">1</span></button>
+              <button class="tool-btn" data-tool="pour"><span>Pour Liquid</span><span class="shortcut">2</span></button>
+              <button class="tool-btn" data-tool="cube"><span>Soft Cube</span><span class="shortcut">3</span></button>
+              <button class="tool-btn" data-tool="blob"><span>Soft Blob</span><span class="shortcut">4</span></button>
+              <button class="tool-btn" data-tool="ring"><span>Elastic Ring</span><span class="shortcut">5</span></button>
+              <button class="tool-btn" data-tool="cut"><span>Cut Mesh</span><span class="shortcut">6</span></button>
+              <button class="tool-btn" data-tool="wall"><span>Draw Wall</span><span class="shortcut">7</span></button>
+              <button class="tool-btn" data-tool="erase"><span>Eraser</span><span class="shortcut">8</span></button>
+            </div>
+          </div>
+
+          <div>
+            <p class="section-title">Liquid Medium</p>
+            <div class="seg-group" id="fluid-select">
+              <button class="seg-btn active" data-fluid="water">Water</button>
+              <button class="seg-btn" data-fluid="honey">Honey</button>
+              <button class="seg-btn" data-fluid="mercury">Mercury</button>
+            </div>
+          </div>
+
+          <div>
+            <p class="section-title">Soft-Body Material</p>
+            <div class="seg-group" id="material-select">
+              <button class="seg-btn active" data-mat="foam">Buoyant</button>
+              <button class="seg-btn" data-mat="gel">Neutral</button>
+              <button class="seg-btn" data-mat="rubber">Dense</button>
+            </div>
+          </div>
+
+          <div>
+            <p class="section-title">Physics Parameters</p>
+            <div class="slider-row">
+              <div class="slider-head"><span>Gravity</span><span class="slider-val" id="val-gravity">9.8 m/s²</span></div>
+              <input id="sl-gravity" type="range" min="-15" max="25" step="0.5" value="9.8" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Soft Stiffness</span><span class="slider-val" id="val-stiffness">75 kPa</span></div>
+              <input id="sl-stiffness" type="range" min="15" max="100" step="1" value="75" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Internal Pressure</span><span class="slider-val" id="val-pressure">100 %</span></div>
+              <input id="sl-pressure" type="range" min="45" max="175" step="1" value="100" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Liquid Viscosity</span><span class="slider-val" id="val-viscosity">18 mPa·s</span></div>
+              <input id="sl-viscosity" type="range" min="0" max="100" step="1" value="18" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Surface Cohesion</span><span class="slider-val" id="val-cohesion">45 mN/m</span></div>
+              <input id="sl-cohesion" type="range" min="0" max="100" step="1" value="45" />
+            </div>
+          </div>
+
+          <div>
+            <p class="section-title">Display Mode</p>
+            <div class="seg-group two-col" id="render-select">
+              <button class="seg-btn active" data-mode="smooth">Smooth Surface</button>
+              <button class="seg-btn" data-mode="mesh">Mesh &amp; Nodes</button>
+            </div>
+          </div>
+        </aside>
+
+        <main class="stage" id="stage">
+          <canvas id="sim-canvas"></canvas>
+          <div class="hud" id="hud">0 nodes · 0 particles · 60 fps</div>
+          <div class="hint" id="tool-hint">Drag soft bodies or stir liquid directly on the stage</div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var SUBSTEPS = 5;
+        var CONSTRAINT_ITERS = 2;
+        var FLUID_H = 22;
+        var FLUID_H_SQ = FLUID_H * FLUID_H;
+        var FLUID_REST_DENSITY = 2.45;
+        var FLUID_STIFFNESS = 290;
+        var FLUID_NEAR_STIFFNESS = 460;
+        var MAX_PARTICLES = 1250;
+        var MAX_VEL = 1150;
+        var WALL_PAD = 14;
+
+        var SOFT_MATERIALS = {
+          foam: {
+            density: 0.58,
+            fillColor: 'rgba(16, 185, 129, 0.78)',
+            strokeColor: '#047857',
+            highlightColor: 'rgba(209, 250, 229, 0.65)',
+          },
+          gel: {
+            density: 0.94,
+            fillColor: 'rgba(245, 158, 11, 0.78)',
+            strokeColor: '#B45309',
+            highlightColor: 'rgba(254, 243, 199, 0.65)',
+          },
+          rubber: {
+            density: 1.55,
+            fillColor: 'rgba(225, 29, 72, 0.76)',
+            strokeColor: '#9F1239',
+            highlightColor: 'rgba(255, 228, 230, 0.55)',
+          },
+        };
+
+        var FLUID_SPECS = {
+          water: {mass: 1.0, viscMult: 0.3, cohesionMult: 0.75, r: 14, g: 165, b: 233},
+          honey: {mass: 1.25, viscMult: 2.3, cohesionMult: 1.55, r: 245, g: 158, b: 11},
+          mercury: {mass: 2.35, viscMult: 0.55, cohesionMult: 2.1, r: 100, g: 116, b: 139},
+        };
+
+        var TOOL_HINTS = {
+          grab: 'Drag soft bodies or stir liquid directly on the stage',
+          pour: 'Hold pointer down to pour liquid stream into the scene',
+          cube: 'Click or tap anywhere to drop a deformable soft cube',
+          blob: 'Click or tap anywhere to drop a squishy elastic blob',
+          ring: 'Click or tap anywhere to drop a hollow elastic ring',
+          cut: 'Swipe across any soft body to slice its internal springs',
+          wall: 'Drag from start to end point to draw a rigid barrier wall',
+          erase: 'Drag across liquids, walls, or soft bodies to remove them',
+        };
+
+        function clamp(v, min, max) {
+          return v < min ? min : v > max ? max : v;
+        }
+
+        function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+          function ccw(p1x, p1y, p2x, p2y, p3x, p3y) {
+            return (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+          }
+          return (
+            ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+            ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
+          );
+        }
+
+        function closestPointOnSegment(px, py, x1, y1, x2, y2) {
+          var vx = x2 - x1;
+          var vy = y2 - y1;
+          var lenSq = vx * vx + vy * vy;
+          var t = 0;
+          if (lenSq > 1e-6) {
+            t = clamp(((px - x1) * vx + (py - y1) * vy) / lenSq, 0, 1);
+          }
+          var cx = x1 + t * vx;
+          var cy = y1 + t * vy;
+          var dx = px - cx;
+          var dy = py - cy;
+          return {x: cx, y: cy, distSq: dx * dx + dy * dy};
+        }
+
+        var world = {
+          width: 800,
+          height: 560,
+          nodes: [],
+          springs: [],
+          bodies: [],
+          particles: [],
+          walls: [],
+          cutFlashes: [],
+          nextBodyId: 1,
+          gridCols: 1,
+          gridRows: 1,
+          headFluid: new Int32Array(0),
+          nextFluid: new Int32Array(MAX_PARTICLES),
+          headNode: new Int32Array(0),
+          nextNode: new Int32Array(2048),
+          metaCanvas: document.createElement('canvas'),
+          metaCtx: null,
+          metaScale: 0.42,
+          spriteCache: {},
+          pourAccum: 0,
+        };
+        world.metaCtx = world.metaCanvas.getContext('2d', {willReadFrequently: true});
+
+        var state = {
+          tool: 'grab',
+          fluid: 'water',
+          material: 'foam',
+          preset: 'buoyancy',
+          renderMode: 'smooth',
+          paused: false,
+          params: {
+            gravity: 9.8,
+            stiffness: 75,
+            pressure: 100,
+            viscosity: 18,
+            cohesion: 45,
+          },
+          pointer: {
+            active: false,
+            x: 0,
+            y: 0,
+            prevX: 0,
+            prevY: 0,
+            startX: 0,
+            startY: 0,
+            grabbedNodeIdx: -1,
+            grabOffsetX: 0,
+            grabOffsetY: 0,
+          },
+        };
+
+        function resizeWorld(w, h) {
+          world.width = Math.max(300, Math.floor(w));
+          world.height = Math.max(240, Math.floor(h));
+          world.gridCols = Math.max(1, Math.ceil(world.width / FLUID_H) + 2);
+          world.gridRows = Math.max(1, Math.ceil(world.height / FLUID_H) + 2);
+          world.headFluid = new Int32Array(world.gridCols * world.gridRows);
+          world.headNode = new Int32Array(world.gridCols * world.gridRows);
+          world.metaCanvas.width = Math.max(64, Math.floor(world.width * world.metaScale));
+          world.metaCanvas.height = Math.max(64, Math.floor(world.height * world.metaScale));
+        }
+
+        function clearWorld() {
+          world.nodes = [];
+          world.springs = [];
+          world.bodies = [];
+          world.particles = [];
+          world.walls = [];
+          world.cutFlashes = [];
+          world.nextBodyId = 1;
+          state.pointer.grabbedNodeIdx = -1;
+        }
+
+        function addWall(x1, y1, x2, y2, thickness) {
+          if (Math.hypot(x2 - x1, y2 - y1) < 6) return;
+          world.walls.push({x1: x1, y1: y1, x2: x2, y2: y2, thickness: thickness || 10});
+        }
+
+        function addNode(bodyId, x, y, radius, mass) {
+          var idx = world.nodes.length;
+          world.nodes.push({
+            bodyId: bodyId,
+            x: x,
+            y: y,
+            prevX: x,
+            prevY: y,
+            vx: 0,
+            vy: 0,
+            radius: radius,
+            invMass: 1 / Math.max(0.1, mass),
+          });
+          if (world.nodes.length >= world.nextNode.length) {
+            world.nextNode = new Int32Array(world.nextNode.length * 2);
+          }
+          return idx;
+        }
+
+        function addSpring(bodyId, a, b, kFactor, isBoundary) {
+          var na = world.nodes[a];
+          var nb = world.nodes[b];
+          var idx = world.springs.length;
+          world.springs.push({
+            bodyId: bodyId,
+            a: a,
+            b: b,
+            restLength: Math.hypot(nb.x - na.x, nb.y - na.y),
+            kFactor: kFactor || 1.0,
+            broken: false,
+            isBoundary: !!isBoundary,
+          });
+          return idx;
+        }
+
+        function addTriangle(bodyId, a, b, c, s1, s2, s3) {
+          var na = world.nodes[a];
+          var nb = world.nodes[b];
+          var nc = world.nodes[c];
+          var area = 0.5 * ((nb.x - na.x) * (nc.y - na.y) - (nc.x - na.x) * (nb.y - na.y));
+          var nB = b;
+          var nC = c;
+          if (area < 0) {
+            nB = c;
+            nC = b;
+            area = -area;
+          }
+          return {bodyId: bodyId, a: a, b: nB, c: nC, s1: s1, s2: s2, s3: s3, restArea: Math.max(1, area)};
+        }
+
+        function spawnSoftBody(shape, cx, cy, matId) {
+          var mat = SOFT_MATERIALS[matId || state.material];
+          var bodyId = world.nextBodyId++;
+          var nodeMass = mat.density * 1.15;
+          var triangles = [];
+          var outerLoop = [];
+          var innerLoop = null;
+          var clampedX = clamp(cx, 56, world.width - 56);
+          var clampedY = clamp(cy, 56, world.height - 56);
+
+          if (shape === 'cube') {
+            var cols = 4, rows = 4, step = 19;
+            var sx = clampedX - ((cols - 1) * step) / 2;
+            var sy = clampedY - ((rows - 1) * step) / 2;
+            var grid = [];
+            for (var r = 0; r < rows; r++) {
+              grid[r] = [];
+              for (var c = 0; c < cols; c++) {
+                grid[r][c] = addNode(bodyId, sx + c * step, sy + r * step, 7.5, nodeMass);
+              }
+            }
+            var horiz = [[], [], [], []];
+            var vert = [[], [], []];
+            for (r = 0; r < rows; r++) {
+              for (c = 0; c < cols - 1; c++) {
+                horiz[r][c] = addSpring(bodyId, grid[r][c], grid[r][c + 1], 1.0, r === 0 || r === rows - 1);
+              }
+            }
+            for (r = 0; r < rows - 1; r++) {
+              for (c = 0; c < cols; c++) {
+                vert[r][c] = addSpring(bodyId, grid[r][c], grid[r + 1][c], 1.0, c === 0 || c === cols - 1);
+              }
+            }
+            for (r = 0; r < rows - 1; r++) {
+              for (c = 0; c < cols - 1; c++) {
+                var d1 = addSpring(bodyId, grid[r][c], grid[r + 1][c + 1], 0.85, false);
+                addSpring(bodyId, grid[r + 1][c], grid[r][c + 1], 0.85, false);
+                triangles.push(addTriangle(bodyId, grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], horiz[r][c], vert[r][c + 1], d1));
+                triangles.push(addTriangle(bodyId, grid[r][c], grid[r + 1][c + 1], grid[r + 1][c], d1, horiz[r + 1][c], vert[r][c]));
+              }
+            }
+            for (r = 0; r < rows; r++) {
+              for (c = 0; c < cols - 2; c++) addSpring(bodyId, grid[r][c], grid[r][c + 2], 0.45, false);
+            }
+            for (r = 0; r < rows - 2; r++) {
+              for (c = 0; c < cols; c++) addSpring(bodyId, grid[r][c], grid[r + 2][c], 0.45, false);
+            }
+            for (c = 0; c < cols; c++) outerLoop.push(grid[0][c]);
+            for (r = 1; r < rows; r++) outerLoop.push(grid[r][cols - 1]);
+            for (c = cols - 2; c >= 0; c--) outerLoop.push(grid[rows - 1][c]);
+            for (r = rows - 2; r >= 1; r--) outerLoop.push(grid[r][0]);
+          } else if (shape === 'blob') {
+            var count = 14, outerR = 34, innerR = 16;
+            var center = addNode(bodyId, clampedX, clampedY, 8, nodeMass * 1.15);
+            var innerN = [], outerN = [];
+            for (var i = 0; i < count; i++) {
+              var ang = (i / count) * Math.PI * 2;
+              innerN.push(addNode(bodyId, clampedX + Math.cos(ang) * innerR, clampedY + Math.sin(ang) * innerR, 7, nodeMass * 0.9));
+              outerN.push(addNode(bodyId, clampedX + Math.cos(ang) * outerR, clampedY + Math.sin(ang) * outerR, 7.5, nodeMass));
+              outerLoop.push(outerN[i]);
+            }
+            var spC = [], inR = [], spO = [], diagO = [], outR = [];
+            for (i = 0; i < count; i++) {
+              var next = (i + 1) % count;
+              spC.push(addSpring(bodyId, center, innerN[i], 0.95, false));
+              inR.push(addSpring(bodyId, innerN[i], innerN[next], 0.95, false));
+              spO.push(addSpring(bodyId, innerN[i], outerN[i], 0.95, false));
+              diagO.push(addSpring(bodyId, innerN[i], outerN[next], 0.8, false));
+              addSpring(bodyId, innerN[next], outerN[i], 0.8, false);
+              outR.push(addSpring(bodyId, outerN[i], outerN[next], 1.0, true));
+              addSpring(bodyId, outerN[i], outerN[(i + 2) % count], 0.45, false);
+            }
+            for (i = 0; i < count; i++) {
+              next = (i + 1) % count;
+              triangles.push(addTriangle(bodyId, center, innerN[i], innerN[next], spC[i], inR[i], spC[next]));
+              triangles.push(addTriangle(bodyId, innerN[i], outerN[i], outerN[next], spO[i], outR[i], diagO[i]));
+              triangles.push(addTriangle(bodyId, innerN[i], outerN[next], innerN[next], diagO[i], spO[next], inR[i]));
+            }
+          } else {
+            var rCount = 14, rIn = 17, rOut = 37;
+            var rInnerN = [], rOuterN = [];
+            innerLoop = [];
+            for (i = 0; i < rCount; i++) {
+              ang = (i / rCount) * Math.PI * 2;
+              var iIdx = addNode(bodyId, clampedX + Math.cos(ang) * rIn, clampedY + Math.sin(ang) * rIn, 7, nodeMass);
+              var oIdx = addNode(bodyId, clampedX + Math.cos(ang) * rOut, clampedY + Math.sin(ang) * rOut, 7.5, nodeMass);
+              rInnerN.push(iIdx);
+              rOuterN.push(oIdx);
+              outerLoop.push(oIdx);
+              innerLoop.push(iIdx);
+            }
+            var irS = [], orS = [], spS = [], dgS = [];
+            for (i = 0; i < rCount; i++) {
+              next = (i + 1) % rCount;
+              irS.push(addSpring(bodyId, rInnerN[i], rInnerN[next], 1.0, true));
+              orS.push(addSpring(bodyId, rOuterN[i], rOuterN[next], 1.0, true));
+              spS.push(addSpring(bodyId, rInnerN[i], rOuterN[i], 0.95, false));
+              dgS.push(addSpring(bodyId, rInnerN[i], rOuterN[next], 0.85, false));
+              addSpring(bodyId, rInnerN[next], rOuterN[i], 0.85, false);
+              addSpring(bodyId, rOuterN[i], rOuterN[(i + 2) % rCount], 0.5, false);
+              addSpring(bodyId, rInnerN[i], rInnerN[(i + 2) % rCount], 0.45, false);
+            }
+            for (i = 0; i < rCount; i++) {
+              next = (i + 1) % rCount;
+              triangles.push(addTriangle(bodyId, rInnerN[i], rOuterN[i], rOuterN[next], spS[i], orS[i], dgS[i]));
+              triangles.push(addTriangle(bodyId, rInnerN[i], rOuterN[next], rInnerN[next], dgS[i], spS[next], irS[i]));
+            }
+          }
+
+          world.bodies.push({
+            id: bodyId,
+            shape: shape,
+            fillColor: mat.fillColor,
+            strokeColor: mat.strokeColor,
+            highlightColor: mat.highlightColor,
+            outerLoop: outerLoop,
+            innerLoop: innerLoop,
+            triangles: triangles,
+            isCut: false,
+          });
+        }
+
+        function spawnFluidParticle(x, y, vx, vy, kind) {
+          if (world.particles.length >= MAX_PARTICLES) {
+            world.particles.shift();
+          }
+          var spec = FLUID_SPECS[kind || state.fluid];
+          world.particles.push({
+            x: clamp(x, WALL_PAD, world.width - WALL_PAD),
+            y: clamp(y, WALL_PAD, world.height - WALL_PAD),
+            prevX: x - vx * 0.004,
+            prevY: y - vy * 0.004,
+            vx: vx,
+            vy: vy,
+            mass: spec.mass,
+            invMass: 1 / spec.mass,
+            viscMult: spec.viscMult,
+            cohesionMult: spec.cohesionMult,
+            r: spec.r,
+            g: spec.g,
+            b: spec.b,
+          });
+        }
+
+        function spawnFluidBox(x1, y1, x2, y2, spacing, kind) {
+          for (var y = y1; y <= y2; y += spacing) {
+            for (var x = x1; x <= x2; x += spacing) {
+              if (world.particles.length >= MAX_PARTICLES) return;
+              spawnFluidParticle(x + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 3, 0, 0, kind);
+            }
+          }
+        }
+
+        function loadPreset(presetId) {
+          clearWorld();
+          state.preset = presetId;
+          var w = world.width;
+          var h = world.height;
+          var cx = w * 0.5;
+
+          if (presetId === 'buoyancy') {
+            var tankW = Math.min(w * 0.72, 580);
+            var left = cx - tankW * 0.5;
+            var right = cx + tankW * 0.5;
+            var bottom = h - 36;
+            var top = Math.max(110, h - 270);
+            addWall(left, top, left, bottom, 12);
+            addWall(left, bottom, right, bottom, 12);
+            addWall(right, bottom, right, top, 12);
+            spawnFluidBox(left + 22, bottom - 140, right - 22, bottom - 18, 17, 'water');
+            spawnSoftBody('cube', cx - tankW * 0.25, top - 10, 'foam');
+            spawnSoftBody('blob', cx, top - 30, 'gel');
+            spawnSoftBody('ring', cx + tankW * 0.24, top - 15, 'rubber');
+          } else if (presetId === 'funnel') {
+            var midY = h * 0.44;
+            addWall(cx - 200, 90, cx - 42, midY - 35, 12);
+            addWall(cx + 200, 90, cx + 42, midY - 35, 12);
+            addWall(cx - 240, h - 130, cx - 24, h - 56, 12);
+            addWall(cx + 240, h - 130, cx + 24, h - 56, 12);
+            addWall(cx - 240, h - 130, cx - 240, h - 230, 10);
+            addWall(cx + 240, h - 130, cx + 240, h - 230, 10);
+            spawnSoftBody('blob', cx, h - 118, 'foam');
+            spawnSoftBody('cube', cx - 115, 65, 'gel');
+            spawnFluidBox(cx - 72, 55, cx + 72, 120, 16, 'honey');
+          } else if (presetId === 'tower') {
+            var floorY = h - 38;
+            var poolL = cx - 220, poolR = cx + 220;
+            addWall(poolL, floorY - 120, poolL, floorY, 12);
+            addWall(poolL, floorY, poolR, floorY, 12);
+            addWall(poolR, floorY, poolR, floorY - 120, 12);
+            spawnFluidBox(poolL + 20, floorY - 72, poolR - 20, floorY - 16, 17, 'water');
+            addWall(cx - 72, floorY - 92, cx + 72, floorY - 92, 12);
+            spawnSoftBody('cube', cx - 32, floorY - 134, 'foam');
+            spawnSoftBody('cube', cx + 32, floorY - 134, 'gel');
+            spawnSoftBody('cube', cx, floorY - 194, 'foam');
+            spawnSoftBody('ring', cx, floorY - 260, 'rubber');
+          } else {
+            var margin = Math.max(36, w * 0.08);
+            addWall(margin, h - 36, w - margin, h - 36, 12);
+          }
+        }
+
+        function cutAlongSegment(x1, y1, x2, y2) {
+          if (Math.hypot(x2 - x1, y2 - y1) < 2) return;
+          var severed = 0;
+          var affected = {};
+          for (var i = 0; i < world.springs.length; i++) {
+            var s = world.springs[i];
+            if (s.broken) continue;
+            var na = world.nodes[s.a];
+            var nb = world.nodes[s.b];
+            if (segmentsIntersect(x1, y1, x2, y2, na.x, na.y, nb.x, nb.y)) {
+              s.broken = true;
+              severed++;
+              affected[s.bodyId] = true;
+            }
+          }
+          if (severed > 0) {
+            for (i = 0; i < world.bodies.length; i++) {
+              if (affected[world.bodies[i].id]) world.bodies[i].isCut = true;
+            }
+            world.cutFlashes.push({x1: x1, y1: y1, x2: x2, y2: y2, life: 1});
+          }
+        }
+
+        function eraseAt(x, y, radius) {
+          var rSq = radius * radius;
+          world.particles = world.particles.filter(function (p) {
+            var dx = p.x - x, dy = p.y - y;
+            return dx * dx + dy * dy > rSq;
+          });
+          world.walls = world.walls.filter(function (w) {
+            var hit = closestPointOnSegment(x, y, w.x1, w.y1, w.x2, w.y2);
+            return hit.distSq > (radius + w.thickness * 0.5) * (radius + w.thickness * 0.5);
+          });
+          var hitBodies = {};
+          var any = false;
+          for (var i = 0; i < world.nodes.length; i++) {
+            var n = world.nodes[i];
+            var dx = n.x - x, dy = n.y - y;
+            if (dx * dx + dy * dy <= (radius + n.radius) * (radius + n.radius)) {
+              hitBodies[n.bodyId] = true;
+              any = true;
+            }
+          }
+          if (!any) return;
+          var oldToNew = new Int32Array(world.nodes.length);
+          for (i = 0; i < oldToNew.length; i++) oldToNew[i] = -1;
+          var keptNodes = [];
+          for (i = 0; i < world.nodes.length; i++) {
+            if (!hitBodies[world.nodes[i].bodyId]) {
+              oldToNew[i] = keptNodes.length;
+              keptNodes.push(world.nodes[i]);
+            }
+          }
+          world.nodes = keptNodes;
+          var spMap = new Int32Array(world.springs.length);
+          for (i = 0; i < spMap.length; i++) spMap[i] = -1;
+          var keptSprings = [];
+          for (i = 0; i < world.springs.length; i++) {
+            var sp = world.springs[i];
+            if (!hitBodies[sp.bodyId]) {
+              spMap[i] = keptSprings.length;
+              sp.a = oldToNew[sp.a];
+              sp.b = oldToNew[sp.b];
+              keptSprings.push(sp);
+            }
+          }
+          world.springs = keptSprings;
+          var keptBodies = [];
+          for (i = 0; i < world.bodies.length; i++) {
+            var b = world.bodies[i];
+            if (hitBodies[b.id]) continue;
+            b.outerLoop = b.outerLoop.map(function (idx) { return oldToNew[idx]; });
+            if (b.innerLoop) b.innerLoop = b.innerLoop.map(function (idx) { return oldToNew[idx]; });
+            b.triangles = b.triangles.map(function (t) {
+              return {
+                bodyId: t.bodyId,
+                a: oldToNew[t.a],
+                b: oldToNew[t.b],
+                c: oldToNew[t.c],
+                s1: spMap[t.s1],
+                s2: spMap[t.s2],
+                s3: spMap[t.s3],
+                restArea: t.restArea,
+              };
+            });
+            keptBodies.push(b);
+          }
+          world.bodies = keptBodies;
+          state.pointer.grabbedNodeIdx = -1;
+        }
+
+        function substep(subDt, gPx, stiffNorm, pressFactor, baseVisc, baseCoh) {
+          var dtSq = subDt * subDt;
+          var i, j, k;
+          for (i = 0; i < world.nodes.length; i++) {
+            var n = world.nodes[i];
+            n.prevX = n.x;
+            n.prevY = n.y;
+            n.vy += gPx * subDt;
+            n.vx *= 0.9985;
+            n.vy *= 0.9985;
+            n.x += n.vx * subDt;
+            n.y += n.vy * subDt;
+          }
+          if (state.pointer.active && state.pointer.grabbedNodeIdx >= 0) {
+            var gn = world.nodes[state.pointer.grabbedNodeIdx];
+            if (gn) {
+              gn.x += (state.pointer.x + state.pointer.grabOffsetX - gn.x) * 0.48;
+              gn.y += (state.pointer.y + state.pointer.grabOffsetY - gn.y) * 0.48;
+            }
+          }
+          for (i = 0; i < world.particles.length; i++) {
+            var p = world.particles[i];
+            p.prevX = p.x;
+            p.prevY = p.y;
+            p.vy += gPx * subDt;
+            p.vx *= 0.999;
+            p.vy *= 0.999;
+            p.x += p.vx * subDt;
+            p.y += p.vy * subDt;
+          }
+          for (var iter = 0; iter < CONSTRAINT_ITERS; iter++) {
+            for (i = 0; i < world.springs.length; i++) {
+              var sp = world.springs[i];
+              if (sp.broken) continue;
+              var na = world.nodes[sp.a], nb = world.nodes[sp.b];
+              var dx = nb.x - na.x, dy = nb.y - na.y;
+              var d = Math.hypot(dx, dy);
+              if (d < 1e-5) continue;
+              var diff = (d - sp.restLength) / d;
+              var sk = clamp(stiffNorm * sp.kFactor, 0.06, 0.94);
+              var wSum = na.invMass + nb.invMass;
+              if (wSum <= 0) continue;
+              var cx = dx * diff * sk, cy = dy * diff * sk;
+              na.x += cx * (na.invMass / wSum);
+              na.y += cy * (na.invMass / wSum);
+              nb.x -= cx * (nb.invMass / wSum);
+              nb.y -= cy * (nb.invMass / wSum);
+            }
+            for (var bi = 0; bi < world.bodies.length; bi++) {
+              var tris = world.bodies[bi].triangles;
+              for (var ti = 0; ti < tris.length; ti++) {
+                var tri = tris[ti];
+                if (world.springs[tri.s1].broken || world.springs[tri.s2].broken || world.springs[tri.s3].broken) continue;
+                na = world.nodes[tri.a];
+                nb = world.nodes[tri.b];
+                var nc = world.nodes[tri.c];
+                var area = 0.5 * ((nb.x - na.x) * (nc.y - na.y) - (nc.x - na.x) * (nb.y - na.y));
+                var target = tri.restArea * pressFactor;
+                if (area >= target * 0.998) continue;
+                var gax = 0.5 * (nb.y - nc.y), gay = 0.5 * (nc.x - nb.x);
+                var gbx = 0.5 * (nc.y - na.y), gby = 0.5 * (na.x - nc.x);
+                var gcx = 0.5 * (na.y - nb.y), gcy = 0.5 * (nb.x - na.x);
+                var denom = na.invMass * (gax * gax + gay * gay) + nb.invMass * (gbx * gbx + gby * gby) + nc.invMass * (gcx * gcx + gcy * gcy) + 0.05;
+                var lam = ((target - area) * 0.42) / denom;
+                na.x += lam * na.invMass * gax; na.y += lam * na.invMass * gay;
+                nb.x += lam * nb.invMass * gbx; nb.y += lam * nb.invMass * gby;
+                nc.x += lam * nc.invMass * gcx; nc.y += lam * nc.invMass * gcy;
+              }
+            }
+          }
+
+          world.headFluid.fill(-1);
+          world.headNode.fill(-1);
+          var cols = world.gridCols, rows = world.gridRows;
+          for (i = 0; i < world.particles.length; i++) {
+            p = world.particles[i];
+            var gcxp = clamp(Math.floor(p.x / FLUID_H), 0, cols - 1);
+            var gcyp = clamp(Math.floor(p.y / FLUID_H), 0, rows - 1);
+            var cell = gcyp * cols + gcxp;
+            world.nextFluid[i] = world.headFluid[cell];
+            world.headFluid[cell] = i;
+          }
+          for (i = 0; i < world.nodes.length; i++) {
+            n = world.nodes[i];
+            var gcxn = clamp(Math.floor(n.x / FLUID_H), 0, cols - 1);
+            var gcyn = clamp(Math.floor(n.y / FLUID_H), 0, rows - 1);
+            var ncell = gcyn * cols + gcxn;
+            world.nextNode[i] = world.headNode[ncell];
+            world.headNode[ncell] = i;
+          }
+
+          for (i = 0; i < world.particles.length; i++) {
+            var pi = world.particles[i];
+            var cxi = clamp(Math.floor(pi.x / FLUID_H), 0, cols - 1);
+            var cyi = clamp(Math.floor(pi.y / FLUID_H), 0, rows - 1);
+            var density = 0, nearDensity = 0;
+            var neighbors = [], dists = [];
+            var minX = cxi > 0 ? cxi - 1 : 0, maxX = cxi < cols - 1 ? cxi + 1 : cols - 1;
+            var minY = cyi > 0 ? cyi - 1 : 0, maxY = cyi < rows - 1 ? cyi + 1 : rows - 1;
+            for (var ny = minY; ny <= maxY; ny++) {
+              var rowOff = ny * cols;
+              for (var nx = minX; nx <= maxX; nx++) {
+                j = world.headFluid[rowOff + nx];
+                while (j !== -1) {
+                  if (j !== i) {
+                    var pj = world.particles[j];
+                    dx = pj.x - pi.x; dy = pj.y - pi.y;
+                    var dSq = dx * dx + dy * dy;
+                    if (dSq < FLUID_H_SQ && dSq > 1e-7) {
+                      d = Math.sqrt(dSq);
+                      var q = 1 - d / FLUID_H;
+                      density += q * q * pj.mass;
+                      nearDensity += q * q * q * pj.mass;
+                      neighbors.push(j);
+                      dists.push(d);
+                    }
+                  }
+                  j = world.nextFluid[j];
+                }
+              }
+            }
+            var press = FLUID_STIFFNESS * (density - FLUID_REST_DENSITY);
+            var nearPress = FLUID_NEAR_STIFFNESS * nearDensity;
+            var dxAcc = 0, dyAcc = 0;
+            for (k = 0; k < neighbors.length; k++) {
+              j = neighbors[k];
+              pj = world.particles[j];
+              d = dists[k];
+              q = 1 - d / FLUID_H;
+              var invD = 1 / d;
+              var ux = (pj.x - pi.x) * invD, uy = (pj.y - pi.y) * invD;
+              var disp = clamp((press * q + nearPress * q * q) * dtSq, -6.5, 6.5);
+              var coh = baseCoh * 0.5 * (pi.cohesionMult + pj.cohesionMult) * q * (1 - q);
+              var net = disp * 0.5 - coh;
+              wSum = pi.invMass + pj.invMass;
+              var fi = pi.invMass / wSum, fj = pj.invMass / wSum;
+              pj.x += ux * net * fj * 2; pj.y += uy * net * fj * 2;
+              dxAcc -= ux * net * fi * 2; dyAcc -= uy * net * fi * 2;
+              var van = (pi.vx - pj.vx) * ux + (pi.vy - pj.vy) * uy;
+              if (van > 0) {
+                var visc = clamp(baseVisc * 0.5 * (pi.viscMult + pj.viscMult) * q, 0, 0.45);
+                var imp = van * visc * subDt * 0.5;
+                pi.vx -= ux * imp; pi.vy -= uy * imp;
+                pj.vx += ux * imp; pj.vy += uy * imp;
+              }
+            }
+            pi.x += dxAcc;
+            pi.y += dyAcc;
+          }
+
+          for (i = 0; i < world.nodes.length; i++) {
+            var ni = world.nodes[i];
+            cxi = clamp(Math.floor(ni.x / FLUID_H), 0, cols - 1);
+            cyi = clamp(Math.floor(ni.y / FLUID_H), 0, rows - 1);
+            minX = cxi > 0 ? cxi - 1 : 0; maxX = cxi < cols - 1 ? cxi + 1 : cols - 1;
+            minY = cyi > 0 ? cyi - 1 : 0; maxY = cyi < rows - 1 ? cyi + 1 : rows - 1;
+            var nfr = ni.radius + 7.2, nfrSq = nfr * nfr;
+            for (ny = minY; ny <= maxY; ny++) {
+              rowOff = ny * cols;
+              for (nx = minX; nx <= maxX; nx++) {
+                var fIdx = world.headFluid[rowOff + nx];
+                while (fIdx !== -1) {
+                  var fp = world.particles[fIdx];
+                  dx = fp.x - ni.x; dy = fp.y - ni.y;
+                  dSq = dx * dx + dy * dy;
+                  if (dSq < nfrSq && dSq > 1e-6) {
+                    d = Math.sqrt(dSq);
+                    var ov = nfr - d;
+                    ux = dx / d; uy = dy / d;
+                    wSum = ni.invMass + fp.invMass;
+                    ni.x -= ux * ov * (ni.invMass / wSum) * 0.85;
+                    ni.y -= uy * ov * (ni.invMass / wSum) * 0.85;
+                    fp.x += ux * ov * (fp.invMass / wSum) * 0.85;
+                    fp.y += uy * ov * (fp.invMass / wSum) * 0.85;
+                  }
+                  fIdx = world.nextFluid[fIdx];
+                }
+                var oIdx = world.headNode[rowOff + nx];
+                while (oIdx !== -1) {
+                  if (oIdx > i) {
+                    var nj = world.nodes[oIdx];
+                    if (nj.bodyId !== ni.bodyId) {
+                      dx = nj.x - ni.x; dy = nj.y - ni.y;
+                      var md = ni.radius + nj.radius;
+                      dSq = dx * dx + dy * dy;
+                      if (dSq < md * md && dSq > 1e-6) {
+                        d = Math.sqrt(dSq);
+                        ov = md - d;
+                        ux = dx / d; uy = dy / d;
+                        wSum = ni.invMass + nj.invMass;
+                        ni.x -= ux * ov * (ni.invMass / wSum);
+                        ni.y -= uy * ov * (ni.invMass / wSum);
+                        nj.x += ux * ov * (nj.invMass / wSum);
+                        nj.y += uy * ov * (nj.invMass / wSum);
+                      }
+                    }
+                  }
+                  oIdx = world.nextNode[oIdx];
+                }
+              }
+            }
+          }
+
+          for (i = 0; i < world.springs.length; i++) {
+            sp = world.springs[i];
+            if (sp.broken || !sp.isBoundary) continue;
+            na = world.nodes[sp.a]; nb = world.nodes[sp.b];
+            minX = Math.max(0, Math.floor((Math.min(na.x, nb.x) - 12) / FLUID_H));
+            maxX = Math.min(cols - 1, Math.floor((Math.max(na.x, nb.x) + 12) / FLUID_H));
+            minY = Math.max(0, Math.floor((Math.min(na.y, nb.y) - 12) / FLUID_H));
+            maxY = Math.min(rows - 1, Math.floor((Math.max(na.y, nb.y) + 12) / FLUID_H));
+            for (ny = minY; ny <= maxY; ny++) {
+              rowOff = ny * cols;
+              for (nx = minX; nx <= maxX; nx++) {
+                fIdx = world.headFluid[rowOff + nx];
+                while (fIdx !== -1) {
+                  fp = world.particles[fIdx];
+                  var hit = closestPointOnSegment(fp.x, fp.y, na.x, na.y, nb.x, nb.y);
+                  if (hit.distSq < 56.25 && hit.distSq > 1e-6) {
+                    d = Math.sqrt(hit.distSq);
+                    ov = 7.5 - d;
+                    ux = (fp.x - hit.x) / d; uy = (fp.y - hit.y) / d;
+                    var avgInv = 0.5 * (na.invMass + nb.invMass);
+                    wSum = fp.invMass + avgInv;
+                    fp.x += ux * ov * (fp.invMass / wSum);
+                    fp.y += uy * ov * (fp.invMass / wSum);
+                    na.x -= ux * ov * (avgInv / wSum) * 0.5;
+                    na.y -= uy * ov * (avgInv / wSum) * 0.5;
+                    nb.x -= ux * ov * (avgInv / wSum) * 0.5;
+                    nb.y -= uy * ov * (avgInv / wSum) * 0.5;
+                  }
+                  fIdx = world.nextFluid[fIdx];
+                }
+              }
+            }
+          }
+
+          var minBX = WALL_PAD, maxBX = world.width - WALL_PAD;
+          var minBY = WALL_PAD, maxBY = world.height - WALL_PAD;
+          for (i = 0; i < world.nodes.length; i++) {
+            n = world.nodes[i];
+            for (j = 0; j < world.walls.length; j++) {
+              var w = world.walls[j];
+              var mr = n.radius + w.thickness * 0.5;
+              hit = closestPointOnSegment(n.x, n.y, w.x1, w.y1, w.x2, w.y2);
+              if (hit.distSq < mr * mr && hit.distSq > 1e-7) {
+                d = Math.sqrt(hit.distSq);
+                var pen = mr - d;
+                n.x += ((n.x - hit.x) / d) * pen;
+                n.y += ((n.y - hit.y) / d) * pen;
+                n.prevX += (n.x - n.prevX) * 0.08;
+              }
+            }
+            if (n.x < minBX + n.radius) n.x = minBX + n.radius;
+            if (n.x > maxBX - n.radius) n.x = maxBX - n.radius;
+            if (n.y < minBY + n.radius) n.y = minBY + n.radius;
+            if (n.y > maxBY - n.radius) n.y = maxBY - n.radius;
+            n.vx = clamp((n.x - n.prevX) / subDt, -MAX_VEL, MAX_VEL);
+            n.vy = clamp((n.y - n.prevY) / subDt, -MAX_VEL, MAX_VEL);
+          }
+          for (i = 0; i < world.particles.length; i++) {
+            p = world.particles[i];
+            for (j = 0; j < world.walls.length; j++) {
+              w = world.walls[j];
+              mr = 5.5 + w.thickness * 0.5;
+              hit = closestPointOnSegment(p.x, p.y, w.x1, w.y1, w.x2, w.y2);
+              if (hit.distSq < mr * mr && hit.distSq > 1e-7) {
+                d = Math.sqrt(hit.distSq);
+                pen = mr - d;
+                p.x += ((p.x - hit.x) / d) * pen;
+                p.y += ((p.y - hit.y) / d) * pen;
+              }
+            }
+            if (p.x < minBX) p.x = minBX;
+            if (p.x > maxBX) p.x = maxBX;
+            if (p.y < minBY) p.y = minBY;
+            if (p.y > maxBY) p.y = maxBY;
+            p.vx = clamp((p.x - p.prevX) / subDt, -MAX_VEL, MAX_VEL);
+            p.vy = clamp((p.y - p.prevY) / subDt, -MAX_VEL, MAX_VEL);
+          }
+        }
+
+        function stepWorld(dt) {
+          for (var i = world.cutFlashes.length - 1; i >= 0; i--) {
+            world.cutFlashes[i].life -= dt * 4.5;
+            if (world.cutFlashes[i].life <= 0) world.cutFlashes.splice(i, 1);
+          }
+          var clampedDt = Math.min(dt, 1 / 30);
+          var subDt = clampedDt / SUBSTEPS;
+          var gPx = state.params.gravity * 72;
+          var stiffNorm = clamp(state.params.stiffness / 100, 0.12, 1.0);
+          var pressFactor = clamp(state.params.pressure / 100, 0.4, 1.8);
+          var baseVisc = (state.params.viscosity / 100) * 0.42;
+          var baseCoh = (state.params.cohesion / 100) * 0.095;
+          for (var s = 0; s < SUBSTEPS; s++) {
+            substep(subDt, gPx, stiffNorm, pressFactor, baseVisc, baseCoh);
+          }
+        }
+
+        function getFluidSprite(r, g, b) {
+          var key = r + ',' + g + ',' + b;
+          if (world.spriteCache[key]) return world.spriteCache[key];
+          var size = 34, c = document.createElement('canvas');
+          c.width = size; c.height = size;
+          var ctx = c.getContext('2d');
+          var half = size / 2;
+          var grad = ctx.createRadialGradient(half, half, 1, half, half, half);
+          grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.96)');
+          grad.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',0.55)');
+          grad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, size, size);
+          world.spriteCache[key] = c;
+          return c;
+        }
+
+        function traceSmoothLoop(ctx, indices) {
+          var len = indices.length;
+          if (len < 3) return;
+          var startX = (world.nodes[indices[len - 1]].x + world.nodes[indices[0]].x) * 0.5;
+          var startY = (world.nodes[indices[len - 1]].y + world.nodes[indices[0]].y) * 0.5;
+          ctx.moveTo(startX, startY);
+          for (var i = 0; i < len; i++) {
+            var curr = world.nodes[indices[i]];
+            var next = world.nodes[indices[(i + 1) % len]];
+            ctx.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) * 0.5, (curr.y + next.y) * 0.5);
+          }
+          ctx.closePath();
+        }
+
+        function renderWorld(ctx) {
+          var w = world.width, h = world.height;
+          ctx.fillStyle = '#F8FAFC';
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#F1F5F9';
+          ctx.beginPath();
+          for (var x = 20; x < w; x += 20) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); }
+          for (var y = 20; y < h; y += 20) { ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); }
+          ctx.stroke();
+
+          ctx.strokeStyle = '#E2E8F0';
+          ctx.beginPath();
+          for (x = 80; x < w; x += 80) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); }
+          for (y = 80; y < h; y += 80) { ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); }
+          ctx.stroke();
+
+          ctx.strokeStyle = '#CBD5E1';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(WALL_PAD - 2, WALL_PAD - 2, w - (WALL_PAD - 2) * 2, h - (WALL_PAD - 2) * 2);
+
+          if (state.renderMode === 'smooth' && world.particles.length > 0) {
+            var mc = world.metaCanvas, mctx = world.metaCtx, sc = world.metaScale;
+            mctx.clearRect(0, 0, mc.width, mc.height);
+            var sSize = 32 * sc, hSize = sSize * 0.5;
+            for (var i = 0; i < world.particles.length; i++) {
+              var p = world.particles[i];
+              mctx.drawImage(getFluidSprite(p.r, p.g, p.b), p.x * sc - hSize, p.y * sc - hSize, sSize, sSize);
+            }
+            var img = mctx.getImageData(0, 0, mc.width, mc.height);
+            var data = img.data;
+            for (i = 0; i < data.length; i += 4) {
+              var a = data[i + 3];
+              if (a < 105) {
+                data[i + 3] = 0;
+              } else if (a < 138) {
+                data[i] = Math.floor(data[i] * 0.72);
+                data[i + 1] = Math.floor(data[i + 1] * 0.72);
+                data[i + 2] = Math.floor(data[i + 2] * 0.8);
+                data[i + 3] = 235;
+              } else {
+                data[i + 3] = 208;
+              }
+            }
+            mctx.putImageData(img, 0, 0);
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(mc, 0, 0, w, h);
+            ctx.restore();
+          } else {
+            for (i = 0; i < world.particles.length; i++) {
+              p = world.particles[i];
+              ctx.fillStyle = 'rgba(' + p.r + ',' + p.g + ',' + p.b + ',0.85)';
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          for (var bi = 0; bi < world.bodies.length; bi++) {
+            var b = world.bodies[bi];
+            if (state.renderMode === 'smooth') {
+              if (!b.isCut) {
+                ctx.save();
+                ctx.beginPath();
+                traceSmoothLoop(ctx, b.outerLoop);
+                if (b.innerLoop) traceSmoothLoop(ctx, b.innerLoop.slice().reverse());
+                ctx.fillStyle = b.fillColor;
+                ctx.fill('evenodd');
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = b.strokeColor;
+                ctx.stroke();
+                ctx.restore();
+              } else {
+                ctx.save();
+                ctx.fillStyle = b.fillColor;
+                ctx.strokeStyle = b.fillColor;
+                ctx.lineWidth = 1;
+                for (var ti = 0; ti < b.triangles.length; ti++) {
+                  var tri = b.triangles[ti];
+                  if (world.springs[tri.s1].broken || world.springs[tri.s2].broken || world.springs[tri.s3].broken) continue;
+                  ctx.beginPath();
+                  ctx.moveTo(world.nodes[tri.a].x, world.nodes[tri.a].y);
+                  ctx.lineTo(world.nodes[tri.b].x, world.nodes[tri.b].y);
+                  ctx.lineTo(world.nodes[tri.c].x, world.nodes[tri.c].y);
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.stroke();
+                }
+                ctx.strokeStyle = b.strokeColor;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (var si = 0; si < world.springs.length; si++) {
+                  var sp = world.springs[si];
+                  if (sp.bodyId !== b.id || sp.broken || !sp.isBoundary) continue;
+                  ctx.moveTo(world.nodes[sp.a].x, world.nodes[sp.a].y);
+                  ctx.lineTo(world.nodes[sp.b].x, world.nodes[sp.b].y);
+                }
+                ctx.stroke();
+                ctx.restore();
+              }
+            } else {
+              for (si = 0; si < world.springs.length; si++) {
+                sp = world.springs[si];
+                if (sp.bodyId !== b.id || sp.broken) continue;
+                var na = world.nodes[sp.a], nb = world.nodes[sp.b];
+                var d = Math.hypot(nb.x - na.x, nb.y - na.y);
+                var strain = (d - sp.restLength) / Math.max(1, sp.restLength);
+                ctx.strokeStyle = Math.abs(strain) < 0.04 ? b.strokeColor : strain > 0 ? '#DC2626' : '#0284C7';
+                ctx.lineWidth = sp.isBoundary ? 2 : 1;
+                ctx.beginPath();
+                ctx.moveTo(na.x, na.y);
+                ctx.lineTo(nb.x, nb.y);
+                ctx.stroke();
+              }
+            }
+          }
+
+          for (i = 0; i < world.walls.length; i++) {
+            var wall = world.walls[i];
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = wall.thickness;
+            ctx.beginPath();
+            ctx.moveTo(wall.x1, wall.y1);
+            ctx.lineTo(wall.x2, wall.y2);
+            ctx.stroke();
+            ctx.strokeStyle = '#64748B';
+            ctx.lineWidth = Math.max(2, wall.thickness - 5);
+            ctx.beginPath();
+            ctx.moveTo(wall.x1, wall.y1);
+            ctx.lineTo(wall.x2, wall.y2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (state.pointer.active && state.tool === 'wall') {
+            ctx.save();
+            ctx.setLineDash([6, 4]);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#0284C7';
+            ctx.lineWidth = 10;
+            ctx.globalAlpha = 0.55;
+            ctx.beginPath();
+            ctx.moveTo(state.pointer.startX, state.pointer.startY);
+            ctx.lineTo(state.pointer.x, state.pointer.y);
+            ctx.stroke();
+            ctx.restore();
+          } else if (state.pointer.active && state.tool === 'cut') {
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = '#DC2626';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(state.pointer.startX, state.pointer.startY);
+            ctx.lineTo(state.pointer.x, state.pointer.y);
+            ctx.stroke();
+            ctx.restore();
+          } else if (state.pointer.active && state.tool === 'erase') {
+            ctx.save();
+            ctx.strokeStyle = '#DC2626';
+            ctx.fillStyle = 'rgba(220,38,38,0.08)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.arc(state.pointer.x, state.pointer.y, 32, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          } else if (state.pointer.active && state.tool === 'grab' && state.pointer.grabbedNodeIdx >= 0) {
+            var gn = world.nodes[state.pointer.grabbedNodeIdx];
+            if (gn) {
+              ctx.save();
+              ctx.strokeStyle = '#0284C7';
+              ctx.setLineDash([4, 3]);
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(gn.x, gn.y);
+              ctx.lineTo(state.pointer.x, state.pointer.y);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          for (i = 0; i < world.cutFlashes.length; i++) {
+            var fl = world.cutFlashes[i];
+            ctx.save();
+            ctx.globalAlpha = clamp(fl.life, 0, 1);
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(fl.x1, fl.y1);
+            ctx.lineTo(fl.x2, fl.y2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // DOM wiring
+        var stage = document.getElementById('stage');
+        var canvas = document.getElementById('sim-canvas');
+        var ctx = canvas.getContext('2d');
+        var hud = document.getElementById('hud');
+        var hint = document.getElementById('tool-hint');
+        var sidebar = document.getElementById('sidebar');
+
+        function fitCanvas() {
+          var rect = stage.getBoundingClientRect();
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+          canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          resizeWorld(rect.width, rect.height);
+        }
+
+        fitCanvas();
+        loadPreset('buoyancy');
+
+        window.addEventListener('resize', function () {
+          fitCanvas();
+        });
+
+        function setTool(toolId) {
+          state.tool = toolId;
+          var btns = document.querySelectorAll('#tool-grid .tool-btn');
+          for (var i = 0; i < btns.length; i++) {
+            btns[i].classList.toggle('active', btns[i].getAttribute('data-tool') === toolId);
+          }
+          hint.textContent = TOOL_HINTS[toolId] || '';
+          canvas.style.cursor = toolId === 'grab' ? 'grab' : 'crosshair';
+        }
+
+        document.getElementById('tool-grid').addEventListener('click', function (e) {
+          var btn = e.target.closest('.tool-btn');
+          if (!btn) return;
+          setTool(btn.getAttribute('data-tool'));
+        });
+
+        document.querySelector('.preset-bar').addEventListener('click', function (e) {
+          var btn = e.target.closest('.preset-btn');
+          if (!btn) return;
+          var pid = btn.getAttribute('data-preset');
+          var all = document.querySelectorAll('.preset-btn');
+          for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+          btn.classList.add('active');
+          loadPreset(pid);
+        });
+
+        document.getElementById('fluid-select').addEventListener('click', function (e) {
+          var btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.fluid = btn.getAttribute('data-fluid');
+          var all = document.querySelectorAll('#fluid-select .seg-btn');
+          for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+          btn.classList.add('active');
+        });
+
+        document.getElementById('material-select').addEventListener('click', function (e) {
+          var btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.material = btn.getAttribute('data-mat');
+          var all = document.querySelectorAll('#material-select .seg-btn');
+          for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+          btn.classList.add('active');
+        });
+
+        document.getElementById('render-select').addEventListener('click', function (e) {
+          var btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.renderMode = btn.getAttribute('data-mode');
+          var all = document.querySelectorAll('#render-select .seg-btn');
+          for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+          btn.classList.add('active');
+        });
+
+        function bindSlider(id, valId, key, unit) {
+          var el = document.getElementById(id);
+          var out = document.getElementById(valId);
+          el.addEventListener('input', function () {
+            var v = parseFloat(el.value);
+            state.params[key] = v;
+            out.textContent = v + ' ' + unit;
+          });
+        }
+        bindSlider('sl-gravity', 'val-gravity', 'gravity', 'm/s²');
+        bindSlider('sl-stiffness', 'val-stiffness', 'stiffness', 'kPa');
+        bindSlider('sl-pressure', 'val-pressure', 'pressure', '%');
+        bindSlider('sl-viscosity', 'val-viscosity', 'viscosity', 'mPa·s');
+        bindSlider('sl-cohesion', 'val-cohesion', 'cohesion', 'mN/m');
+
+        var playBtn = document.getElementById('btn-play');
+        playBtn.addEventListener('click', function () {
+          state.paused = !state.paused;
+          playBtn.textContent = state.paused ? 'Play' : 'Pause';
+        });
+        document.getElementById('btn-step').addEventListener('click', function () {
+          state.paused = true;
+          playBtn.textContent = 'Play';
+          stepWorld(1 / 60);
+        });
+        document.getElementById('btn-reset').addEventListener('click', function () {
+          loadPreset(state.preset);
+        });
+        document.getElementById('toggle-rail').addEventListener('click', function () {
+          sidebar.classList.toggle('collapsed');
+          setTimeout(fitCanvas, 20);
+        });
+
+        function getCanvasCoords(e) {
+          var rect = canvas.getBoundingClientRect();
+          return {x: e.clientX - rect.left, y: e.clientY - rect.top};
+        }
+
+        canvas.addEventListener('pointerdown', function (e) {
+          canvas.setPointerCapture(e.pointerId);
+          var pt = getCanvasCoords(e);
+          state.pointer.active = true;
+          state.pointer.x = pt.x;
+          state.pointer.y = pt.y;
+          state.pointer.prevX = pt.x;
+          state.pointer.prevY = pt.y;
+          state.pointer.startX = pt.x;
+          state.pointer.startY = pt.y;
+
+          if (state.tool === 'grab') {
+            var best = -1, bestD2 = 38 * 38;
+            for (var i = 0; i < world.nodes.length; i++) {
+              var n = world.nodes[i];
+              var d2 = (n.x - pt.x) * (n.x - pt.x) + (n.y - pt.y) * (n.y - pt.y);
+              if (d2 < bestD2) { bestD2 = d2; best = i; }
+            }
+            state.pointer.grabbedNodeIdx = best;
+            if (best >= 0) {
+              state.pointer.grabOffsetX = world.nodes[best].x - pt.x;
+              state.pointer.grabOffsetY = world.nodes[best].y - pt.y;
+            }
+            canvas.style.cursor = 'grabbing';
+          } else if (state.tool === 'cube' || state.tool === 'blob' || state.tool === 'ring') {
+            spawnSoftBody(state.tool, pt.x, pt.y, state.material);
+          } else if (state.tool === 'erase') {
+            eraseAt(pt.x, pt.y, 32);
+          }
+        });
+
+        canvas.addEventListener('pointermove', function (e) {
+          var pt = getCanvasCoords(e);
+          state.pointer.prevX = state.pointer.x;
+          state.pointer.prevY = state.pointer.y;
+          state.pointer.x = pt.x;
+          state.pointer.y = pt.y;
+          if (state.pointer.active && state.tool === 'cut') {
+            cutAlongSegment(state.pointer.prevX, state.pointer.prevY, pt.x, pt.y);
+          }
+        });
+
+        function endPointer() {
+          if (state.pointer.active && state.tool === 'wall') {
+            addWall(state.pointer.startX, state.pointer.startY, state.pointer.x, state.pointer.y, 12);
+          }
+          state.pointer.active = false;
+          state.pointer.grabbedNodeIdx = -1;
+          canvas.style.cursor = state.tool === 'grab' ? 'grab' : 'crosshair';
+        }
+        canvas.addEventListener('pointerup', endPointer);
+        canvas.addEventListener('pointercancel', endPointer);
+
+        window.addEventListener('keydown', function (e) {
+          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+          var keyTools = {'1': 'grab', '2': 'pour', '3': 'cube', '4': 'blob', '5': 'ring', '6': 'cut', '7': 'wall', '8': 'erase'};
+          if (keyTools[e.key]) setTool(keyTools[e.key]);
+          if (e.code === 'Space') { e.preventDefault(); playBtn.click(); }
+          if (e.key === 'r' || e.key === 'R') loadPreset(state.preset);
+        });
+
+        var lastTime = performance.now();
+        var fpsSmooth = 60;
+        var hudTimer = 0;
+
+        function loop(now) {
+          var dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+          if (dt > 0) fpsSmooth = fpsSmooth * 0.9 + (1 / dt) * 0.1;
+
+          if (state.pointer.active) {
+            if (state.tool === 'pour') {
+              world.pourAccum += dt * 76;
+              var cnt = Math.floor(world.pourAccum);
+              world.pourAccum -= cnt;
+              var dvx = (state.pointer.x - state.pointer.prevX) * 8;
+              var dvy = (state.pointer.y - state.pointer.prevY) * 8;
+              for (var i = 0; i < cnt; i++) {
+                spawnFluidParticle(
+                  state.pointer.x + (Math.random() - 0.5) * 14,
+                  state.pointer.y + (Math.random() - 0.5) * 10,
+                  clamp(dvx + (Math.random() - 0.5) * 45, -240, 240),
+                  clamp(dvy + 95, -180, 280),
+                  state.fluid
+                );
+              }
+            } else if (state.tool === 'grab' && state.pointer.grabbedNodeIdx === -1) {
+              var svx = (state.pointer.x - state.pointer.prevX) / Math.max(dt, 0.008);
+              var svy = (state.pointer.y - state.pointer.prevY) / Math.max(dt, 0.008);
+              for (i = 0; i < world.particles.length; i++) {
+                var p = world.particles[i];
+                var d2 = (p.x - state.pointer.x) * (p.x - state.pointer.x) + (p.y - state.pointer.y) * (p.y - state.pointer.y);
+                if (d2 < 46 * 46) {
+                  var fac = (1 - Math.sqrt(d2) / 46) * 0.35;
+                  p.vx += clamp(svx, -550, 550) * fac;
+                  p.vy += clamp(svy, -550, 550) * fac;
+                }
+              }
+            } else if (state.tool === 'erase') {
+              eraseAt(state.pointer.x, state.pointer.y, 32);
+            }
+          }
+
+          if (!state.paused) {
+            stepWorld(dt || 1 / 60);
+          }
+
+          renderWorld(ctx);
+
+          hudTimer += dt;
+          if (hudTimer > 0.12) {
+            hudTimer = 0;
+            hud.textContent = world.nodes.length + ' nodes · ' + world.particles.length + ' particles · ' + Math.round(fpsSmooth) + ' fps';
+          }
+          requestAnimationFrame(loop);
+        }
+
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>

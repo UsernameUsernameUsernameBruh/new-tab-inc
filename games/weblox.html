@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#191B1D] text-white select-none">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>WEBLOX 2D - Blox Fruits Update & Locked Camera</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Gotham+SSm:wght@400;500;700;900&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            rbxDark: '#191B1D',
+            rbxCard: '#232527',
+            rbxBorder: '#393B3D',
+            rbxGreen: '#00A2FF',
+            rbxRobux: '#00E676',
+            rbxGold: '#FFD700',
+            rbxRed: '#FF2A2A'
+          },
+          fontFamily: { sans: ['Gotham SSm', 'Inter', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #191B1D; }
+    ::-webkit-scrollbar-thumb { background: #393B3D; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #00A2FF; }
+
+    body {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      font-family: 'Gotham SSm', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .rbx-tilt-logo { transform: rotate(-15deg); }
+
+    .rbx-btn {
+      background: linear-gradient(180deg, #00A2FF 0%, #0077CC 100%);
+      border-bottom: 3px solid #0055A0;
+      transition: transform 0.05s ease, background 0.1s ease;
+      cursor: pointer;
+    }
+    .rbx-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+    }
+
+    .rbx-btn-green {
+      background: linear-gradient(180deg, #00E676 0%, #00A854 100%);
+      border-bottom: 3px solid #007A3D;
+    }
+
+    .rbx-btn-gold {
+      background: linear-gradient(180deg, #FFD700 0%, #D4AF37 100%);
+      border-bottom: 3px solid #997A15;
+      color: #000;
+    }
+
+    #gameCanvas { image-rendering: pixelated; }
+
+    .ctrl-btn {
+      background: rgba(35, 37, 39, 0.85);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      user-select: none;
+    }
+    .ctrl-btn:active, .ctrl-btn.active {
+      background: rgba(0, 162, 255, 0.8) !important;
+      border-color: #FFFFFF !important;
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col overflow-hidden bg-[#191B1D]">
+
+  <!-- TOP BAR -->
+  <header class="h-12 bg-black/95 border-b border-[#393B3D] px-3 flex items-center justify-between shrink-0 z-40">
+    <div class="flex items-center space-x-3">
+      <div onclick="switchView('discover')" class="flex items-center space-x-2 cursor-pointer group">
+        <div class="w-7 h-7 bg-white rounded flex items-center justify-center rbx-tilt-logo shadow-md group-hover:scale-105 transition-transform">
+          <div class="w-2.5 h-2.5 bg-black rbx-tilt-logo"></div>
+        </div>
+        <span class="text-base font-black tracking-wider text-white">WEBLOX <span class="text-[10px] px-1.5 py-0.5 bg-emerald-500 rounded text-black font-extrabold">BLOX FRUITS UPDATE</span></span>
+      </div>
+
+      <nav class="flex items-center space-x-1 text-xs font-bold">
+        <button onclick="switchView('discover')" id="tab-discover" class="px-3 py-1.5 rounded-lg text-white bg-[#232527] border border-[#393B3D]">Games</button>
+        <button onclick="switchView('avatar')" id="tab-avatar" class="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#232527]">Avatar</button>
+        <button onclick="switchView('catalog')" id="tab-catalog" class="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#232527]">Shop</button>
+      </nav>
+    </div>
+
+    <div class="flex items-center space-x-3 text-xs font-extrabold">
+      <div class="flex items-center space-x-1 bg-[#232527] px-2.5 py-1 rounded-full border border-[#393B3D]">
+        <div class="w-4 h-4 rounded-full bg-rbxRobux text-black flex items-center justify-center font-black text-[9px]">R</div>
+        <span id="topBarRobux" class="text-rbxRobux">15,000</span>
+      </div>
+
+      <button onclick="toggleAudio()" id="audioToggleBtn" class="w-8 h-8 bg-[#232527] hover:bg-[#393B3D] rounded-full border border-[#393B3D] flex items-center justify-center text-gray-300">
+        <i class="fa-solid fa-volume-high" id="audioIcon"></i>
+      </button>
+
+      <div onclick="switchView('avatar')" class="flex items-center space-x-2 bg-[#232527] hover:bg-[#393B3D] px-2 py-1 rounded-full border border-[#393B3D] cursor-pointer">
+        <div class="w-6 h-6 rounded-full bg-gray-700 overflow-hidden relative border border-rbxGreen">
+          <canvas id="headerAvatar" width="24" height="24" class="w-full h-full"></canvas>
+        </div>
+        <span id="topBarUser" class="text-gray-200 hidden sm:inline">Pirate_King2026</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main id="appMain" class="flex-1 overflow-y-auto relative p-4 md:p-6 bg-[#191B1D]">
+
+    <!-- DISCOVER / GAMES LIST -->
+    <section id="view-discover" class="max-w-7xl mx-auto space-y-6">
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div>
+          <h1 class="text-2xl font-black text-white">Games Hub</h1>
+          <p class="text-xs text-gray-400">Fixed Player Camera Centering, Tree Respawns & Blox Fruits Added!</p>
+        </div>
+        <div class="flex items-center bg-[#232527] border border-[#393B3D] rounded-xl px-3 py-2 w-full sm:w-80">
+          <i class="fa-solid fa-magnifying-glass text-gray-400 mr-2 text-sm"></i>
+          <input type="text" id="gameSearch" onkeyup="filterRobloxGames()" placeholder="Search experiences..." class="bg-transparent text-xs text-white outline-none w-full">
+        </div>
+      </div>
+
+      <div id="robloxGamesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"></div>
+    </section>
+
+    <!-- AVATAR EDITOR -->
+    <section id="view-avatar" class="hidden max-w-4xl mx-auto space-y-6">
+      <div class="border-b border-[#393B3D] pb-3 flex justify-between items-center">
+        <h1 class="text-xl font-black text-white">Avatar Fitting Room (R6 Engine)</h1>
+        <button onclick="SaveSystem.save()" class="rbx-btn px-4 py-2 rounded-xl text-xs font-bold">Save Character</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <div class="md:col-span-5 bg-[#232527] border border-[#393B3D] rounded-2xl p-6 flex flex-col items-center justify-center">
+          <canvas id="avatarCanvas" width="220" height="260" class="my-2 bg-[#191B1D] border border-[#393B3D] rounded-xl"></canvas>
+          <button onclick="toggleAvatarAnim()" class="mt-3 px-4 py-1.5 bg-[#191B1D] border border-[#393B3D] text-xs font-bold rounded-lg text-rbxGreen">Toggle Walking Anim</button>
+        </div>
+
+        <div class="md:col-span-7 space-y-4">
+          <div class="bg-[#232527] border border-[#393B3D] rounded-2xl p-4 space-y-2">
+            <label class="text-xs font-bold text-gray-400 uppercase">Username</label>
+            <input type="text" id="usernameInput" value="Pirate_King2026" onchange="updateUsername(this.value)" class="w-full bg-[#191B1D] border border-[#393B3D] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-rbxGreen">
+          </div>
+
+          <div class="bg-[#232527] border border-[#393B3D] rounded-2xl p-4 space-y-3">
+            <h3 class="text-xs font-bold text-gray-400 uppercase">Skin Color Palette</h3>
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <span class="text-[10px] text-gray-400 block mb-1">Head</span>
+                <input type="color" id="headColor" value="#FFCDA0" onchange="updateColors()" class="w-full h-8 rounded cursor-pointer bg-transparent">
+              </div>
+              <div>
+                <span class="text-[10px] text-gray-400 block mb-1">Torso</span>
+                <input type="color" id="torsoColor" value="#00A2FF" onchange="updateColors()" class="w-full h-8 rounded cursor-pointer bg-transparent">
+              </div>
+              <div>
+                <span class="text-[10px] text-gray-400 block mb-1">Legs</span>
+                <input type="color" id="legsColor" value="#1E2026" onchange="updateColors()" class="w-full h-8 rounded cursor-pointer bg-transparent">
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-[#232527] border border-[#393B3D] rounded-2xl p-4 space-y-3">
+            <h3 class="text-xs font-bold text-gray-400 uppercase">Equipped Accessories</h3>
+            <div id="facesGrid" class="grid grid-cols-3 gap-2"></div>
+            <div id="accsGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CATALOG SHOP -->
+    <section id="view-catalog" class="hidden max-w-4xl mx-auto space-y-6">
+      <div class="border-b border-[#393B3D] pb-3">
+        <h1 class="text-xl font-black text-white">Avatar Shop Catalog</h1>
+      </div>
+      <div id="catalogGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- IN-GAME FULLSCREEN OVERLAY -->
+  <section id="view-game" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+    <div class="h-10 bg-black border-b border-[#393B3D] px-3 flex items-center justify-between shrink-0 z-30">
+      <div class="flex items-center space-x-3">
+        <button onclick="exitGameToHub()" class="w-7 h-7 bg-[#232527] hover:bg-[#393B3D] border border-[#393B3D] rounded flex items-center justify-center text-white text-xs font-bold">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <span id="activeGameTitle" class="font-bold text-white text-xs md:text-sm">WEBLOX Game</span>
+      </div>
+
+      <div class="flex items-center space-x-2">
+        <div id="hudStat1" class="px-2.5 py-0.5 bg-[#232527] border border-[#393B3D] rounded text-xs font-bold text-rbxGold">Score: 0</div>
+        <div id="hudStat2" class="px-2.5 py-0.5 bg-[#232527] border border-[#393B3D] rounded text-xs font-bold text-rbxRobux">Level: 1</div>
+        <button onclick="togglePauseMenu()" class="px-2 py-0.5 bg-[#232527] hover:bg-[#393B3D] border border-[#393B3D] rounded text-xs text-gray-300 font-bold">Menu</button>
+      </div>
+    </div>
+
+    <div class="flex-1 relative overflow-hidden flex items-center justify-center bg-[#0d0e10]" id="canvasWrapper">
+      <canvas id="gameCanvas" class="w-full h-full object-contain"></canvas>
+
+      <div id="robloxLeaderboard" class="absolute top-3 right-3 bg-black/80 border border-[#393B3D] rounded-lg p-2.5 w-48 text-xs font-bold backdrop-blur-md z-20">
+        <div class="text-[10px] text-gray-400 uppercase tracking-wider mb-1 pb-1 border-b border-gray-700 flex justify-between">
+          <span>Players</span>
+          <span>Status</span>
+        </div>
+        <div id="leaderboardRows" class="space-y-1"></div>
+      </div>
+
+      <div id="gameHintBanner" class="absolute top-3 left-3 bg-black/80 border border-blue-500/40 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-300 backdrop-blur-md z-20 pointer-events-none">
+        <i class="fa-solid fa-camera mr-1 text-emerald-400"></i> <span id="gameHintText">Camera Locked on Character</span>
+      </div>
+
+      <!-- CONTROLS -->
+      <div id="mobileControls" class="absolute inset-0 pointer-events-none flex justify-between items-end p-4 select-none z-30">
+        <div class="pointer-events-auto grid grid-cols-3 gap-1.5 w-36 h-36 opacity-85 touch-none">
+          <div></div>
+          <button id="btnUp" class="ctrl-btn rounded-xl flex items-center justify-center text-white text-xl"><i class="fa-solid fa-caret-up"></i></button>
+          <div></div>
+          <button id="btnLeft" class="ctrl-btn rounded-xl flex items-center justify-center text-white text-xl"><i class="fa-solid fa-caret-left"></i></button>
+          <div></div>
+          <button id="btnRight" class="ctrl-btn rounded-xl flex items-center justify-center text-white text-xl"><i class="fa-solid fa-caret-right"></i></button>
+          <div></div>
+          <button id="btnDown" class="ctrl-btn rounded-xl flex items-center justify-center text-white text-xl"><i class="fa-solid fa-caret-down"></i></button>
+          <div></div>
+        </div>
+
+        <div class="pointer-events-auto flex items-end space-x-3 opacity-95 touch-none">
+          <button id="btnCraft" onclick="toggleCraftingMenu()" class="hidden w-14 h-14 bg-amber-600/90 border-2 border-amber-300 rounded-2xl flex flex-col items-center justify-center text-white font-black text-xs active:scale-95 shadow-lg">
+            <i class="fa-solid fa-hammer text-base"></i>
+            <span class="text-[8px]">CRAFT [C]</span>
+          </button>
+
+          <button id="btnActionE" onclick="triggerAction('E')" class="w-16 h-16 bg-rbxGreen border-2 border-blue-300 rounded-2xl flex flex-col items-center justify-center text-white font-black text-xs active:scale-95 shadow-lg">
+            <i class="fa-solid fa-hand-fist text-lg"></i>
+            <span id="actionBtnText" class="text-[9px] font-black">ATTACK [E]</span>
+          </button>
+
+          <button id="btnJump" onclick="triggerAction('SPACE')" class="w-16 h-16 bg-white/20 border-2 border-white/50 rounded-full flex flex-col items-center justify-center text-white font-black text-xs active:scale-95 shadow-lg backdrop-blur-md">
+            <i class="fa-solid fa-angles-up text-lg"></i>
+            <span class="text-[9px]">JUMP</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- CRAFTING MODAL -->
+      <div id="craftingModal" class="hidden absolute inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50">
+        <div class="bg-[#232527] border border-[#393B3D] p-5 rounded-2xl max-w-sm w-full space-y-4 shadow-2xl">
+          <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+            <h3 class="text-base font-black text-amber-400 flex items-center space-x-2">
+              <i class="fa-solid fa-hammer"></i>
+              <span>Campfire Crafting Bench</span>
+            </h3>
+            <button onclick="toggleCraftingMenu()" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+          </div>
+          <p class="text-xs text-emerald-400 font-bold">Trees automatically respawn after 8 seconds!</p>
+
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between bg-[#191B1D] border border-[#393B3D] p-2.5 rounded-xl">
+              <div>
+                <h4 class="font-bold text-white">Wooden Fort Wall</h4>
+                <p class="text-[10px] text-gray-400">Blocks night monsters completely!</p>
+              </div>
+              <button onclick="craftItem('barricade', 4)" class="rbx-btn rbx-btn-gold px-3 py-1.5 rounded-lg text-xs font-black">Craft (4 Wood)</button>
+            </div>
+
+            <div class="flex items-center justify-between bg-[#191B1D] border border-[#393B3D] p-2.5 rounded-xl">
+              <div>
+                <h4 class="font-bold text-white">Heavy Steel Axe</h4>
+                <p class="text-[10px] text-gray-400">Chops trees 3x faster!</p>
+              </div>
+              <button onclick="craftItem('axe_upgrade', 6)" class="rbx-btn rbx-btn-green px-3 py-1.5 rounded-lg text-xs font-black">Craft (6 Wood)</button>
+            </div>
+
+            <div class="flex items-center justify-between bg-[#191B1D] border border-[#393B3D] p-2.5 rounded-xl">
+              <div>
+                <h4 class="font-bold text-white">Super Torch Light</h4>
+                <p class="text-[10px] text-gray-400">Boosts campfire light safety circle!</p>
+              </div>
+              <button onclick="craftItem('torch', 3)" class="rbx-btn px-3 py-1.5 rounded-lg text-xs font-black">Craft (3 Wood)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OOF MODAL -->
+      <div id="oofModal" class="hidden absolute inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center z-50">
+        <div class="bg-[#232527] border border-[#393B3D] p-6 rounded-2xl max-w-xs w-full text-center space-y-4 shadow-2xl">
+          <div class="w-16 h-16 bg-red-600/20 border-2 border-red-500 text-red-500 rounded-full flex items-center justify-center mx-auto text-3xl animate-bounce">
+            <i class="fa-solid fa-skull"></i>
+          </div>
+          <h2 class="text-3xl font-black text-white">OOF!</h2>
+          <p id="oofReason" class="text-gray-300 text-xs">You were eliminated!</p>
+          <div class="pt-2 space-y-2">
+            <button onclick="restartCurrentGame()" class="w-full py-3 rbx-btn text-white font-black rounded-xl text-xs">RESPAWN NOW</button>
+            <button onclick="exitGameToHub()" class="w-full py-2.5 bg-[#191B1D] border border-[#393B3D] text-gray-300 font-bold rounded-xl text-xs">Return to Hub</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAUSE MENU -->
+      <div id="pauseModal" class="hidden absolute inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center z-40">
+        <div class="bg-[#232527] border border-[#393B3D] p-6 rounded-2xl max-w-xs w-full text-center space-y-3">
+          <h3 class="text-xl font-black text-white">Weblox Paused</h3>
+          <button onclick="togglePauseMenu()" class="w-full py-2.5 rbx-btn rounded-xl font-bold text-xs text-white">Resume Game</button>
+          <button onclick="restartCurrentGame()" class="w-full py-2.5 bg-[#191B1D] border border-[#393B3D] rounded-xl font-bold text-xs text-gray-200">Reset Character</button>
+          <button onclick="exitGameToHub()" class="w-full py-2.5 bg-red-600/20 border border-red-500/40 rounded-xl font-bold text-xs text-red-300">Leave Experience</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- JAVASCRIPT MASTER GAME ENGINE -->
+  <script>
+    const SaveSystem = {
+      data: {
+        robux: 15000,
+        username: 'Pirate_King2026',
+        avatar: { headColor: '#FFCDA0', torsoColor: '#00A2FF', legsColor: '#1E2026', face: 'check_it', accessory: 'valkyrie' }
+      },
+      save() {
+        this.data.robux = userRobux;
+        this.data.username = username;
+        this.data.avatar = { ...userAvatar };
+        localStorage.setItem('weblox_2d_master_save_v4', JSON.stringify(this.data));
+      },
+      load() {
+        const raw = localStorage.getItem('weblox_2d_master_save_v4');
+        if (raw) {
+          try {
+            this.data = JSON.parse(raw);
+            userRobux = this.data.robux || 15000;
+            username = this.data.username || 'Pirate_King2026';
+            if (this.data.avatar) Object.assign(userAvatar, this.data.avatar);
+          } catch(e) {}
+        }
+      }
+    };
+
+    const SFX = {
+      ctx: null, enabled: true,
+      init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+      playOof() {
+        if (!this.enabled) return; this.init();
+        try {
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(320, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(140, this.ctx.currentTime + 0.18);
+          gain.gain.setValueAtTime(0.3, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.2);
+        } catch(e) {}
+      },
+      playParry() {
+        if (!this.enabled) return; this.init();
+        try {
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(250, this.ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.25, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.12);
+        } catch(e) {}
+      },
+      playPickup() {
+        if (!this.enabled) return; this.init();
+        try {
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(520, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, this.ctx.currentTime + 0.1);
+          gain.gain.setValueAtTime(0.15, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.1);
+        } catch(e) {}
+      },
+      playChop() {
+        if (!this.enabled) return; this.init();
+        try {
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = 'square'; osc.frequency.setValueAtTime(130, this.ctx.currentTime);
+          gain.gain.setValueAtTime(0.2, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.08);
+        } catch(e) {}
+      }
+    };
+
+    function toggleAudio() {
+      SFX.enabled = !SFX.enabled;
+      document.getElementById('audioIcon').className = SFX.enabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-red-400';
+    }
+
+    let userRobux = 15000;
+    let username = 'Pirate_King2026';
+    const userAvatar = {
+      headColor: '#FFCDA0', torsoColor: '#00A2FF', legsColor: '#1E2026',
+      face: 'check_it', accessory: 'valkyrie', animWalking: true
+    };
+
+    function updateUsername(v) {
+      if (!v.trim()) return;
+      username = v.trim();
+      document.getElementById('topBarUser').textContent = username;
+      SaveSystem.save();
+    }
+
+    function drawR6Avatar(ctx, x, y, scale = 1, options = {}) {
+      const {
+        walkFrame = 0, heldItem = 'none', swinging = false,
+        headColor = userAvatar.headColor, torsoColor = userAvatar.torsoColor,
+        legsColor = userAvatar.legsColor, face = userAvatar.face,
+        accessory = userAvatar.accessory, name = '', tagColor = '#FFFFFF'
+      } = options;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      const legSwing = Math.sin(walkFrame * 0.25) * 7;
+      const armSwing = Math.cos(walkFrame * 0.25) * 7;
+
+      ctx.fillStyle = legsColor; ctx.strokeStyle = '#000000'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(-12, 10 + legSwing, 10, 22, 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(2, 10 - legSwing, 10, 22, 2); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = torsoColor;
+      ctx.beginPath(); ctx.roundRect(-15, -14, 30, 26, 2); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = torsoColor;
+      ctx.beginPath(); ctx.roundRect(-23, -12 - armSwing, 8, 22, 2); ctx.fill(); ctx.stroke();
+
+      ctx.save();
+      ctx.translate(19, -12 + armSwing);
+      if (swinging) ctx.rotate(-Math.PI / 2.2);
+      ctx.beginPath(); ctx.roundRect(-4, 0, 8, 22, 2); ctx.fill(); ctx.stroke();
+
+      if (heldItem === 'sword' || heldItem === 'axe' || heldItem === 'axe_steel' || heldItem === 'glove' || heldItem === 'fruit_blade') {
+        ctx.fillStyle = heldItem === 'fruit_blade' ? '#A855F7' : (heldItem === 'axe_steel' ? '#94A3B8' : (heldItem === 'glove' ? '#EF4444' : '#E2E8F0'));
+        if (heldItem === 'glove') {
+          ctx.beginPath(); ctx.arc(4, 12, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (heldItem === 'fruit_blade') {
+          ctx.fillStyle = '#C084FC';
+          ctx.beginPath(); ctx.arc(4, -10, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#38BDF8';
+          ctx.fillRect(2, -2, 4, 20);
+        } else {
+          ctx.fillRect(0, 8, 4, -30);
+          ctx.fillStyle = heldItem.includes('axe') ? '#B45309' : '#FFB300';
+          ctx.fillRect(-5, -5, 14, 6);
+        }
+      }
+      ctx.restore();
+
+      ctx.fillStyle = headColor;
+      ctx.beginPath(); ctx.roundRect(-13, -34, 26, 20, 4); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#000000';
+      if (face === 'classic_smile') {
+        ctx.fillRect(-6, -28, 3, 3); ctx.fillRect(3, -28, 3, 3);
+        ctx.beginPath(); ctx.arc(0, -22, 5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      } else if (face === 'check_it') {
+        ctx.fillStyle = '#111827'; ctx.fillRect(-9, -31, 18, 5);
+      } else if (face === 'chill') {
+        ctx.fillRect(-7, -27, 4, 2); ctx.fillRect(3, -27, 4, 2);
+        ctx.beginPath(); ctx.arc(0, -20, 6, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+      }
+
+      if (accessory === 'classic_cap') {
+        ctx.fillStyle = '#EF4444'; ctx.fillRect(-15, -38, 30, 6); ctx.fillRect(-17, -34, 34, 3);
+      } else if (accessory === 'domino_crown') {
+        ctx.fillStyle = '#111827'; ctx.fillRect(-15, -40, 30, 8);
+        ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(0, -36, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (accessory === 'valkyrie') {
+        ctx.fillStyle = '#E2E8F0'; ctx.fillRect(-16, -38, 32, 6);
+        ctx.fillStyle = '#00A2FF'; ctx.beginPath(); ctx.arc(-14, -38, 5, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(14, -38, 5, 0, Math.PI*2); ctx.fill();
+      }
+
+      if (name) {
+        ctx.font = 'bold 10px Gotham SSm, sans-serif';
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        const tw = ctx.measureText(name).width;
+        ctx.fillRect(-tw / 2 - 4, -54, tw + 8, 14);
+        ctx.fillStyle = tagColor; ctx.textAlign = 'center'; ctx.fillText(name, 0, -43);
+      }
+
+      ctx.restore();
+    }
+
+    /* MURDER MYSTERY AND PET SIMULATOR REMOVED PERMANENTLY! BLOX FRUITS AND BEDWARS ADDED! */
+    const WEBLOX_GAMES = [
+      { id: 'blox_fruits', title: 'Blox Fruits 2D', category: 'RPG Action', active: '182.4K', rating: '99%', desc: 'Fight Pirate Bandits & Bosses with Flame Fruit Powers and Katanas! Sail the ocean!', icon: 'fa-anchor', bg: 'from-purple-900 via-indigo-900 to-blue-950' },
+      { id: 'nights99', title: '99 Nights in Forest', category: 'Survival', active: '54.2K', rating: '98%', desc: 'TREES NOW RESPAWN EVERY 8 SECONDS! Chop wood, craft defenses and feed the fire!', icon: 'fa-campground', bg: 'from-emerald-900 to-lime-950' },
+      { id: 'bedwars_2d', title: 'BedWars 2D', category: 'PvP Combat', active: '62.1K', rating: '97%', desc: 'Defend your bed, bridge across floating sky islands, and knock enemy teams out!', icon: 'fa-bed', bg: 'from-rose-800 to-red-950' },
+      { id: 'blade_ball', title: 'Blade Ball 2D', category: 'Action', active: '45.2K', rating: '96%', desc: 'Parry the speeding homing ball with smooth camera tracking lock!', icon: 'fa-baseball', bg: 'from-violet-900 to-slate-900' },
+      { id: 'slap_battles', title: 'Slap Battles 2D', category: 'Action', active: '48.9K', rating: '97%', desc: 'Slap opponents off the floating arena island with giant gloves!', icon: 'fa-hand', bg: 'from-amber-700 to-yellow-950' }
+    ];
+
+    function switchView(viewId) {
+      document.getElementById('view-discover').classList.add('hidden');
+      document.getElementById('view-avatar').classList.add('hidden');
+      document.getElementById('view-catalog').classList.add('hidden');
+      document.getElementById('view-game').classList.add('hidden');
+
+      ['discover', 'avatar', 'catalog'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (btn) {
+          btn.className = (t === viewId)
+            ? "px-3 py-1.5 rounded-lg text-white bg-[#232527] border border-[#393B3D]"
+            : "px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#232527]";
+        }
+      });
+
+      document.getElementById(`view-${viewId}`).classList.remove('hidden');
+
+      if (viewId === 'avatar') renderAvatarUI();
+      if (viewId === 'catalog') renderCatalogUI();
+    }
+
+    function renderGamesList(list) {
+      const grid = document.getElementById('robloxGamesGrid');
+      grid.innerHTML = list.map(g => `
+        <div onclick="launchRobloxGame('${g.id}')" class="bg-[#232527] hover:bg-[#393B3D] border border-[#393B3D] hover:border-rbxGreen rounded-2xl overflow-hidden cursor-pointer transition group shadow-md flex flex-col justify-between">
+          <div>
+            <div class="h-28 bg-gradient-to-br ${g.bg} flex items-center justify-center relative">
+              <i class="fa-solid ${g.icon} text-4xl text-white/40 group-hover:scale-110 transition-transform"></i>
+            </div>
+            <div class="p-3 space-y-1">
+              <h3 class="font-bold text-white text-sm line-clamp-1 group-hover:text-rbxGreen transition-colors">${g.title}</h3>
+              <p class="text-[10px] text-gray-400 line-clamp-2 leading-snug">${g.desc}</p>
+            </div>
+          </div>
+          <div class="px-3 pb-3 pt-1 flex justify-between items-center text-[10px] text-gray-400 font-bold border-t border-[#393B3D]/50">
+            <span class="flex items-center space-x-1"><i class="fa-solid fa-user text-gray-500"></i><span>${g.active}</span></span>
+            <span class="text-rbxRobux"><i class="fa-solid fa-thumbs-up mr-0.5"></i>${g.rating}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function filterRobloxGames() {
+      const q = document.getElementById('gameSearch').value.toLowerCase();
+      renderGamesList(WEBLOX_GAMES.filter(g => g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q)));
+    }
+
+    let avatarAnimLoop = null;
+    let avatarWalkFrame = 0;
+
+    function renderAvatarUI() {
+      const faces = [
+        { id: 'classic_smile', name: 'Smile' },
+        { id: 'check_it', name: 'Check It' },
+        { id: 'chill', name: 'Chill' }
+      ];
+      document.getElementById('facesGrid').innerHTML = faces.map(f => `
+        <button onclick="setFace('${f.id}')" class="p-2 bg-[#191B1D] border ${userAvatar.face === f.id ? 'border-rbxGreen text-rbxGreen' : 'border-[#393B3D] text-gray-300'} rounded-xl text-xs font-bold">${f.name}</button>
+      `).join('');
+
+      const accs = [
+        { id: 'classic_cap', name: 'Red Cap' },
+        { id: 'domino_crown', name: 'Domino' },
+        { id: 'valkyrie', name: 'Valkyrie' }
+      ];
+      document.getElementById('accsGrid').innerHTML = accs.map(a => `
+        <button onclick="setAcc('${a.id}')" class="p-2 bg-[#191B1D] border ${userAvatar.accessory === a.id ? 'border-rbxGreen text-rbxGreen' : 'border-[#393B3D] text-gray-300'} rounded-xl text-xs font-bold">${a.name}</button>
+      `).join('');
+
+      if (!avatarAnimLoop) {
+        avatarAnimLoop = setInterval(() => {
+          if (userAvatar.animWalking) avatarWalkFrame++;
+          drawAvatarPreviewCanvas();
+        }, 50);
+      }
+    }
+
+    function drawAvatarPreviewCanvas() {
+      const c = document.getElementById('avatarCanvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      drawR6Avatar(ctx, c.width / 2, c.height / 2 + 30, 2.2, { walkFrame: avatarWalkFrame, name: username });
+    }
+
+    function setFace(f) { userAvatar.face = f; renderAvatarUI(); SaveSystem.save(); }
+    function setAcc(a) { userAvatar.accessory = a; renderAvatarUI(); SaveSystem.save(); }
+    function updateColors() {
+      userAvatar.headColor = document.getElementById('headColor').value;
+      userAvatar.torsoColor = document.getElementById('torsoColor').value;
+      userAvatar.legsColor = document.getElementById('legsColor').value;
+      SaveSystem.save();
+    }
+    function toggleAvatarAnim() { userAvatar.animWalking = !userAvatar.animWalking; }
+
+    function renderCatalogUI() {
+      const items = [
+        { id: 'domino_crown', name: 'Domino Crown', price: 2500, icon: 'fa-crown' },
+        { id: 'valkyrie', name: 'Valkyrie Helm', price: 5000, icon: 'fa-shield-halved' },
+        { id: 'classic_cap', name: 'Weblox Cap', price: 250, icon: 'fa-hat-cowboy' }
+      ];
+      document.getElementById('catalogGrid').innerHTML = items.map(i => `
+        <div class="bg-[#232527] border border-[#393B3D] rounded-2xl p-4 space-y-3 flex flex-col justify-between text-center">
+          <div class="space-y-2">
+            <div class="w-16 h-16 bg-[#191B1D] border border-[#393B3D] rounded-xl flex items-center justify-center text-3xl text-rbxGreen mx-auto">
+              <i class="fa-solid ${i.icon}"></i>
+            </div>
+            <h4 class="font-bold text-white text-sm">${i.name}</h4>
+          </div>
+          <button onclick="buyCatalogItem(${i.price}, '${i.id}')" class="w-full py-2 bg-rbxRobux/20 hover:bg-rbxRobux/30 border border-rbxRobux/40 text-rbxRobux font-black rounded-xl text-xs flex items-center justify-center space-x-1">
+            <div class="w-3.5 h-3.5 rounded-full bg-rbxRobux text-black flex items-center justify-center text-[8px] font-black">R</div>
+            <span>${i.price}</span>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function buyCatalogItem(price, id) {
+      if (userRobux >= price) {
+        userRobux -= price;
+        document.getElementById('topBarRobux').textContent = userRobux.toLocaleString();
+        userAvatar.accessory = id;
+        SaveSystem.save();
+        alert("Item bought and equipped!");
+      } else {
+        alert("Not enough Robux!");
+      }
+    }
+
+    let gameLoop = null;
+    let activeGameId = null;
+    let canvas, ctx;
+    let keys = {};
+    let gState = {};
+
+    function resizeCanvas() {
+      const w = document.getElementById('canvasWrapper');
+      if (canvas && w) {
+        canvas.width = w.clientWidth;
+        canvas.height = w.clientHeight;
+      }
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function launchRobloxGame(gameId) {
+      activeGameId = gameId;
+      const gameInfo = WEBLOX_GAMES.find(g => g.id === gameId) || WEBLOX_GAMES[0];
+      document.getElementById('activeGameTitle').textContent = gameInfo.title;
+
+      const craftBtn = document.getElementById('btnCraft');
+      if (gameId === 'nights99') craftBtn.classList.remove('hidden');
+      else craftBtn.classList.add('hidden');
+
+      switchView('game');
+      canvas = document.getElementById('gameCanvas');
+      ctx = canvas.getContext('2d');
+      resizeCanvas();
+
+      document.getElementById('oofModal').classList.add('hidden');
+      document.getElementById('craftingModal').classList.add('hidden');
+      initGameData(gameId);
+
+      if (gameLoop) cancelAnimationFrame(gameLoop);
+      lastFrameTime = performance.now();
+      gameLoop = requestAnimationFrame(mainGameLoop);
+    }
+
+    function initGameData(id) {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      gState = {
+        px: cx, py: cy, vx: 0, vy: 0,
+        cameraX: cx, cameraY: cy, // STRICT CENTER CAMERA FOLLOWING
+        score: 0, level: 1, woodCount: 0, alive: true,
+        swings: false, item: 'none', chopPower: 1,
+        bots: [], projectiles: [],
+        ball: { x: cx, y: cy, speed: 6.5, targetIdx: -1 },
+        campfireLight: 240,
+        trees: [], woodLogs: [], monsters: [], barricades: [],
+        arenaRadius: 400
+      };
+
+      if (id === 'blox_fruits') {
+        document.getElementById('gameHintText').textContent = 'Camera is locked on you! Attack Bandits with Flame Fruit [E]!';
+        document.getElementById('actionBtnText').textContent = 'FLAME ATK [E]';
+        gState.item = 'fruit_blade';
+
+        // Spawn Pirate Bandits around the Starter Island
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          gState.bots.push({
+            id: i, name: `Bandit Lv.${i * 5 + 5}`,
+            x: cx + Math.cos(ang) * 220,
+            y: cy + Math.sin(ang) * 220,
+            hp: 100, maxHp: 100, alive: true, type: 'bandit'
+          });
+        }
+
+      } else if (id === 'nights99') {
+        document.getElementById('gameHintText').textContent = 'TREES RESPAWN AUTOMATICALLY AFTER 8 SECONDS! Collect wood & craft!';
+        document.getElementById('actionBtnText').textContent = 'CHOP / FEED [E]';
+        gState.item = 'axe';
+
+        // Spawn 18 Trees in a big circle around the campfire
+        for (let i = 0; i < 18; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 160 + Math.random() * 380;
+          gState.trees.push({ x: cx + Math.cos(ang) * dist, y: cy + Math.sin(ang) * dist, hp: 3, maxHp: 3, respawnTimer: 0 });
+        }
+        for (let i = 0; i < 6; i++) {
+          gState.monsters.push({ x: cx - 450 + i * 180, y: cy - 400, hp: 50 });
+        }
+
+      } else if (id === 'bedwars_2d') {
+        document.getElementById('gameHintText').textContent = 'Destroy opponent beds and knock enemy team players off islands!';
+        document.getElementById('actionBtnText').textContent = 'SWORD [E]';
+        gState.item = 'sword';
+
+        const botNames = ['Red_BedDestroyer', 'Blue_Bridger', 'Yellow_Ninja'];
+        const colors = ['#EF4444', '#3B82F6', '#EAB308'];
+        botNames.forEach((n, i) => {
+          const ang = (i / 3) * Math.PI * 2;
+          gState.bots.push({
+            id: i, name: n, x: cx + Math.cos(ang) * 300, y: cy + Math.sin(ang) * 300, color: colors[i], alive: true, hp: 100
+          });
+        });
+
+      } else if (id === 'blade_ball') {
+        document.getElementById('gameHintText').textContent = 'Camera tracks you seamlessly! Parry the speeding ball [E]!';
+        document.getElementById('actionBtnText').textContent = 'PARRY [E]';
+        gState.item = 'sword';
+
+        const botNames = ['Guest_882', 'Builderman', 'BloxPro_99', 'Slayer_X'];
+        const colors = ['#EF4444', '#10B981', '#F59E0B', '#8B5CF6'];
+        botNames.forEach((n, i) => {
+          const ang = (i / botNames.length) * Math.PI * 2;
+          gState.bots.push({
+            id: i, name: n, x: cx + Math.cos(ang) * 280, y: cy + Math.sin(ang) * 200, color: colors[i], alive: true, swinging: false
+          });
+        });
+        setNextBallTarget();
+
+      } else if (id === 'slap_battles') {
+        document.getElementById('gameHintText').textContent = 'Press E to SLAP bots off the floating island edge into the void!';
+        document.getElementById('actionBtnText').textContent = 'SLAP [E]';
+        gState.item = 'glove';
+
+        const botNames = ['Noob_Slapper', 'Slap_God', 'Glove_King'];
+        botNames.forEach((n, i) => {
+          gState.bots.push({
+            id: i, name: n, x: cx + (i - 1) * 120, y: cy - 80, vx: 0, vy: 0, color: '#EAB308', alive: true
+          });
+        });
+      }
+
+      updateLeaderboardUI();
+    }
+
+    function setNextBallTarget() {
+      const candidates = [];
+      if (gState.alive) candidates.push(-1);
+      gState.bots.forEach(b => { if (b.alive) candidates.push(b.id); });
+
+      if (candidates.length === 0) return;
+      gState.ball.targetIdx = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function toggleCraftingMenu() {
+      document.getElementById('craftingModal').classList.toggle('hidden');
+    }
+
+    function craftItem(type, woodCost) {
+      if (gState.woodCount >= woodCost) {
+        gState.woodCount -= woodCost;
+        SFX.playPickup();
+
+        if (type === 'barricade') {
+          gState.barricades.push({ x: gState.px, y: gState.py });
+          alert("Wooden Wall placed at your position!");
+        } else if (type === 'axe_upgrade') {
+          gState.chopPower = 3;
+          gState.item = 'axe_steel';
+          alert("Upgraded to Heavy Steel Axe! Trees chop instantly!");
+        } else if (type === 'torch') {
+          gState.campfireLight = 420;
+          alert("Super Torch activated! Campfire light radius boosted!");
+        }
+        toggleCraftingMenu();
+      } else {
+        alert(`Need ${woodCost} Wood Logs! Chop trees to gather more wood.`);
+      }
+    }
+
+    function exitGameToHub() {
+      if (gameLoop) cancelAnimationFrame(gameLoop);
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('craftingModal').classList.add('hidden');
+      switchView('discover');
+    }
+
+    function togglePauseMenu() {
+      document.getElementById('pauseModal').classList.toggle('hidden');
+    }
+
+    function triggerAction(act) {
+      if (!gState.alive) return;
+
+      if (act === 'E') {
+        gState.swings = true;
+        setTimeout(() => gState.swings = false, 200);
+
+        if (activeGameId === 'blox_fruits') {
+          SFX.playParry();
+          // Shoot Flame Fruit Fireball projectile towards nearest bot or direction
+          gState.projectiles.push({
+            x: gState.px, y: gState.py,
+            vx: (Math.random() - 0.5) * 10 + 300,
+            vy: (Math.random() - 0.5) * 10 - 200,
+            life: 1.2
+          });
+
+          gState.bots.forEach(b => {
+            if (b.alive && Math.hypot(b.x - gState.px, b.y - gState.py) < 85) {
+              b.hp -= 35;
+              if (b.hp <= 0) {
+                b.alive = false;
+                gState.score += 250;
+                gState.level += 1;
+                // Respawn bandit after 4s
+                setTimeout(() => { b.hp = 100; b.alive = true; updateLeaderboardUI(); }, 4000);
+              }
+            }
+          });
+        } else if (activeGameId === 'nights99') {
+          SFX.playChop();
+
+          gState.trees.forEach(t => {
+            if (t.hp > 0 && Math.hypot(t.x - gState.px, t.y - gState.py) < 65) {
+              t.hp -= gState.chopPower;
+              if (t.hp <= 0) {
+                t.respawnTimer = 8; // 8 SECOND AUTOMATIC TREE RESPAWN
+                gState.woodLogs.push({ x: t.x - 12, y: t.y });
+                gState.woodLogs.push({ x: t.x + 12, y: t.y });
+              }
+            }
+          });
+
+          const distToFire = Math.hypot(gState.px - canvas.width / 2, gState.py - canvas.height / 2);
+          if (distToFire < 95 && gState.woodCount > 0) {
+            gState.woodCount--;
+            gState.campfireLight = Math.min(450, gState.campfireLight + 60);
+            SFX.playPickup();
+          }
+        } else if (activeGameId === 'blade_ball') {
+          const dist = Math.hypot(gState.ball.x - gState.px, gState.ball.y - gState.py);
+          if (dist < 90 && gState.ball.targetIdx === -1) {
+            SFX.playParry();
+            gState.score += 100;
+            gState.ball.speed += 0.5;
+            setNextBallTarget();
+          }
+        } else if (activeGameId === 'slap_battles') {
+          SFX.playParry();
+          gState.bots.forEach(b => {
+            if (b.alive && Math.hypot(b.x - gState.px, b.y - gState.py) < 75) {
+              const ang = Math.atan2(b.y - gState.py, b.x - gState.px);
+              b.vx = Math.cos(ang) * 480;
+              b.vy = Math.sin(ang) * 480;
+              gState.score += 50;
+            }
+          });
+        } else if (activeGameId === 'bedwars_2d') {
+          SFX.playParry();
+          gState.bots.forEach(b => {
+            if (b.alive && Math.hypot(b.x - gState.px, b.y - gState.py) < 70) {
+              b.hp -= 40;
+              if (b.hp <= 0) { b.alive = false; gState.score += 300; }
+            }
+          });
+        }
+      }
+    }
+
+    function restartCurrentGame() {
+      document.getElementById('oofModal').classList.add('hidden');
+      initGameData(activeGameId);
+    }
+
+    let lastFrameTime = 0;
+
+    function mainGameLoop(time) {
+      const dt = Math.min((time - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = time;
+
+      if (document.getElementById('pauseModal').classList.contains('hidden') && 
+          document.getElementById('oofModal').classList.contains('hidden') &&
+          document.getElementById('craftingModal').classList.contains('hidden')) {
+        updateGame(dt);
+        renderGame();
+      }
+
+      gameLoop = requestAnimationFrame(mainGameLoop);
+    }
+
+    function updateGame(dt) {
+      const speed = 230 * dt;
+
+      // Keyboard & Mobile Movement Controls
+      if (gState.alive) {
+        if (keys['w'] || keys['ArrowUp'] || keys['btnUp']) gState.py -= speed;
+        if (keys['s'] || keys['ArrowDown'] || keys['btnDown']) gState.py += speed;
+        if (keys['a'] || keys['ArrowLeft'] || keys['btnLeft']) gState.px -= speed;
+        if (keys['d'] || keys['ArrowRight'] || keys['btnRight']) gState.px += speed;
+      }
+
+      // STRICT CAMERA TRACKING LOCK: CAMERA ALWAYS CENTERS ON CHARACTER!
+      gState.cameraX = gState.px;
+      gState.cameraY = gState.py;
+
+      /* 1. BLOX FRUITS ENGINE */
+      if (activeGameId === 'blox_fruits') {
+        gState.bots.forEach(b => {
+          if (!b.alive) return;
+          const distToPlayer = Math.hypot(gState.px - b.x, gState.py - b.y);
+          if (distToPlayer < 180) {
+            const angle = Math.atan2(gState.py - b.y, gState.px - b.x);
+            b.x += Math.cos(angle) * 80 * dt;
+            b.y += Math.sin(angle) * 80 * dt;
+          }
+          if (distToPlayer < 24) {
+            triggerOof("Defeated by Island Pirate Bandit!");
+          }
+        });
+
+        // Flame Fruit Projectile physics
+        gState.projectiles.forEach(p => {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+        });
+        gState.projectiles = gState.projectiles.filter(p => p.life > 0);
+      }
+
+      /* 2. 99 NIGHTS ENGINE WITH AUTOMATIC TREE RESPAWN */
+      else if (activeGameId === 'nights99') {
+        const fireX = canvas.width / 2;
+        const fireY = canvas.height / 2;
+
+        gState.campfireLight = Math.max(30, gState.campfireLight - 4.5 * dt);
+
+        // AUTOMATICALLY RESPAWN CHOPPED TREES AFTER 8 SECONDS
+        gState.trees.forEach(t => {
+          if (t.hp <= 0) {
+            t.respawnTimer -= dt;
+            if (t.respawnTimer <= 0) {
+              t.hp = t.maxHp; // TREE REGROWS FULLY!
+            }
+          }
+        });
+
+        gState.woodLogs = gState.woodLogs.filter(w => {
+          if (Math.hypot(w.x - gState.px, w.y - gState.py) < 32) {
+            gState.woodCount++;
+            SFX.playPickup();
+            return false;
+          }
+          return true;
+        });
+
+        gState.monsters.forEach(m => {
+          const angleToPlayer = Math.atan2(gState.py - m.y, gState.px - m.x);
+          m.x += Math.cos(angleToPlayer) * 80 * dt;
+          m.y += Math.sin(angleToPlayer) * 80 * dt;
+
+          const distToFire = Math.hypot(m.x - fireX, m.y - fireY);
+          if (distToFire < gState.campfireLight) {
+            const pushAngle = Math.atan2(m.y - fireY, m.x - fireX);
+            m.x = fireX + Math.cos(pushAngle) * (gState.campfireLight + 4);
+            m.y = fireY + Math.sin(pushAngle) * (gState.campfireLight + 4);
+          }
+
+          gState.barricades.forEach(b => {
+            if (Math.hypot(m.x - b.x, m.y - b.y) < 35) {
+              const push = Math.atan2(m.y - b.y, m.x - b.x);
+              m.x = b.x + Math.cos(push) * 36;
+              m.y = b.y + Math.sin(push) * 36;
+            }
+          });
+
+          if (Math.hypot(m.x - gState.px, m.y - gState.py) < 24) {
+            triggerOof("Caught by Night Forest Monster!");
+          }
+        });
+      }
+
+      /* 3. BLADE BALL ENGINE */
+      else if (activeGameId === 'blade_ball') {
+        let targetX = gState.px;
+        let targetY = gState.py;
+
+        if (gState.ball.targetIdx !== -1) {
+          const bot = gState.bots.find(b => b.id === gState.ball.targetIdx);
+          if (bot && bot.alive) {
+            targetX = bot.x; targetY = bot.y;
+          } else {
+            setNextBallTarget();
+          }
+        }
+
+        const angle = Math.atan2(targetY - gState.ball.y, targetX - gState.ball.x);
+        gState.ball.x += Math.cos(angle) * gState.ball.speed;
+        gState.ball.y += Math.sin(angle) * gState.ball.speed;
+
+        gState.bots.forEach(bot => {
+          if (!bot.alive) return;
+          bot.x += Math.sin(performance.now() / 400 + bot.id) * 0.6;
+
+          if (gState.ball.targetIdx === bot.id) {
+            const dist = Math.hypot(gState.ball.x - bot.x, gState.ball.y - bot.y);
+            if (dist < 50) {
+              bot.swinging = true;
+              setTimeout(() => bot.swinging = false, 200);
+              SFX.playParry();
+              gState.ball.speed += 0.35;
+              setNextBallTarget();
+            }
+          }
+        });
+
+        if (gState.ball.targetIdx === -1 && Math.hypot(gState.ball.x - gState.px, gState.ball.y - gState.py) < 22) {
+          triggerOof("Hit by Speeding Blade Ball!");
+        }
+      }
+
+      /* 4. SLAP BATTLES ENGINE */
+      else if (activeGameId === 'slap_battles') {
+        gState.bots.forEach(b => {
+          if (!b.alive) return;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.vx *= 0.92;
+          b.vy *= 0.92;
+
+          if (Math.hypot(b.x - canvas.width / 2, b.y - canvas.height / 2) > gState.arenaRadius) {
+            b.alive = false;
+            gState.score += 200;
+            updateLeaderboardUI();
+          }
+        });
+
+        if (Math.hypot(gState.px - canvas.width / 2, gState.py - canvas.height / 2) > gState.arenaRadius) {
+          triggerOof("Slapped off island into the Void!");
+        }
+      }
+
+      /* 5. BEDWARS 2D ENGINE */
+      else if (activeGameId === 'bedwars_2d') {
+        gState.bots.forEach(b => {
+          if (!b.alive) return;
+          const dist = Math.hypot(gState.px - b.x, gState.py - b.y);
+          if (dist < 150) {
+            const ang = Math.atan2(gState.py - b.y, gState.px - b.x);
+            b.x += Math.cos(ang) * 70 * dt;
+            b.y += Math.sin(ang) * 70 * dt;
+          }
+          if (dist < 22) {
+            triggerOof("Defeated in BedWars PvP!");
+          }
+        });
+      }
+
+      document.getElementById('hudStat1').textContent = `Score: ${gState.score}`;
+      document.getElementById('hudStat2').textContent = activeGameId === 'nights99' ? `Wood Logs: ${gState.woodCount}` : `Level: ${gState.level}`;
+    }
+
+    function triggerOof(reason) {
+      if (!gState.alive) return;
+      gState.alive = false;
+      SFX.playOof();
+      document.getElementById('oofReason').textContent = reason;
+      document.getElementById('oofModal').classList.remove('hidden');
+    }
+
+    /* RENDER CANVAS WITH SMOOTH CAMERA OFFSET (PREVENTS OUT-OF-BOUNDS) */
+    function renderGame() {
+      ctx.fillStyle = '#141619';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      
+      // PERFECT CAMERA LOCK: CHARACTER IS ALWAYS AT CENTER OF SCREEN
+      const offsetX = canvas.width / 2 - gState.cameraX;
+      const offsetY = canvas.height / 2 - gState.cameraY;
+      ctx.translate(offsetX, offsetY);
+
+      // Infinite Tile Grid Pattern so character never walks into empty void
+      ctx.strokeStyle = '#232527'; ctx.lineWidth = 1;
+      const gridStartLeft = Math.floor((gState.cameraX - canvas.width) / 50) * 50;
+      const gridStartTop = Math.floor((gState.cameraY - canvas.height) / 50) * 50;
+
+      for (let x = gridStartLeft; x < gridStartLeft + canvas.width * 2; x += 50) {
+        ctx.beginPath(); ctx.moveTo(x, gridStartTop); ctx.lineTo(x, gridStartTop + canvas.height * 2); ctx.stroke();
+      }
+      for (let y = gridStartTop; y < gridStartTop + canvas.height * 2; y += 50) {
+        ctx.beginPath(); ctx.moveTo(gridStartLeft, y); ctx.lineTo(gridStartLeft + canvas.width * 2, y); ctx.stroke();
+      }
+
+      if (activeGameId === 'blox_fruits') {
+        // Render Starter Island Sand
+        ctx.fillStyle = '#FEF08A';
+        ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height / 2, 450, 0, Math.PI * 2); ctx.fill();
+
+        // Render Fruit Fireball Projectiles
+        gState.projectiles.forEach(p => {
+          ctx.fillStyle = '#F97316'; ctx.shadowColor = '#EA580C'; ctx.shadowBlur = 15;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+        });
+
+        // Render Pirate Bandits
+        gState.bots.forEach(b => {
+          if (b.alive) {
+            drawR6Avatar(ctx, b.x, b.y, 1.2, {
+              name: b.name, torsoColor: '#DC2626', tagColor: '#EF4444'
+            });
+            // Health bar above bandit
+            ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(b.x - 20, b.y - 38, 40, 6);
+            ctx.fillStyle = '#22C55E'; ctx.fillRect(b.x - 20, b.y - 38, (b.hp / b.maxHp) * 40, 6);
+          }
+        });
+      }
+
+      else if (activeGameId === 'nights99') {
+        const fireX = canvas.width / 2;
+        const fireY = canvas.height / 2;
+
+        ctx.fillStyle = 'rgba(255, 180, 0, 0.15)';
+        ctx.beginPath(); ctx.arc(fireX, fireY, gState.campfireLight, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 3; ctx.stroke();
+
+        ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.arc(fireX, fireY, 16, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#78350F'; ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2;
+        gState.barricades.forEach(b => {
+          ctx.beginPath(); ctx.roundRect(b.x - 20, b.y - 10, 40, 20, 4); ctx.fill(); ctx.stroke();
+        });
+
+        ctx.fillStyle = '#854D0E';
+        gState.woodLogs.forEach(w => { ctx.fillRect(w.x - 6, w.y - 4, 12, 8); });
+
+        // Render Trees (Leaves when alive / Stump + Respawn Timer when dead)
+        gState.trees.forEach(t => {
+          if (t.hp > 0) {
+            ctx.fillStyle = '#15803D'; ctx.beginPath(); ctx.arc(t.x, t.y, 24, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#166534'; ctx.beginPath(); ctx.arc(t.x - 4, t.y - 4, 16, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = '#78350F'; ctx.beginPath(); ctx.arc(t.x, t.y, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.font = 'bold 10px Gotham SSm'; ctx.fillStyle = '#4ADE80'; ctx.textAlign = 'center';
+            ctx.fillText(`Regrowing (${Math.ceil(t.respawnTimer)}s)`, t.x, t.y - 14);
+          }
+        });
+
+        gState.monsters.forEach(m => {
+          ctx.fillStyle = '#1C1917'; ctx.fillRect(m.x - 14, m.y - 14, 28, 28);
+          ctx.fillStyle = '#FF2A2A'; ctx.fillRect(m.x - 7, m.y - 6, 4, 4); ctx.fillRect(m.x + 3, m.y - 6, 4, 4);
+        });
+      }
+
+      else if (activeGameId === 'blade_ball') {
+        gState.bots.forEach(b => {
+          if (b.alive) {
+            drawR6Avatar(ctx, b.x, b.y, 1.2, {
+              name: b.name, heldItem: 'sword', swinging: b.swinging, torsoColor: b.color, tagColor: '#6EE7B7'
+            });
+          }
+        });
+
+        const isTargetingPlayer = gState.ball.targetIdx === -1;
+        ctx.fillStyle = isTargetingPlayer ? '#FF2A2A' : '#00A2FF';
+        ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.arc(gState.ball.x, gState.ball.y, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      else if (activeGameId === 'slap_battles') {
+        ctx.fillStyle = '#15803D'; ctx.strokeStyle = '#B45309'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(canvas.width / 2, canvas.height / 2, gState.arenaRadius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        gState.bots.forEach(b => {
+          if (b.alive) drawR6Avatar(ctx, b.x, b.y, 1.2, { name: b.name, heldItem: 'glove', torsoColor: b.color });
+        });
+      }
+
+      else if (activeGameId === 'bedwars_2d') {
+        gState.bots.forEach(b => {
+          if (b.alive) drawR6Avatar(ctx, b.x, b.y, 1.2, { name: b.name, heldItem: 'sword', torsoColor: b.color });
+        });
+      }
+
+      // Render Player Character directly at player coordinates
+      if (gState.alive) {
+        drawR6Avatar(ctx, gState.px, gState.py, 1.25, {
+          name: username, heldItem: gState.item, swinging: gState.swings,
+          walkFrame: (keys['w'] || keys['s'] || keys['a'] || keys['d'] || keys['btnUp'] || keys['btnDown'] || keys['btnLeft'] || keys['btnRight']) ? performance.now() / 70 : 0
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function updateLeaderboardUI() {
+      const rows = document.getElementById('leaderboardRows');
+      if (!rows) return;
+
+      let html = `<div class="flex justify-between items-center text-white"><span class="truncate">${username} (You)</span><span class="text-rbxGreen">ALIVE</span></div>`;
+      if (gState.bots) {
+        gState.bots.forEach(b => {
+          html += `<div class="flex justify-between items-center text-gray-300"><span class="truncate">${b.name}</span><span class="${b.alive ? 'text-rbxGreen' : 'text-red-400'}">${b.alive ? 'ALIVE' : 'OOF'}</span></div>`;
+        });
+      }
+      rows.innerHTML = html;
+    }
+
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (e.key === 'c' || e.key === 'C') {
+        if (activeGameId === 'nights99') toggleCraftingMenu();
+      }
+      if (e.key === ' ') triggerAction('SPACE');
+      if (e.key === 'e' || e.key === 'E') triggerAction('E');
+      if (e.key === 'Escape') togglePauseMenu();
+    });
+    window.addEventListener('keyup', e => keys[e.key] = false);
+
+    function setupDpadBtn(id, keyName) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+
+      const press = (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); };
+      const release = (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); };
+
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
+    }
+
+    setupDpadBtn('btnUp', 'btnUp');
+    setupDpadBtn('btnDown', 'btnDown');
+    setupDpadBtn('btnLeft', 'btnLeft');
+    setupDpadBtn('btnRight', 'btnRight');
+
+    window.onload = () => {
+      SaveSystem.load();
+      document.getElementById('topBarRobux').textContent = userRobux.toLocaleString();
+      document.getElementById('topBarUser').textContent = username;
+
+      renderGamesList(WEBLOX_GAMES);
+
+      const hCtx = document.getElementById('headerAvatar').getContext('2d');
+      drawR6Avatar(hCtx, 12, 20, 0.65, { face: 'check_it' });
+    };
+  </script>
+</body>
+</html>

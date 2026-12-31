@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>2D Party Hub - Online & Local 4-Player</title>
+  <style>
+    body { text-align: center; font-family: sans-serif; background: #121212; color: #fff; margin: 5px; }
+    canvas { background: #1a1a24; display: block; margin: 10px auto; border: 4px solid #333; border-radius: 8px; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
+    .box { background: #222; padding: 12px; margin: 10px auto; max-width: 980px; border-radius: 8px; border: 1px solid #444; }
+    input[type="text"], button, select { padding: 8px 12px; margin: 4px; font-size: 14px; border-radius: 4px; border: none; }
+    button { background: #00d2ff; color: #000; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    button:hover { background: #70e4ff; transform: scale(1.02); }
+    select { background: #333; color: #fff; border: 1px solid #555; cursor: pointer; font-weight: bold; }
+    .info { color: #ffa502; font-weight: bold; font-size: 18px; }
+    #status { font-weight: bold; color: #ffbe76; margin-top: 6px; }
+    
+    /* Cool Animated Toggle Switch */
+    .switch-container {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: #181818;
+      padding: 6px 16px;
+      border-radius: 30px;
+      border: 1px solid #444;
+      user-select: none;
+      cursor: pointer;
+    }
+    .switch-label { font-weight: bold; font-size: 14px; color: #aaa; transition: 0.3s; }
+    .switch-label.active { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,0.6); }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 58px;
+      height: 28px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #2c2c38;
+      border: 2px solid #555;
+      transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border-radius: 30px;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.6);
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #00d2ff;
+      transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border-radius: 50%;
+      box-shadow: 0 0 10px #00d2ff;
+    }
+    input:checked + .slider {
+      background-color: #1e3a29;
+      border-color: #2ed573;
+    }
+    input:checked + .slider:before {
+      transform: translateX(30px);
+      background-color: #2ed573;
+      box-shadow: 0 0 12px #2ed573;
+    }
+
+    #chat-container { width: 980px; margin: 10px auto; background: #181818; border: 1px solid #333; border-radius: 6px; padding: 10px; box-sizing: border-box; }
+    #chat-log { height: 80px; overflow-y: auto; text-align: left; background: #0d0d0d; padding: 8px; border-radius: 4px; margin-bottom: 8px; font-size: 13px; color: #ddd; line-height: 1.4; }
+    .controls-guide { display: flex; justify-content: space-around; background: #1a1a1a; padding: 6px; border-radius: 4px; font-size: 12px; margin-top: 8px; border: 1px solid #333; }
+  </style>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js"></script>
+</head>
+<body>
+  <h2>🌐 2D Party Hub</h2>
+
+  <div class="box">
+    <div style="display: flex; justify-content: center; align-items: center; gap: 15px; flex-wrap: wrap;">
+      
+      <!-- Animated Toggle Switch -->
+      <label class="switch-container">
+        <span id="lbl-online" class="switch-label active">🌐 Online Room</span>
+        <div class="switch">
+          <input type="checkbox" id="mode-toggle" onchange="toggleGameMode(this)">
+          <span class="slider"></span>
+        </div>
+        <span id="lbl-local" class="switch-label">🎮 Local 4P (1 Keyboard)</span>
+      </label>
+
+      <div id="online-controls">
+        <button style="background:#2ed573; color:#000;" onclick="createRoom()">👑 Create Room</button>
+        <input type="text" id="join-code" placeholder="4-Letter Code" style="width:110px;">
+        <button onclick="joinRoom()">⚔️ Join</button>
+      </div>
+
+      <div>
+        <label style="font-weight:bold;">Mode:</label>
+        <select id="mode-select" onchange="hostChangeMode()">
+          <option value="hangout">💬 Hangout</option>
+          <option value="tag">🏃 Tag (2 Min Timer)</option>
+          <option value="soccer">⚽ Soccer</option>
+          <option value="basketball">🏀 Basketball</option>
+          <option value="fighting">⚔️ Fighting</option>
+          <option value="race">🏁 Race / Obby</option>
+          <option value="coins">🪙 Coin Collector</option>
+          <option value="koth">👑 King of the Hill</option>
+          <option value="turf">🎨 Turf War (2 Min Timer)</option>
+          <option value="dodgeball">💣 Dodgeball</option>
+        </select>
+      </div>
+
+    </div>
+
+    <div style="margin-top: 8px;">
+      <span>Room Code: <b id="room-display" class="info">----</b></span>
+    </div>
+    <div id="status">Create/Join an online room or flip switch to Local 4P!</div>
+
+    <div class="controls-guide">
+      <span style="color:#00d2ff;"><b>P1:</b> WASD + SPACE</span>
+      <span style="color:#ff4757;"><b>P2:</b> ARROWS + ENTER</span>
+      <span style="color:#2ed573;"><b>P3:</b> IJKL + U or O</span>
+      <span style="color:#ffa502;"><b>P4:</b> TFGH + R or Y</span>
+    </div>
+  </div>
+
+  <canvas id="game" width="1000" height="600"></canvas>
+
+  <div id="chat-container">
+    <div id="chat-log"><i>System: Ready to play...</i></div>
+    <input type="text" id="chat-msg" style="width: 75%;" placeholder="Type a message..." onkeydown="if(event.key==='Enter') sendChat()">
+    <button onclick="sendChat()" style="background:#2ed573; color:#000;">Send</button>
+  </div>
+
+  <script>
+    const myClientId = 'party_user_' + Math.random().toString(16).substring(2, 10);
+    const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', { clientId: myClientId });
+
+    let isLocalMode = false;
+    let currentTopic = null;
+    let playerRole = null;
+    let currentGameMode = 'hangout';
+    let kothTimer = 0;
+    
+    let roundTimer = 120;
+    let roundEnded = false;
+    let roundWinnerMsg = "";
+
+    const defaultSpawns = {
+      p1: { x: 80, y: 100 },
+      p2: { x: 880, y: 100 },
+      p3: { x: 80, y: 460 },
+      p4: { x: 880, y: 460 }
+    };
+
+    const players = {
+      p1: { active: true, scale: 1, x: 80, y: 100, targetX: 80, targetY: 100, color: '#00d2ff', name: 'P1', chat: '', chatTimer: 0, hp: 100, swinging: false, swingTimer: 0, facing: 1, score: 0 },
+      p2: { active: false, scale: 0, x: 880, y: 100, targetX: 880, targetY: 100, color: '#ff4757', name: 'P2', chat: '', chatTimer: 0, hp: 100, swinging: false, swingTimer: 0, facing: -1, score: 0 },
+      p3: { active: false, scale: 0, x: 80, y: 460, targetX: 80, targetY: 460, color: '#2ed573', name: 'P3', chat: '', chatTimer: 0, hp: 100, swinging: false, swingTimer: 0, facing: 1, score: 0 },
+      p4: { active: false, scale: 0, x: 880, y: 460, targetX: 880, targetY: 460, color: '#ffa502', name: 'P4', chat: '', chatTimer: 0, hp: 100, swinging: false, swingTimer: 0, facing: -1, score: 0 }
+    };
+
+    let tagIt = 'p1';
+    let tagCooldown = 0; // Stored in frames (300 frames = 5 seconds)
+    const ball = { x: 500, y: 300, vx: 0, vy: 0, radius: 14 };
+    let coins = [];
+    const turfGrid = new Array(40 * 24).fill(null);
+    
+    const raceWalls = [
+      { x: 180, y: 0, w: 30, h: 420 },
+      { x: 360, y: 180, w: 30, h: 420 },
+      { x: 540, y: 0, w: 30, h: 420 },
+      { x: 720, y: 180, w: 30, h: 420 },
+      { x: 860, y: 0, w: 30, h: 320 }
+    ];
+
+    function setStatus(msg, color="#ffbe76") {
+      const el = document.getElementById('status');
+      el.innerText = msg;
+      el.style.color = color;
+    }
+
+    function addLog(name, text, color) {
+      const log = document.getElementById('chat-log');
+      log.innerHTML += `<div><b style="color:${color};">${name}:</b> ${text}</div>`;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function activatePlayer(pKey) {
+      if (!players[pKey].active) {
+        players[pKey].active = true;
+        players[pKey].scale = 0;
+        addLog("System", `${players[pKey].name} popped into the game!`, players[pKey].color);
+      }
+    }
+
+    function toggleGameMode(toggle) {
+      isLocalMode = toggle.checked;
+
+      document.getElementById('lbl-online').classList.toggle('active', !isLocalMode);
+      document.getElementById('lbl-local').classList.toggle('active', isLocalMode);
+      document.getElementById('online-controls').style.display = isLocalMode ? 'none' : 'inline-block';
+
+      if (isLocalMode) {
+        playerRole = 'p1';
+        document.getElementById('room-display').innerText = "LOCAL";
+        
+        Object.keys(players).forEach(p => {
+          players[p].active = (p === 'p1');
+          players[p].scale = (p === 'p1') ? 1 : 0;
+        });
+
+        resetPositions();
+        setStatus("🎮 Local 4-Player active! Press P2/P3/P4 controls to pop in!", "#2ed573");
+        addLog("System", "Flipped to Local 4-Player! Other players pop in when pressing keys.", "#2ed573");
+      } else {
+        playerRole = null;
+        document.getElementById('room-display').innerText = "----";
+        Object.keys(players).forEach(p => { players[p].active = false; players[p].scale = 0; });
+        setStatus("Switched to Online Mode! Create or join a room.", "#00d2ff");
+      }
+    }
+
+    client.on('connect', () => {
+      if (!isLocalMode) setStatus("Connected to online server! Ready to play.");
+    });
+
+    client.on('message', (topic, message) => {
+      if (isLocalMode) return;
+      try {
+        const data = JSON.parse(message.toString());
+
+        if (data.type === 'join_req' && playerRole === 'p1') {
+          let assigned = null;
+          for (let role of ['p2', 'p3', 'p4']) {
+            if (!players[role].active) {
+              assigned = role;
+              break;
+            }
+          }
+
+          if (assigned) {
+            activatePlayer(assigned);
+            client.publish(currentTopic, JSON.stringify({
+              type: 'welcome',
+              targetId: data.clientId,
+              assignedRole: assigned,
+              mode: currentGameMode
+            }));
+            resetPositions();
+          }
+        }
+
+        if (data.type === 'welcome' && data.targetId === myClientId) {
+          playerRole = data.assignedRole;
+          activatePlayer(playerRole);
+          currentGameMode = data.mode;
+          document.getElementById('mode-select').value = data.mode;
+          setStatus(`Joined as ${players[playerRole].name}! Mode: ${currentGameMode.toUpperCase()}`, "#2ed573");
+        }
+
+        if (data.type === 'chat') {
+          if (players[data.role]) {
+            players[data.role].chat = data.text;
+            players[data.role].chatTimer = 360;
+            addLog(players[data.role].name, data.text, players[data.role].color);
+          }
+        }
+
+        if (data.type === 'tag_event') {
+          tagIt = data.newIt;
+          tagCooldown = 300; // 5-second cooldown on receiving tag broadcast
+        }
+
+        if (data.type === 'hit_request' && playerRole === 'p1') {
+          if (players[data.target]) {
+            players[data.target].hp = Math.max(0, players[data.target].hp - 10);
+          }
+        }
+
+        if (data.type === 'state' && data.role !== playerRole) {
+          if (players[data.role]) {
+            if (!players[data.role].active) activatePlayer(data.role);
+            players[data.role].targetX = data.x;
+            players[data.role].targetY = data.y;
+            players[data.role].swinging = data.swinging;
+            players[data.role].facing = data.facing;
+          }
+
+          if (playerRole !== 'p1') {
+            if (data.mode && data.mode !== currentGameMode) {
+              currentGameMode = data.mode;
+              document.getElementById('mode-select').value = data.mode;
+            }
+
+            roundTimer = data.roundTimer ?? 120;
+            roundEnded = data.roundEnded ?? false;
+            roundWinnerMsg = data.roundWinnerMsg ?? "";
+
+            Object.keys(players).forEach(pKey => {
+              if (data.playerStats && data.playerStats[pKey]) {
+                if (data.playerStats[pKey].active && !players[pKey].active) activatePlayer(pKey);
+                players[pKey].hp = data.playerStats[pKey].hp;
+                players[pKey].score = data.playerStats[pKey].score;
+              }
+            });
+
+            if (data.ball) { ball.x = data.ball.x; ball.y = data.ball.y; }
+            if (data.tagIt) tagIt = data.tagIt;
+            if (data.coins) coins = data.coins;
+            
+            if (data.turfStr) {
+              for (let i = 0; i < data.turfStr.length; i++) {
+                const char = data.turfStr[i];
+                turfGrid[i] = char === '0' ? null : 'p' + char;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    });
+
+    function createRoom() {
+      if (isLocalMode) return;
+      const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+      playerRole = 'p1';
+      
+      Object.keys(players).forEach(p => { players[p].active = false; players[p].scale = 0; });
+      activatePlayer('p1');
+      currentTopic = 'party_hub_v4/' + code;
+
+      client.subscribe(currentTopic, () => {
+        document.getElementById('room-display').innerText = code;
+        setStatus("Room " + code + " created! Share code with friends.");
+        addLog("System", "Room " + code + " created. You are Host (P1)!", "#ffa502");
+      });
+    }
+
+    function joinRoom() {
+      if (isLocalMode) return;
+      const code = document.getElementById('join-code').value.trim().toUpperCase();
+      if (!code) { setStatus("Enter a 4-letter code first!", "#ff4757"); return; }
+
+      Object.keys(players).forEach(p => { players[p].active = false; players[p].scale = 0; });
+      currentTopic = 'party_hub_v4/' + code;
+
+      client.subscribe(currentTopic, () => {
+        document.getElementById('room-display').innerText = code;
+        client.publish(currentTopic, JSON.stringify({ type: 'join_req', clientId: myClientId }));
+        setStatus("Connecting to room " + code + "...", "#2ed573");
+      });
+    }
+
+    function hostChangeMode() {
+      if (!isLocalMode && playerRole !== 'p1') return;
+      currentGameMode = document.getElementById('mode-select').value;
+      resetPositions();
+      if (currentGameMode === 'coins') spawnCoins();
+      addLog("System", "Mode changed to: " + currentGameMode.toUpperCase(), "#ffa502");
+    }
+
+    function resetPositions() {
+      ball.x = 500; ball.y = 300; ball.vx = 0; ball.vy = 0;
+      turfGrid.fill(null);
+      tagIt = 'p1';
+      tagCooldown = 0;
+      roundTimer = 120;
+      roundEnded = false;
+      roundWinnerMsg = "";
+
+      Object.keys(players).forEach(pKey => {
+        players[pKey].score = 0;
+        players[pKey].hp = 100;
+        players[pKey].x = defaultSpawns[pKey].x;
+        players[pKey].y = defaultSpawns[pKey].y;
+        players[pKey].targetX = defaultSpawns[pKey].x;
+        players[pKey].targetY = defaultSpawns[pKey].y;
+      });
+
+      if (currentGameMode === 'dodgeball') {
+        ball.vx = 5; ball.vy = 4;
+      }
+    }
+
+    function spawnCoins() {
+      coins = [];
+      for (let i = 0; i < 12; i++) {
+        coins.push({ x: 60 + Math.random() * 880, y: 60 + Math.random() * 480, active: true });
+      }
+    }
+
+    function sendState() {
+      if (isLocalMode || !currentTopic || !playerRole) return;
+      const me = players[playerRole];
+      
+      const payload = {
+        type: 'state',
+        role: playerRole,
+        x: me.targetX,
+        y: me.targetY,
+        swinging: me.swinging,
+        facing: me.facing
+      };
+
+      if (playerRole === 'p1') {
+        payload.mode = currentGameMode;
+        payload.roundTimer = roundTimer;
+        payload.roundEnded = roundEnded;
+        payload.roundWinnerMsg = roundWinnerMsg;
+        payload.ball = { x: ball.x, y: ball.y };
+        payload.tagIt = tagIt;
+        payload.coins = coins;
+        payload.turfStr = turfGrid.map(v => v ? v.replace('p', '') : '0').join('');
+        
+        payload.playerStats = {};
+        Object.keys(players).forEach(pKey => {
+          payload.playerStats[pKey] = {
+            active: players[pKey].active,
+            hp: players[pKey].hp,
+            score: players[pKey].score
+          };
+        });
+      }
+
+      client.publish(currentTopic, JSON.stringify(payload));
+    }
+
+    function sendChat() {
+      const input = document.getElementById('chat-msg');
+      const text = input.value.trim();
+      if (!text || !playerRole) return;
+
+      if (isLocalMode) {
+        players.p1.chat = text;
+        players.p1.chatTimer = 360;
+        addLog("P1", text, players.p1.color);
+      } else if (currentTopic) {
+        client.publish(currentTopic, JSON.stringify({
+          type: 'chat',
+          role: playerRole,
+          text: text
+        }));
+      }
+
+      input.value = '';
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      if (document.activeElement === document.getElementById('chat-msg')) return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      keys[e.code] = true;
+
+      if (currentGameMode === 'fighting') {
+        if (e.code === 'Space') performAttack('p1');
+        if (e.code === 'Enter') performAttack('p2');
+        if (k === 'u' || k === 'o') performAttack('p3');
+        if (k === 'r' || k === 'y') performAttack('p4');
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase();
+      keys[k] = false;
+      keys[e.code] = false;
+    });
+
+    function performAttack(role) {
+      const attackerRole = isLocalMode ? role : playerRole;
+      if (!attackerRole || !players[attackerRole] || !players[attackerRole].active) return;
+      
+      const me = players[attackerRole];
+      if (me.swingTimer === 0) {
+        me.swinging = true;
+        me.swingTimer = 15;
+        
+        const swordX = me.facing === 1 ? me.x + 36 : me.x - 36;
+        
+        Object.keys(players).forEach(pKey => {
+          if (pKey !== attackerRole && players[pKey].active) {
+            const target = players[pKey];
+            if (Math.abs(me.y - target.y) < 40 && swordX + 40 > target.x && swordX < target.x + 36) {
+              if (isLocalMode || playerRole === 'p1') {
+                target.hp = Math.max(0, target.hp - 10);
+              } else {
+                client.publish(currentTopic, JSON.stringify({ type: 'hit_request', target: pKey }));
+              }
+            }
+          }
+        });
+      }
+    }
+
+    setInterval(() => {
+      if ((isLocalMode || playerRole === 'p1') && (currentGameMode === 'tag' || currentGameMode === 'turf')) {
+        if (!roundEnded && roundTimer > 0) {
+          roundTimer--;
+          if (roundTimer === 0) {
+            roundEnded = true;
+            if (currentGameMode === 'tag') {
+              roundWinnerMsg = `⏰ TIME'S UP! ${players[tagIt].name} IS IT & LOST!`;
+            } else if (currentGameMode === 'turf') {
+              const counts = { p1: 0, p2: 0, p3: 0, p4: 0 };
+              turfGrid.forEach(cell => { if (cell) counts[cell]++; });
+              
+              let max = -1, winner = 'p1';
+              Object.keys(counts).forEach(k => {
+                if (players[k].active && counts[k] > max) {
+                  max = counts[k];
+                  winner = k;
+                }
+              });
+              roundWinnerMsg = `🎨 GAME OVER! ${players[winner].name} WINS WITH ${max} TILES!`;
+            }
+          }
+        }
+      }
+    }, 1000);
+
+    function updateLocalMovement(pKey, up, down, left, right, speed) {
+      const p = players[pKey];
+
+      if (isLocalMode && (keys[up] || keys[down] || keys[left] || keys[right])) {
+        if (!p.active) activatePlayer(pKey);
+      }
+
+      if (!p.active) return;
+
+      let oldX = p.targetX, oldY = p.targetY;
+
+      if (keys[up])    p.targetY = Math.max(0, p.targetY - speed);
+      if (keys[down])  p.targetY = Math.min(564, p.targetY + speed);
+      if (keys[left])  { p.targetX = Math.max(0, p.targetX - speed); p.facing = -1; }
+      if (keys[right]) { p.targetX = Math.min(964, p.targetX + speed); p.facing = 1; }
+
+      if (currentGameMode === 'race') {
+        raceWalls.forEach(w => {
+          if (p.targetX + 36 > w.x && p.targetX < w.x + w.w && p.targetY + 36 > w.y && p.targetY < w.y + w.h) {
+            p.targetX = oldX; p.targetY = oldY;
+          }
+        });
+      }
+    }
+
+    function update() {
+      if (document.activeElement !== document.getElementById('chat-msg') && !roundEnded) {
+        let speed = 4.5;
+
+        if (isLocalMode) {
+          updateLocalMovement('p1', 'w', 's', 'a', 'd', speed);
+          updateLocalMovement('p2', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', speed);
+          updateLocalMovement('p3', 'i', 'k', 'j', 'l', speed);
+          updateLocalMovement('p4', 't', 'g', 'f', 'h', speed);
+        } else if (playerRole) {
+          updateLocalMovement('p1', 'w', 's', 'a', 'd', speed);
+          if (playerRole === 'p1') {
+            if (keys['ArrowUp']) players.p1.targetY = Math.max(0, players.p1.targetY - speed);
+            if (keys['ArrowDown']) players.p1.targetY = Math.min(564, players.p1.targetY + speed);
+            if (keys['ArrowLeft']) { players.p1.targetX = Math.max(0, players.p1.targetX - speed); players.p1.facing = -1; }
+            if (keys['ArrowRight']) { players.p1.targetX = Math.min(964, players.p1.targetX + speed); players.p1.facing = 1; }
+          }
+        }
+      }
+
+      Object.keys(players).forEach(pKey => {
+        const p = players[pKey];
+        if (p.active) {
+          if (p.scale < 1) p.scale = Math.min(1, p.scale + 0.1);
+          if (p.swingTimer > 0) {
+            p.swingTimer--;
+            if (p.swingTimer === 0) p.swinging = false;
+          }
+          p.x += (p.targetX - p.x) * 0.35;
+          p.y += (p.targetY - p.y) * 0.35;
+          if (p.chatTimer > 0) p.chatTimer--;
+        } else {
+          p.scale = 0;
+        }
+      });
+
+      /* TAG COLLISION WITH 5-SECOND COOLDOWN & TIMER DISPLAY */
+      if (currentGameMode === 'tag' && !roundEnded) {
+        if (tagCooldown > 0) tagCooldown--;
+        
+        // Anyone who is IT or local host checks tag collision with all other players once cooldown ends
+        if (tagCooldown === 0 && (isLocalMode || playerRole === 'p1' || playerRole === tagIt)) {
+          const tagger = players[tagIt];
+          if (tagger && tagger.active) {
+            Object.keys(players).forEach(pKey => {
+              if (pKey !== tagIt && players[pKey].active) {
+                const target = players[pKey];
+                const dist = Math.hypot((tagger.x + 18) - (target.x + 18), (tagger.y + 18) - (target.y + 18));
+                
+                // 42px touch threshold allows instant tag from all directions
+                if (dist < 42) {
+                  const oldTagger = tagger;
+                  tagIt = pKey;
+                  tagCooldown = 300; // 300 frames @ 60 FPS = 5 Seconds Cooldown
+                  addLog("Tag", `🏃 ${oldTagger.name} tagged ${target.name}! ${target.name} is now IT!`, target.color);
+                  
+                  // Instantly broadcast tag event to online room
+                  if (!isLocalMode && currentTopic) {
+                    client.publish(currentTopic, JSON.stringify({
+                      type: 'tag_event',
+                      newIt: pKey
+                    }));
+                  }
+                }
+              }
+            });
+          }
+        }
+      }
+
+      if (isLocalMode || playerRole === 'p1') {
+        if (currentGameMode === 'turf' && !roundEnded) {
+          Object.keys(players).forEach(pKey => {
+            const p = players[pKey];
+            if (p.active) {
+              const col = Math.floor((p.x + 18) / 25);
+              const row = Math.floor((p.y + 18) / 25);
+              if (col >= 0 && col < 40 && row >= 0 && row < 24) {
+                turfGrid[row * 40 + col] = pKey;
+              }
+            }
+          });
+        }
+
+        if (currentGameMode === 'soccer' || currentGameMode === 'basketball') {
+          ball.x += ball.vx; ball.y += ball.vy;
+          ball.vx *= 0.95; ball.vy *= 0.95;
+
+          if (ball.x < 14 || ball.x > 986) ball.vx *= -1;
+          if (ball.y < 14 || ball.y > 586) ball.vy *= -1;
+
+          Object.keys(players).forEach(pKey => {
+            const p = players[pKey];
+            if (p.active) {
+              const dx = ball.x - (p.x + 18);
+              const dy = ball.y - (p.y + 18);
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < 32) {
+                ball.vx = (dx / dist) * 8;
+                ball.vy = (dy / dist) * 8;
+              }
+            }
+          });
+
+          if (ball.y > 200 && ball.y < 400) {
+            if (ball.x <= 20) {
+              players.p2.score++; players.p4.score++;
+              ball.x = 500; ball.y = 300; ball.vx = 0; ball.vy = 0;
+            } else if (ball.x >= 980) {
+              players.p1.score++; players.p3.score++;
+              ball.x = 500; ball.y = 300; ball.vx = 0; ball.vy = 0;
+            }
+          }
+        }
+
+        if (currentGameMode === 'race') {
+          Object.keys(players).forEach(pKey => {
+            const p = players[pKey];
+            if (p.active && p.x > 930) {
+              p.score++;
+              resetPositions();
+            }
+          });
+        }
+
+        if (currentGameMode === 'coins') {
+          coins.forEach(c => {
+            if (c.active) {
+              Object.keys(players).forEach(pKey => {
+                const p = players[pKey];
+                if (p.active && Math.abs((p.x + 18) - c.x) < 26 && Math.abs((p.y + 18) - c.y) < 26) {
+                  c.active = false;
+                  p.score++;
+                }
+              });
+            }
+          });
+          if (coins.every(c => !c.active)) spawnCoins();
+        }
+
+        if (currentGameMode === 'koth') {
+          kothTimer++;
+          if (kothTimer >= 20) {
+            kothTimer = 0;
+            Object.keys(players).forEach(pKey => {
+              const p = players[pKey];
+              if (p.active && p.x > 400 && p.x < 600 && p.y > 200 && p.y < 400) {
+                p.score++;
+              }
+            });
+          }
+        }
+
+        if (currentGameMode === 'dodgeball') {
+          ball.x += ball.vx; ball.y += ball.vy;
+          if (ball.x < 15 || ball.x > 985) ball.vx *= -1;
+          if (ball.y < 15 || ball.y > 585) ball.vy *= -1;
+
+          Object.keys(players).forEach(pKey => {
+            const p = players[pKey];
+            if (p.active && Math.abs((p.x + 18) - ball.x) < 28 && Math.abs((p.y + 18) - ball.y) < 28) {
+              Object.keys(players).forEach(otherKey => {
+                if (otherKey !== pKey && players[otherKey].active) players[otherKey].score++;
+              });
+              resetPositions();
+            }
+          });
+        }
+      }
+    }
+
+    setInterval(() => { sendState(); }, 50);
+
+    function drawSpeechBubble(ctx, centerX, headY, text) {
+      ctx.font = '12px sans-serif';
+      const textMetrics = ctx.measureText(text);
+      const padding = 8;
+      const bw = Math.max(40, textMetrics.width + padding * 2);
+      const bh = 24;
+      const bx = centerX - bw / 2;
+      const by = headY - bh - 10;
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.strokeStyle = '#222';
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#000';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, centerX, by + bh / 2 + 4);
+      ctx.textAlign = 'left';
+    }
+
+    function drawPlayer(ctx, p, role) {
+      if (!p.active || p.scale <= 0) return;
+
+      const size = 36;
+      const radius = 8;
+
+      ctx.save();
+      const centerX = p.x + size / 2;
+      const centerY = p.y + size / 2;
+
+      ctx.translate(centerX, centerY);
+      ctx.scale(p.scale, p.scale);
+      ctx.translate(-centerX, -centerY);
+
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 3.5;
+
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, size, size, radius);
+      ctx.fill();
+      ctx.stroke();
+
+      const offsetX = p.facing * 3;
+
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(centerX - 6 + offsetX, centerY - 4, 3, 0, Math.PI * 2);
+      ctx.arc(centerX + 6 + offsetX, centerY - 4, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(centerX + offsetX, centerY + 2, 6, 0.1 * Math.PI, 0.9 * Math.PI, false);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#000000';
+      ctx.stroke();
+
+      // Draw Tag Indicator & Overhead Countdown Timer
+      if (currentGameMode === 'tag' && tagIt === role) {
+        ctx.strokeStyle = '#ff0000';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(p.x - 5, p.y - 5, size + 10, size + 10);
+        
+        if (tagCooldown > 0) {
+          const secondsLeft = (tagCooldown / 60).toFixed(1);
+          ctx.fillStyle = '#ffbe76';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.fillText(`⏱️ ${secondsLeft}s`, p.x - 4, p.y - 20);
+        } else {
+          ctx.fillStyle = '#ff0000';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.fillText("IT!", p.x + 10, p.y - 20);
+        }
+      }
+
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(p.name, p.x + 8, p.y - 8);
+
+      if (currentGameMode === 'fighting') {
+        ctx.fillStyle = '#ff0000';
+        ctx.fillRect(p.x, p.y - 16, size, 5);
+        ctx.fillStyle = '#2ed573';
+        ctx.fillRect(p.x, p.y - 16, (p.hp / 100) * size, 5);
+
+        if (p.swinging) {
+          ctx.fillStyle = '#f1c40f';
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 2;
+          const swordX = p.facing === 1 ? p.x + size : p.x - 36;
+          ctx.fillRect(swordX, p.y + 12, 36, 8);
+          ctx.strokeRect(swordX, p.y + 12, 36, 8);
+        }
+      }
+
+      if (p.chatTimer > 0 && p.chat) {
+        drawSpeechBubble(ctx, p.x + size / 2, p.y - 8, p.chat);
+      }
+
+      ctx.restore();
+    }
+
+    function drawField(ctx) {
+      if (currentGameMode === 'turf') {
+        const counts = { p1: 0, p2: 0, p3: 0, p4: 0 };
+        
+        for (let r = 0; r < 24; r++) {
+          for (let c = 0; c < 40; c++) {
+            const owner = turfGrid[r * 40 + c];
+            if (owner && players[owner] && players[owner].active) {
+              counts[owner]++;
+              ctx.fillStyle = players[owner].color + '88';
+              ctx.fillRect(c * 25, r * 25, 25, 25);
+            }
+            ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+            ctx.strokeRect(c * 25, r * 25, 25, 25);
+          }
+        }
+
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(10, 10, 360, 35);
+        ctx.strokeStyle = '#444';
+        ctx.strokeRect(10, 10, 360, 35);
+
+        ctx.font = 'bold 13px sans-serif';
+        let xPos = 20;
+        Object.keys(players).forEach(k => {
+          if (players[k].active) {
+            ctx.fillStyle = players[k].color;
+            ctx.fillText(`${players[k].name}: ${counts[k]}`, xPos, 32);
+            xPos += 85;
+          }
+        });
+      }
+
+      if (currentGameMode === 'soccer' || currentGameMode === 'basketball') {
+        ctx.strokeStyle = '#444';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(500, 0); ctx.lineTo(500, 600);
+        ctx.stroke();
+
+        ctx.fillStyle = currentGameMode === 'soccer' ? 'rgba(46, 213, 115, 0.25)' : 'rgba(255, 165, 2, 0.25)';
+        ctx.fillRect(0, 200, 20, 200);
+        ctx.fillRect(980, 200, 20, 200);
+
+        ctx.fillStyle = currentGameMode === 'soccer' ? '#ffffff' : '#ff7f50';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (currentGameMode === 'race') {
+        ctx.fillStyle = '#ff4757';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2;
+        
+        raceWalls.forEach(w => {
+          ctx.fillRect(w.x, w.y, w.w, w.h);
+          ctx.strokeRect(w.x, w.y, w.w, w.h);
+        });
+        
+        ctx.fillStyle = '#2ed573';
+        ctx.fillRect(940, 0, 60, 600);
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText("FINISH", 942, 300);
+      }
+
+      if (currentGameMode === 'coins') {
+        coins.forEach(c => {
+          if (c.active) {
+            ctx.fillStyle = '#f1c40f';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        });
+      }
+
+      if (currentGameMode === 'koth') {
+        ctx.fillStyle = 'rgba(241, 196, 15, 0.3)';
+        ctx.fillRect(400, 200, 200, 200);
+        ctx.strokeStyle = '#f1c40f';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(400, 200, 200, 200);
+      }
+
+      if (currentGameMode === 'dodgeball') {
+        ctx.fillStyle = '#e74c3c';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (['soccer', 'basketball', 'race', 'coins', 'koth', 'dodgeball'].includes(currentGameMode)) {
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 15px sans-serif';
+        const scoreStr = Object.keys(players)
+          .filter(k => players[k].active)
+          .map(k => `${players[k].name}: ${players[k].score}`)
+          .join(' | ');
+        ctx.fillText(scoreStr, 20, 30);
+      }
+
+      if (currentGameMode === 'tag' || currentGameMode === 'turf') {
+        const mins = Math.floor(roundTimer / 60);
+        const secs = (roundTimer % 60).toString().padStart(2, '0');
+        
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText(`⏱️ TIME: ${mins}:${secs}`, 840, 32);
+
+        if (roundEnded) {
+          ctx.fillStyle = 'rgba(0,0,0,0.85)';
+          ctx.fillRect(150, 220, 700, 160);
+          ctx.strokeStyle = '#ffa502';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(150, 220, 700, 160);
+
+          ctx.fillStyle = '#f1c40f';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(roundWinnerMsg, 500, 305);
+          ctx.textAlign = 'left';
+        }
+      }
+    }
+
+    function draw() {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawField(ctx);
+      Object.keys(players).forEach(role => drawPlayer(ctx, players[role], role));
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+  </script>
+</body>
+</html>

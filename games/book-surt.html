@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Library Book Sorter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Inter', sans-serif;
+            touch-action: none; /* Prevent default touch actions */
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(20, 15, 10, 0.85);
+            color: white;
+            z-index: 100;
+            transition: opacity 0.3s;
+        }
+        .hidden { display: none !important; }
+        
+        /* Crosshair */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 6px;
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 0 4px rgba(0,0,0,0.5);
+        }
+
+        /* Interaction Prompt */
+        #prompt-container {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: none;
+            z-index: 20;
+        }
+        #interaction-prompt {
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            text-shadow: 1px 1px 2px black;
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: opacity 0.2s;
+            opacity: 0;
+        }
+        #warning-prompt {
+            background: rgba(220, 38, 38, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-top: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+        
+        .hud-panel {
+            background: rgba(20, 15, 10, 0.7);
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            backdrop-filter: blur(4px);
+            color: #f3f4f6;
+            border-radius: 12px;
+            padding: 12px 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        #held-badge {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            margin-left: 8px;
+            vertical-align: middle;
+            border: 1px solid #fff;
+        }
+
+        /* Buttons */
+        .btn {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            color: white;
+            border: none;
+            padding: 12px 32px;
+            font-size: 1.25rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(217, 119, 6, 0.4);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Crosshair -->
+    <div id="crosshair" class="hidden"></div>
+
+    <!-- Interactive Prompts -->
+    <div id="prompt-container">
+        <div id="interaction-prompt">Press E or Click to interact</div>
+        <div id="warning-prompt">Wrong shelf!</div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden p-4 flex justify-between items-start">
+        <div class="hud-panel flex flex-col gap-2">
+            <div class="text-xl font-bold text-yellow-500">Books Shelved: <span id="score-display" class="text-white">0 / 24</span></div>
+            <div class="text-md flex items-center">
+                Holding: <span id="held-text" class="ml-2 font-semibold">None</span>
+                <span id="held-badge" style="background-color: transparent; border-color: transparent;"></span>
+            </div>
+        </div>
+        
+        <div class="hud-panel flex flex-col items-end gap-1">
+            <div id="timer-display" class="text-2xl font-mono font-bold text-white mb-1">0:00</div>
+            <div class="text-xs text-gray-300">WASD: Move | Mouse: Look</div>
+            <div class="text-xs text-gray-300">Click / E: Interact</div>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+        <h1 class="text-5xl md:text-6xl font-extrabold text-yellow-500 mb-6 drop-shadow-lg text-center">3D Library<br>Book Sorter</h1>
+        <div class="bg-gray-900 bg-opacity-80 p-8 rounded-xl max-w-lg mb-8 border border-yellow-700 shadow-2xl">
+            <h2 class="text-2xl text-white font-bold mb-4 border-b border-gray-600 pb-2">Instructions</h2>
+            <ul class="text-gray-300 space-y-3 text-lg">
+                <li><span class="text-yellow-400 font-bold">Goal:</span> Clean up the library! Pick up 24 scattered books and sort them onto their matching colored shelves.</li>
+                <li><span class="text-yellow-400 font-bold">Move:</span> W, A, S, D or Arrow Keys.</li>
+                <li><span class="text-yellow-400 font-bold">Look:</span> Move your mouse (click to lock cursor) or use Q/E.</li>
+                <li><span class="text-yellow-400 font-bold">Interact:</span> Look at a book or shelf and press <strong class="text-white bg-gray-700 px-2 rounded">E</strong>, <strong class="text-white bg-gray-700 px-2 rounded">F</strong>, or <strong class="text-white bg-gray-700 px-2 rounded">Left-Click</strong>.</li>
+                <li><span class="text-yellow-400 font-bold">Rule:</span> You can only carry one book at a time. Match the book color to the glowing shelf sign!</li>
+            </ul>
+        </div>
+        <button id="start-btn" class="btn">Play Game</button>
+    </div>
+
+    <!-- Win Screen -->
+    <div id="win-screen" class="overlay hidden">
+        <h1 class="text-5xl font-extrabold text-green-400 mb-4 drop-shadow-lg">Library Sorted!</h1>
+        <p class="text-2xl text-white mb-2">All 24 books have been returned.</p>
+        <p class="text-xl text-yellow-400 mb-8">Time: <span id="final-time" class="font-bold font-mono text-white text-2xl">0:00</span></p>
+        <button id="restart-btn" class="btn bg-green-600 hover:bg-green-500">Play Again</button>
+    </div>
+
+    <script>
+        // --- Game Config & Constants ---
+        const CONFIG = {
+            roomSize: 40,
+            wallHeight: 12,
+            totalBooks: 24,
+            colors: {
+                red: 0xdc2626,
+                blue: 0x2563eb,
+                green: 0x16a34a,
+                yellow: 0xeab308,
+                floor: 0x8B5A2B, // Wood
+                wall: 0xF5F5DC, // Cream
+                shelf: 0x3e2723, // Dark oak
+                rug: 0x800000   // Crimson
+            },
+            colorNames: {
+                0xdc2626: 'Red',
+                0x2563eb: 'Blue',
+                0x16a34a: 'Green',
+                0xeab308: 'Yellow'
+            },
+            playerSpeed: 10,
+            mouseSensitivity: 0.002,
+            interactRange: 8
+        };
+
+        // --- Global Variables ---
+        let scene, camera, renderer;
+        let books = [];
+        let shelves = [];
+        let heldBookColor = null;
+        let score = 0;
+        
+        // Input state
+        const keys = { w: false, a: false, s: false, d: false, q: false, e: false, left: false, right: false, up: false, down: false };
+        let pointerLocked = false;
+        let lastTime = performance.now();
+        
+        // Raycasting for interaction
+        const raycaster = new THREE.Raycaster();
+        const centerCoords = new THREE.Vector2(0, 0); // Center of screen
+        let currentTarget = null;
+        let currentTargetType = null; // 'book' or 'shelf'
+
+        // ViewModel
+        let viewModelGroup;
+        let viewModelBook;
+        let bobbingTime = 0;
+
+        // Timer
+        let gameActive = false;
+        let startTime = 0;
+        let timerInterval;
+
+        // Audio context fallback (silent, just for structure if requested later, zero external assets)
+        // No audio implemented as per prompt, ensuring zero external assets.
+
+        init();
+
+        function init() {
+            // 1. Setup Scene, Camera, Renderer
+            const canvas = document.getElementById('game-canvas');
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1510);
+            scene.fog = new THREE.FogExp2(0x1a1510, 0.025); // Warm distance fog
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 4, 0); // Player height
+            // We use a pitch object to clamp up/down looking independently from body rotation
+            const pitchObject = new THREE.Object3D();
+            pitchObject.add(camera);
+            scene.add(pitchObject);
+
+            // 2. Lighting
+            const ambientLight = new THREE.AmbientLight(0xffedd5, 0.5); // Warm golden ambient
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.8);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.top = 25;
+            dirLight.shadow.camera.bottom = -25;
+            dirLight.shadow.camera.left = -25;
+            dirLight.shadow.camera.right = 25;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+
+            // Add some point lights near shelves for ambiance
+            createShelfLight(0, 0, -CONFIG.roomSize/2 + 2); // N
+            createShelfLight(0, 0, CONFIG.roomSize/2 - 2);  // S
+            createShelfLight(CONFIG.roomSize/2 - 2, 0, 0);  // E
+            createShelfLight(-CONFIG.roomSize/2 + 2, 0, 0); // W
+
+            // 3. Environment Generation
+            buildRoom();
+            buildShelves();
+            
+            // 4. ViewModel (First Person Hand)
+            createViewModel();
+
+            // 5. Event Listeners
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            
+            // Pointer Lock setup
+            document.getElementById('start-btn').addEventListener('click', startGame);
+            document.getElementById('restart-btn').addEventListener('click', resetGame);
+            
+            canvas.addEventListener('click', () => {
+                if (gameActive && !pointerLocked) {
+                    canvas.requestPointerLock();
+                }
+            });
+            document.addEventListener('pointerlockchange', () => {
+                pointerLocked = document.pointerLockElement === canvas;
+            });
+            document.addEventListener('mousemove', onMouseMove);
+            
+            // Interaction binds
+            document.addEventListener('mousedown', (e) => {
+                if(gameActive && pointerLocked && e.button === 0) handleInteraction();
+            });
+
+            // Start animation loop (waiting for start)
+            requestAnimationFrame(animate);
+        }
+
+        function createShelfLight(x, y, z) {
+            const light = new THREE.PointLight(0xffaa55, 0.5, 15);
+            light.position.set(x, 8, z);
+            scene.add(light);
+        }
+
+        // --- Environment Construction ---
+
+        function buildRoom() {
+            // Floor
+            const floorGeo = new THREE.PlaneGeometry(CONFIG.roomSize, CONFIG.roomSize);
+            // Procedural wood color variation using vertex colors would be nice, but basic material for single file
+            const floorMat = new THREE.MeshStandardMaterial({ 
+                color: CONFIG.colors.floor,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Rug
+            const rugGeo = new THREE.PlaneGeometry(16, 16);
+            const rugMat = new THREE.MeshStandardMaterial({
+                color: CONFIG.colors.rug,
+                roughness: 0.9,
+                polygonOffset: true,
+                polygonOffsetFactor: -1, // Push up slightly to prevent Z-fighting
+            });
+            const rug = new THREE.Mesh(rugGeo, rugMat);
+            rug.rotation.x = -Math.PI / 2;
+            rug.position.y = 0.01;
+            rug.receiveShadow = true;
+            scene.add(rug);
+
+            // Walls
+            const wallMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.wall, roughness: 1 });
+            const wallGeo = new THREE.PlaneGeometry(CONFIG.roomSize, CONFIG.wallHeight);
+            
+            const wallPositions = [
+                { pos: [0, CONFIG.wallHeight/2, -CONFIG.roomSize/2], rot: [0, 0, 0] }, // N
+                { pos: [0, CONFIG.wallHeight/2, CONFIG.roomSize/2], rot: [0, Math.PI, 0] }, // S
+                { pos: [CONFIG.roomSize/2, CONFIG.wallHeight/2, 0], rot: [0, -Math.PI/2, 0] }, // E
+                { pos: [-CONFIG.roomSize/2, CONFIG.wallHeight/2, 0], rot: [0, Math.PI/2, 0] }  // W
+            ];
+
+            wallPositions.forEach(data => {
+                const wall = new THREE.Mesh(wallGeo, wallMat);
+                wall.position.set(...data.pos);
+                wall.rotation.set(...data.rot);
+                wall.receiveShadow = true;
+                scene.add(wall);
+            });
+        }
+
+        function buildShelves() {
+            const shelfData = [
+                { colorVal: CONFIG.colors.red, pos: [0, 0, -CONFIG.roomSize/2 + 1.5], rot: 0, name: 'Red' },
+                { colorVal: CONFIG.colors.blue, pos: [0, 0, CONFIG.roomSize/2 - 1.5], rot: Math.PI, name: 'Blue' },
+                { colorVal: CONFIG.colors.green, pos: [CONFIG.roomSize/2 - 1.5, 0, 0], rot: -Math.PI/2, name: 'Green' },
+                { colorVal: CONFIG.colors.yellow, pos: [-CONFIG.roomSize/2 + 1.5, 0, 0], rot: Math.PI/2, name: 'Yellow' }
+            ];
+
+            const shelfWidth = 6;
+            const shelfHeight = 8;
+            const shelfDepth = 1.5;
+            const woodMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.shelf, roughness: 0.7 });
+
+            shelfData.forEach(data => {
+                const shelfGroup = new THREE.Group();
+                shelfGroup.position.set(...data.pos);
+                shelfGroup.rotation.y = data.rot;
+
+                // Backboard
+                const back = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth, shelfHeight, 0.2), woodMat);
+                back.position.set(0, shelfHeight/2, -shelfDepth/2 + 0.1);
+                back.castShadow = true;
+                back.receiveShadow = true;
+                shelfGroup.add(back);
+
+                // Sides
+                const sideGeo = new THREE.BoxGeometry(0.4, shelfHeight, shelfDepth);
+                const leftSide = new THREE.Mesh(sideGeo, woodMat);
+                leftSide.position.set(-shelfWidth/2 + 0.2, shelfHeight/2, 0);
+                leftSide.castShadow = true; leftSide.receiveShadow = true;
+                shelfGroup.add(leftSide);
+                
+                const rightSide = new THREE.Mesh(sideGeo, woodMat);
+                rightSide.position.set(shelfWidth/2 - 0.2, shelfHeight/2, 0);
+                rightSide.castShadow = true; rightSide.receiveShadow = true;
+                shelfGroup.add(rightSide);
+
+                // Horizontal Planks (4 shelves)
+                const plankGeo = new THREE.BoxGeometry(shelfWidth - 0.8, 0.2, shelfDepth - 0.2);
+                for(let i=0; i<4; i++) {
+                    const h = 1.5 + i * 1.8;
+                    const plank = new THREE.Mesh(plankGeo, woodMat);
+                    plank.position.set(0, h, 0);
+                    plank.castShadow = true; plank.receiveShadow = true;
+                    shelfGroup.add(plank);
+                }
+
+                // Glowing Header Sign
+                const signGeo = new THREE.BoxGeometry(shelfWidth - 1, 0.8, 0.3);
+                const signMat = new THREE.MeshBasicMaterial({ color: data.colorVal });
+                const sign = new THREE.Mesh(signGeo, signMat);
+                sign.position.set(0, shelfHeight + 0.4, 0);
+                shelfGroup.add(sign);
+                
+                // Header Light
+                const signLight = new THREE.PointLight(data.colorVal, 1, 5);
+                signLight.position.set(0, shelfHeight + 1, 1);
+                shelfGroup.add(signLight);
+
+                // Drop-zone Ring on floor
+                const ringGeo = new THREE.RingGeometry(2, 2.3, 32);
+                const ringMat = new THREE.MeshBasicMaterial({ 
+                    color: data.colorVal, 
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.6
+                });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = -Math.PI/2;
+                ring.position.set(0, 0.05, 3); // In front of shelf
+                shelfGroup.add(ring);
+
+                // Invisible interaction hitbox for the shelf
+                const hitGeo = new THREE.BoxGeometry(shelfWidth, shelfHeight, shelfDepth + 4); // Stick out to catch raycast
+                const hitMat = new THREE.MeshBasicMaterial({visible: false});
+                const hitbox = new THREE.Mesh(hitGeo, hitMat);
+                hitbox.position.set(0, shelfHeight/2, 2);
+                hitbox.userData = { type: 'shelf', color: data.colorVal, name: data.name, group: shelfGroup };
+                shelfGroup.add(hitbox);
+                shelves.push(hitbox);
+
+                scene.add(shelfGroup);
+            });
+        }
+
+        // Creates a physical book mesh
+        function createBookMesh(colorVal) {
+            const group = new THREE.Group();
+            
+            // Outer Cover
+            const coverGeo = new THREE.BoxGeometry(0.8, 1.2, 0.25);
+            const coverMat = new THREE.MeshStandardMaterial({ color: colorVal, roughness: 0.5 });
+            const cover = new THREE.Mesh(coverGeo, coverMat);
+            cover.castShadow = true;
+            cover.receiveShadow = true;
+            group.add(cover);
+
+            // Inner Pages (slightly smaller, white, shifted right)
+            const pageGeo = new THREE.BoxGeometry(0.75, 1.15, 0.26);
+            const pageMat = new THREE.MeshStandardMaterial({ color: 0xf5f5dc, roughness: 0.9 });
+            const pages = new THREE.Mesh(pageGeo, pageMat);
+            pages.position.x = 0.05; 
+            group.add(pages);
+
+            return group;
+        }
+
+        function scatterBooks() {
+            // Clean up old books
+            books.forEach(b => scene.remove(b));
+            books = [];
+
+            const colorsToSpawn = [
+                CONFIG.colors.red, CONFIG.colors.blue, 
+                CONFIG.colors.green, CONFIG.colors.yellow
+            ];
+            
+            let booksPerColor = CONFIG.totalBooks / 4;
+
+            for(let i = 0; i < CONFIG.totalBooks; i++) {
+                const colorVal = colorsToSpawn[Math.floor(i / booksPerColor)];
+                
+                const bookMesh = createBookMesh(colorVal);
+                
+                // Random position within safe inner bounds
+                const range = (CONFIG.roomSize / 2) - 4;
+                bookMesh.position.set(
+                    (Math.random() - 0.5) * range * 2,
+                    0.125, // Half book thickness so it rests on floor
+                    (Math.random() - 0.5) * range * 2
+                );
+
+                // Random rotation (laying flat, angled)
+                bookMesh.rotation.set(
+                    Math.PI/2, // Lay flat
+                    0,
+                    Math.random() * Math.PI * 2 // Random spin
+                );
+
+                // Add hitbox for raycasting
+                const hitGeo = new THREE.BoxGeometry(1.5, 1.5, 1.5); // Larger hitbox for easier pickup
+                const hitMat = new THREE.MeshBasicMaterial({visible: false});
+                const hitbox = new THREE.Mesh(hitGeo, hitMat);
+                hitbox.userData = { type: 'book', color: colorVal, mesh: bookMesh };
+                bookMesh.add(hitbox);
+
+                scene.add(bookMesh);
+                books.push(hitbox);
+            }
+        }
+
+        function createViewModel() {
+            viewModelGroup = new THREE.Group();
+            
+            // Position relative to camera (bottom right)
+            viewModelGroup.position.set(0.6, -0.5, -1);
+            
+            // Hand (Roblox style block)
+            const handGeo = new THREE.BoxGeometry(0.4, 0.4, 0.8);
+            const handMat = new THREE.MeshStandardMaterial({ color: 0xffcc99, roughness: 0.8 }); // Skin tone
+            const hand = new THREE.Mesh(handGeo, handMat);
+            hand.position.set(0, 0, 0.2);
+            viewModelGroup.add(hand);
+
+            // Placeholder for held book
+            viewModelBook = createBookMesh(0xffffff); // Color updated dynamically
+            viewModelBook.position.set(0, 0.2, -0.2);
+            viewModelBook.rotation.set(Math.PI/4, -Math.PI/6, 0); // Tilted in hand
+            viewModelBook.visible = false;
+            viewModelGroup.add(viewModelBook);
+
+            camera.add(viewModelGroup);
+        }
+
+        // --- Game Logic ---
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('crosshair').classList.remove('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            
+            resetGameData();
+            
+            // Try pointer lock
+            const canvas = document.getElementById('game-canvas');
+            canvas.requestPointerLock = canvas.requestPointerLock || canvas.mozRequestPointerLock;
+            if(canvas.requestPointerLock) canvas.requestPointerLock();
+            
+            gameActive = true;
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // Spawn books
+            scatterBooks();
+            updateHUD();
+        }
+
+        function resetGameData() {
+            // Reset player position
+            scene.children[0].rotation.set(0,0,0); // Reset pitch
+            camera.rotation.set(0,0,0);
+            scene.children[0].position.set(0, 4, 0);
+            
+            // Clear held item
+            heldBookColor = null;
+            viewModelBook.visible = false;
+            
+            // Reset logic
+            score = 0;
+            
+            // Clear placed books from shelves
+            shelves.forEach(shelfHitbox => {
+                const shelfGroup = shelfHitbox.userData.group;
+                // Remove objects that are books (keep structural parts)
+                const toRemove = [];
+                shelfGroup.children.forEach(child => {
+                    if(child.userData && child.userData.isPlacedBook) {
+                        toRemove.push(child);
+                    }
+                });
+                toRemove.forEach(c => shelfGroup.remove(c));
+                shelfHitbox.userData.bookCount = 0;
+            });
+        }
+
+        function resetGame() {
+            document.getElementById('win-screen').classList.add('hidden');
+            startGame();
+        }
+
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const m = Math.floor(elapsed / 60);
+            const s = (elapsed % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').innerText = `${m}:${s}`;
+        }
+
+        function winGame() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            document.exitPointerLock();
+            
+            document.getElementById('crosshair').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('prompt-container').style.opacity = '0';
+            
+            const finalTime = document.getElementById('timer-display').innerText;
+            document.getElementById('final-time').innerText = finalTime;
+            
+            const winScreen = document.getElementById('win-screen');
+            winScreen.classList.remove('hidden');
+        }
+
+        // --- Interaction Logic ---
+
+        function handleInteraction() {
+            if (!currentTarget) return;
+
+            if (currentTargetType === 'book' && heldBookColor === null) {
+                // Pick up book
+                const hitbox = currentTarget;
+                const bookData = hitbox.userData;
+                
+                // Set held state
+                heldBookColor = bookData.color;
+                
+                // Update ViewModel
+                // Update color of cover (first child of book mesh group)
+                viewModelBook.children[0].material.color.setHex(heldBookColor);
+                viewModelBook.visible = true;
+
+                // Remove from world
+                scene.remove(bookData.mesh);
+                books = books.filter(b => b !== hitbox);
+
+                updateHUD();
+                
+            } else if (currentTargetType === 'shelf' && heldBookColor !== null) {
+                // Try to place on shelf
+                const shelfData = currentTarget.userData;
+                
+                if (shelfData.color === heldBookColor) {
+                    // Match! Place book
+                    const count = shelfData.bookCount || 0;
+                    shelfData.bookCount = count + 1;
+
+                    // Create decorative placed book
+                    const placedBook = createBookMesh(heldBookColor);
+                    placedBook.userData.isPlacedBook = true;
+                    
+                    // Calculate position on shelves (4 shelves, 6 books per shelf max)
+                    // Just simple layout for visual satisfaction
+                    const booksPerShelfLine = 6;
+                    const shelfRow = Math.floor(count / booksPerShelfLine) % 4; // which horizontal plank (0-3)
+                    const slotInRow = count % booksPerShelfLine;
+                    
+                    const heightY = 1.5 + (shelfRow * 1.8) + 0.6; // Plank height + half book height
+                    const startX = -1.5;
+                    const spacingX = 0.6;
+                    
+                    placedBook.position.set(startX + (slotInRow * spacingX), heightY, 0);
+                    // Add slight random tilt for realism
+                    placedBook.rotation.z = (Math.random() - 0.5) * 0.2;
+                    
+                    shelfData.group.add(placedBook);
+
+                    // Clear hands
+                    heldBookColor = null;
+                    viewModelBook.visible = false;
+                    score++;
+                    updateHUD();
+
+                    if (score >= CONFIG.totalBooks) {
+                        winGame();
+                    }
+                } else {
+                    // Wrong shelf!
+                    showWarning(`Wrong shelf! Take the ${CONFIG.colorNames[heldBookColor]} book to the ${CONFIG.colorNames[heldBookColor]} shelf!`);
+                }
+            }
+        }
+
+        let warningTimeout;
+        function showWarning(msg) {
+            const warnEl = document.getElementById('warning-prompt');
+            warnEl.innerText = msg;
+            warnEl.style.opacity = '1';
+            clearTimeout(warningTimeout);
+            warningTimeout = setTimeout(() => {
+                warnEl.style.opacity = '0';
+            }, 3000);
+        }
+
+        function updateHUD() {
+            document.getElementById('score-display').innerText = `${score} / ${CONFIG.totalBooks}`;
+            
+            const badge = document.getElementById('held-badge');
+            const text = document.getElementById('held-text');
+            
+            if (heldBookColor === null) {
+                text.innerText = 'None';
+                badge.style.backgroundColor = 'transparent';
+                badge.style.borderColor = 'rgba(255,255,255,0.2)';
+            } else {
+                text.innerText = CONFIG.colorNames[heldBookColor];
+                badge.style.backgroundColor = '#' + heldBookColor.toString(16).padStart(6, '0');
+                badge.style.borderColor = '#fff';
+            }
+        }
+
+        // --- Input Handling ---
+
+        function onKeyDown(event) {
+            switch(event.code) {
+                case 'KeyW': case 'ArrowUp': keys.w = true; break;
+                case 'KeyA': keys.a = true; break;
+                case 'KeyS': case 'ArrowDown': keys.s = true; break;
+                case 'KeyD': keys.d = true; break;
+                case 'KeyQ': case 'ArrowLeft': keys.q = true; break;
+                case 'KeyE': case 'ArrowRight': 
+                    // If F or E pressed, attempt interaction
+                    if (gameActive && currentTarget) handleInteraction();
+                    keys.e = true; 
+                    break;
+                case 'KeyF':
+                    if (gameActive && currentTarget) handleInteraction();
+                    break;
+            }
+        }
+
+        function onKeyUp(event) {
+            switch(event.code) {
+                case 'KeyW': case 'ArrowUp': keys.w = false; break;
+                case 'KeyA': keys.a = false; break;
+                case 'KeyS': case 'ArrowDown': keys.s = false; break;
+                case 'KeyD': keys.d = false; break;
+                case 'KeyQ': case 'ArrowLeft': keys.q = false; break;
+                case 'KeyE': case 'ArrowRight': keys.e = false; break;
+            }
+        }
+
+        function onMouseMove(event) {
+            if (!pointerLocked || !gameActive) return;
+
+            const movementX = event.movementX || event.mozMovementX || event.webkitMovementX || 0;
+            const movementY = event.movementY || event.mozMovementY || event.webkitMovementY || 0;
+
+            const pitchObject = scene.children[0];
+
+            // Yaw (Left/Right) - Rotate the parent object holding the camera
+            pitchObject.rotation.y -= movementX * CONFIG.mouseSensitivity;
+
+            // Pitch (Up/Down) - Rotate the camera itself, clamp to avoid flipping
+            camera.rotation.x -= movementY * CONFIG.mouseSensitivity;
+            camera.rotation.x = Math.max(-Math.PI/2 + 0.1, Math.min(Math.PI/2 - 0.1, camera.rotation.x));
+        }
+
+        // --- Main Loop ---
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = performance.now();
+            const delta = (time - lastTime) / 1000;
+            lastTime = time;
+
+            if (gameActive) {
+                updatePlayer(delta);
+                updateRaycaster();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function updatePlayer(delta) {
+            const pitchObject = scene.children[0];
+            const moveSpeed = CONFIG.playerSpeed * delta;
+            
+            // Keyboard turning fallback (if pointer lock disabled)
+            if (!pointerLocked) {
+                if (keys.q) pitchObject.rotation.y += 2 * delta;
+                if (keys.e && !currentTarget) pitchObject.rotation.y -= 2 * delta; // Don't turn if trying to interact with E
+            }
+
+            // Movement relative to camera yaw
+            const direction = new THREE.Vector3();
+            if (keys.w) direction.z -= 1;
+            if (keys.s) direction.z += 1;
+            if (keys.a) direction.x -= 1;
+            if (keys.d) direction.x += 1;
+
+            direction.normalize();
+
+            // Apply yaw rotation to direction
+            direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), pitchObject.rotation.y);
+
+            // Proposed new position
+            const newX = pitchObject.position.x + direction.x * moveSpeed;
+            const newZ = pitchObject.position.z + direction.z * moveSpeed;
+
+            // Simple boundary collision (keep inside walls)
+            const bounds = (CONFIG.roomSize / 2) - 1.5; // Radius of player approx 1.5
+            
+            let moved = false;
+            if (newX > -bounds && newX < bounds) {
+                pitchObject.position.x = newX;
+                if(direction.x !== 0) moved = true;
+            }
+            if (newZ > -bounds && newZ < bounds) {
+                pitchObject.position.z = newZ;
+                if(direction.z !== 0) moved = true;
+            }
+
+            // Viewmodel bobbing logic
+            if (moved) {
+                bobbingTime += delta * 12;
+                viewModelGroup.position.y = -0.5 + Math.sin(bobbingTime) * 0.05;
+                viewModelGroup.position.x = 0.6 + Math.cos(bobbingTime * 0.5) * 0.02;
+            } else {
+                // Return to rest
+                viewModelGroup.position.y = THREE.MathUtils.lerp(viewModelGroup.position.y, -0.5, 0.1);
+                viewModelGroup.position.x = THREE.MathUtils.lerp(viewModelGroup.position.x, 0.6, 0.1);
+            }
+        }
+
+        function updateRaycaster() {
+            // Update the picking ray with the camera and center of screen
+            raycaster.setFromCamera(centerCoords, camera);
+
+            // Combine arrays to check
+            const interactables = [...books, ...shelves];
+            const intersects = raycaster.intersectObjects(interactables, false);
+
+            let hit = null;
+
+            // Find first valid hit within range
+            for (let i = 0; i < intersects.length; i++) {
+                if (intersects[i].distance <= CONFIG.interactRange) {
+                    hit = intersects[i].object;
+                    break;
+                }
+            }
+
+            const promptEl = document.getElementById('interaction-prompt');
+
+            if (hit) {
+                currentTarget = hit;
+                currentTargetType = hit.userData.type;
+                
+                // UI Logic based on state
+                if (currentTargetType === 'book' && heldBookColor === null) {
+                    // Can pick up
+                    const colorName = CONFIG.colorNames[hit.userData.color];
+                    promptEl.innerHTML = `Press <kbd>E</kbd> or <kbd>Click</kbd> to Pick Up <span style="color:${'#'+hit.userData.color.toString(16).padStart(6, '0')}; font-weight:bold;">${colorName}</span> Book`;
+                    promptEl.style.opacity = '1';
+                    document.getElementById('crosshair').style.backgroundColor = 'rgba(255, 255, 0, 1)';
+                    document.getElementById('crosshair').style.transform = 'translate(-50%, -50%) scale(1.5)';
+                } 
+                else if (currentTargetType === 'shelf' && heldBookColor !== null) {
+                    // Can place
+                    const colorName = hit.userData.name;
+                    promptEl.innerHTML = `Press <kbd>E</kbd> or <kbd>Click</kbd> to Place on <span style="color:${'#'+hit.userData.color.toString(16).padStart(6, '0')}; font-weight:bold;">${colorName}</span> Shelf`;
+                    promptEl.style.opacity = '1';
+                    document.getElementById('crosshair').style.backgroundColor = 'rgba(255, 255, 0, 1)';
+                    document.getElementById('crosshair').style.transform = 'translate(-50%, -50%) scale(1.5)';
+                }
+                else {
+                    // Look at something but can't interact right now
+                    promptEl.style.opacity = '0';
+                    document.getElementById('crosshair').style.backgroundColor = 'rgba(255, 255, 255, 0.8)';
+                    document.getElementById('crosshair').style.transform = 'translate(-50%, -50%) scale(1)';
+                }
+            } else {
+                currentTarget = null;
+                currentTargetType = null;
+                promptEl.style.opacity = '0';
+                document.getElementById('crosshair').style.backgroundColor = 'rgba(255, 255, 255, 0.8)';
+                document.getElementById('crosshair').style.transform = 'translate(-50%, -50%) scale(1)';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Nightfall: Outbreak</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background-color: rgba(255, 255, 255, 0.7);
+        }
+        #crosshair::before { top: 9px; left: 0; width: 20px; height: 2px; }
+        #crosshair::after { top: 0; left: 9px; width: 2px; height: 20px; }
+
+        .ui-text {
+            color: #ff3333;
+            text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+            font-weight: bold;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+        }
+
+        #blocker {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            pointer-events: auto;
+            color: #fff;
+            text-align: center;
+        }
+        
+        #instructions {
+            cursor: pointer;
+            padding: 20px;
+            border: 2px solid #ff3333;
+            background: rgba(50, 0, 0, 0.5);
+            border-radius: 10px;
+            transition: background 0.3s;
+        }
+        #instructions:hover { background: rgba(100, 0, 0, 0.7); }
+
+        .blood-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 50%, rgba(200,0,0,0.3) 100%);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 5;
+        }
+
+        #weapon-container {
+            display: flex;
+            gap: 10px;
+        }
+        .weapon-slot {
+            border: 2px solid #555;
+            padding: 5px 10px;
+            color: #888;
+            background: rgba(0,0,0,0.5);
+        }
+        .weapon-slot.active {
+            border-color: #ff3333;
+            color: #fff;
+            background: rgba(100, 0, 0, 0.5);
+        }
+        
+        .hit-marker {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) rotate(45deg);
+            width: 24px; height: 24px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.1s;
+        }
+        .hit-marker::before, .hit-marker::after {
+            content: ''; position: absolute; background-color: white;
+        }
+        .hit-marker::before { top: 11px; left: 0; width: 24px; height: 2px; }
+        .hit-marker::after { top: 0; left: 11px; width: 2px; height: 24px; }
+
+    </style>
+</head>
+<body>
+
+    <div id="blocker">
+        <div id="instructions">
+            <h1 class="text-5xl text-red-600 font-black mb-4 tracking-widest uppercase" style="text-shadow: 0 0 10px red;">Nightfall: Outbreak</h1>
+            <p class="text-xl mb-6 text-gray-300">Survive the infected city.</p>
+            <div class="text-left text-gray-400 mb-6 bg-black p-4 rounded-lg border border-gray-800">
+                <p><b>W, A, S, D</b> - Move</p>
+                <p><b>Mouse</b> - Look around</p>
+                <p><b>Left Click</b> - Shoot</p>
+                <p><b>1, 2, 3</b> - Switch Weapons</p>
+                <p class="mt-4 text-red-400 text-sm">* NPCs (Blue) will run. If caught by Zombies (Red), they turn into Zombies.</p>
+            </div>
+            <p class="text-2xl font-bold animate-pulse text-white">Click to Start / Resume</p>
+        </div>
+    </div>
+
+    <div id="ui-layer">
+        <div class="flex justify-between w-full">
+            <div class="ui-text" id="health-display">HP: 100</div>
+            <div class="ui-text" id="ammo-display">Ammo: ∞</div>
+        </div>
+        
+        <div id="weapon-container">
+            <div id="wep-1" class="weapon-slot active">1: Pistol</div>
+            <div id="wep-2" class="weapon-slot">2: Shotgun</div>
+            <div id="wep-3" class="weapon-slot">3: Assault Rifle</div>
+        </div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="hit-marker" class="hit-marker"></div>
+    <div id="blood-overlay" class="blood-overlay"></div>
+
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- PointerLockControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+
+    <script>
+        // --- GAME CONFIG & STATE ---
+        const CONFIG = {
+            playerSpeed: 15.0,
+            gravity: 30.0,
+            jumpForce: 15.0,
+            citySize: 20, // 20x20 blocks
+            blockSize: 20,
+            streetWidth: 10,
+            numZombies: 40,
+            numNPCs: 30,
+            zombieSpeed: 4.0,
+            npcSpeed: 6.0,
+            infectionRadius: 2.5,
+            attackRadius: 2.0,
+            attackDamage: 10,
+            attackCooldown: 1.0 // seconds
+        };
+
+        const STATE = {
+            health: 100,
+            isAlive: true,
+            score: 0
+        };
+
+        const WEAPONS = [
+            { name: "Pistol", damage: 35, fireRate: 0.3, spread: 0.01, ammo: Infinity, pellets: 1, range: 100, auto: false },
+            { name: "Shotgun", damage: 15, fireRate: 0.8, spread: 0.1, ammo: 30, pellets: 8, range: 40, auto: false },
+            { name: "Assault Rifle", damage: 20, fireRate: 0.1, spread: 0.03, ammo: 90, pellets: 1, range: 150, auto: true }
+        ];
+        let currentWeaponIndex = 0;
+        let lastFireTime = 0;
+        let isShooting = false;
+
+        // --- THREE.JS SETUP ---
+        let camera, scene, renderer, controls;
+        let prevTime = performance.now();
+        const velocity = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+        
+        let moveForward = false;
+        let moveBackward = false;
+        let moveLeft = false;
+        let moveRight = false;
+        let canJump = false;
+
+        // Entities
+        const buildings = [];
+        const zombies = [];
+        const npcs = [];
+        const bullets = []; // visual tracers
+        const mapData = []; // To check collisions quickly
+
+        // Materials
+        const buildingMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+        const groundMat = new THREE.MeshLambertMaterial({ color: 0x050505 });
+        const zombieMat = new THREE.MeshLambertMaterial({ color: 0x3a5a22 }); // Creepy green
+        const zombieEyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 }); // Glowing red eyes
+        const npcMat = new THREE.MeshLambertMaterial({ color: 0x4a5a7a }); // Frightened blue
+        const bulletMat = new THREE.MeshBasicMaterial({ color: 0xffff00 }); // Tracer
+
+        init();
+        animate();
+
+        function init() {
+            // Scene Setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020202);
+            scene.fog = new THREE.FogExp2(0x020202, 0.03); // Dense black fog
+
+            // Camera Setup
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 300);
+            camera.position.y = 2; // Player height
+
+            // Audio listener placeholder (no external audio to comply with robust single file, but conceptually here)
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.05); // Very dark
+            scene.add(ambientLight);
+
+            // Flashlight attached to camera
+            const flashLight = new THREE.SpotLight(0xffffff, 1.5, 100, Math.PI / 6, 0.5, 1);
+            flashLight.position.set(0, 0, 1);
+            flashLight.target.position.set(0, 0, -1);
+            camera.add(flashLight);
+            camera.add(flashLight.target);
+            scene.add(camera);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            // Controls
+            controls = new THREE.PointerLockControls(camera, document.body);
+            
+            const blocker = document.getElementById('blocker');
+            const instructions = document.getElementById('instructions');
+
+            instructions.addEventListener('click', function () {
+                controls.lock();
+            });
+            controls.addEventListener('lock', function () {
+                instructions.style.display = 'none';
+                blocker.style.display = 'none';
+            });
+            controls.addEventListener('unlock', function () {
+                blocker.style.display = 'flex';
+                instructions.style.display = 'block';
+                if(STATE.health <= 0) {
+                    instructions.innerHTML = '<h1 class="text-5xl text-red-600 font-black mb-4">YOU DIED</h1><p class="text-xl">Refresh to restart.</p>';
+                }
+            });
+
+            // Ground
+            const groundGeo = new THREE.PlaneGeometry(1000, 1000);
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            scene.add(ground);
+
+            // Generate City
+            generateCity();
+
+            // Spawn Entities
+            spawnZombies(CONFIG.numZombies);
+            spawnNPCs(CONFIG.numNPCs);
+
+            // Event Listeners
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            document.addEventListener('mousedown', onMouseDown);
+            document.addEventListener('mouseup', onMouseUp);
+            window.addEventListener('resize', onWindowResize);
+            
+            updateUI();
+        }
+
+        function generateCity() {
+            const size = CONFIG.citySize;
+            const bSize = CONFIG.blockSize;
+            const sWidth = CONFIG.streetWidth;
+            const offset = (size * (bSize + sWidth)) / 2;
+
+            const boxGeo = new THREE.BoxGeometry(bSize, 1, bSize);
+            
+            for (let i = 0; i < size; i++) {
+                mapData[i] = [];
+                for (let j = 0; j < size; j++) {
+                    // Randomly leave some blocks empty for open areas
+                    if (Math.random() > 0.15) {
+                        // Random building height
+                        const height = 20 + Math.random() * 40;
+                        const mesh = new THREE.Mesh(boxGeo, buildingMat);
+                        mesh.scale.y = height;
+                        
+                        const px = i * (bSize + sWidth) - offset;
+                        const pz = j * (bSize + sWidth) - offset;
+                        
+                        mesh.position.set(px, height / 2, pz);
+                        scene.add(mesh);
+                        
+                        buildings.push({
+                            minX: px - bSize/2, maxX: px + bSize/2,
+                            minZ: pz - bSize/2, maxZ: pz + bSize/2,
+                            mesh: mesh
+                        });
+                        mapData[i][j] = 1; // Solid
+                    } else {
+                        mapData[i][j] = 0; // Empty
+                    }
+                }
+            }
+        }
+
+        function createHumanoidModel(material, isZombie = false) {
+            const group = new THREE.Group();
+            
+            // Body
+            const bodyGeo = new THREE.BoxGeometry(1.2, 2.0, 0.8);
+            const body = new THREE.Mesh(bodyGeo, material);
+            body.position.y = 1.0;
+            group.add(body);
+            
+            // Head
+            const headGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+            const head = new THREE.Mesh(headGeo, material);
+            head.position.y = 2.4;
+            group.add(head);
+
+            if (isZombie) {
+                // Glowing eyes
+                const eyeGeo = new THREE.BoxGeometry(0.15, 0.15, 0.1);
+                const eyeL = new THREE.Mesh(eyeGeo, zombieEyeMat);
+                eyeL.position.set(-0.2, 2.45, 0.45);
+                const eyeR = new THREE.Mesh(eyeGeo, zombieEyeMat);
+                eyeR.position.set(0.2, 2.45, 0.45);
+                group.add(eyeL);
+                group.add(eyeR);
+                
+                // Zombie arms out
+                const armGeo = new THREE.BoxGeometry(0.4, 1.2, 0.4);
+                const armL = new THREE.Mesh(armGeo, material);
+                armL.position.set(-0.8, 1.5, 0.4);
+                armL.rotation.x = -Math.PI / 2;
+                group.add(armL);
+                
+                const armR = new THREE.Mesh(armGeo, material);
+                armR.position.set(0.8, 1.5, 0.4);
+                armR.rotation.x = -Math.PI / 2;
+                group.add(armR);
+            } else {
+                // Normal arms down
+                const armGeo = new THREE.BoxGeometry(0.4, 1.2, 0.4);
+                const armL = new THREE.Mesh(armGeo, material);
+                armL.position.set(-0.8, 1.0, 0);
+                group.add(armL);
+                
+                const armR = new THREE.Mesh(armGeo, material);
+                armR.position.set(0.8, 1.0, 0);
+                group.add(armR);
+            }
+
+            // Adjust origin to bottom
+            group.position.y = 0;
+            return group;
+        }
+
+        function getRandomValidPosition() {
+            const extent = (CONFIG.citySize * (CONFIG.blockSize + CONFIG.streetWidth)) / 2 - 10;
+            let pos = new THREE.Vector3();
+            let valid = false;
+            let attempts = 0;
+            while (!valid && attempts < 100) {
+                pos.x = (Math.random() - 0.5) * extent * 2;
+                pos.z = (Math.random() - 0.5) * extent * 2;
+                pos.y = 0;
+                
+                valid = true;
+                // Check building collisions roughly
+                for (let b of buildings) {
+                    if (pos.x > b.minX - 2 && pos.x < b.maxX + 2 &&
+                        pos.z > b.minZ - 2 && pos.z < b.maxZ + 2) {
+                        valid = false;
+                        break;
+                    }
+                }
+                attempts++;
+            }
+            return pos;
+        }
+
+        function spawnZombies(count) {
+            for (let i = 0; i < count; i++) {
+                const z = createHumanoidModel(zombieMat, true);
+                const pos = getRandomValidPosition();
+                z.position.copy(pos);
+                scene.add(z);
+                zombies.push({
+                    mesh: z,
+                    health: 100,
+                    velocity: new THREE.Vector3(),
+                    lastAttack: 0,
+                    twitchOffset: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function spawnNPCs(count) {
+            for (let i = 0; i < count; i++) {
+                const n = createHumanoidModel(npcMat, false);
+                const pos = getRandomValidPosition();
+                n.position.copy(pos);
+                scene.add(n);
+                npcs.push({
+                    mesh: n,
+                    velocity: new THREE.Vector3(),
+                    panicDir: new THREE.Vector3((Math.random()-0.5), 0, (Math.random()-0.5)).normalize()
+                });
+            }
+        }
+
+        function turnNPCToZombie(npcIndex) {
+            const npc = npcs[npcIndex];
+            
+            // Remove NPC
+            scene.remove(npc.mesh);
+            npcs.splice(npcIndex, 1);
+
+            // Create new Zombie at same position
+            const z = createHumanoidModel(zombieMat, true);
+            z.position.copy(npc.mesh.position);
+            scene.add(z);
+            zombies.push({
+                mesh: z,
+                health: 100,
+                velocity: new THREE.Vector3(),
+                lastAttack: 0,
+                twitchOffset: Math.random() * Math.PI * 2
+            });
+            
+            // Log/Feedback (Optional)
+        }
+
+        // --- INPUT & CONTROLS ---
+        function onKeyDown(event) {
+            if(!controls.isLocked) return;
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW': moveForward = true; break;
+                case 'ArrowLeft':
+                case 'KeyA': moveLeft = true; break;
+                case 'ArrowDown':
+                case 'KeyS': moveBackward = true; break;
+                case 'ArrowRight':
+                case 'KeyD': moveRight = true; break;
+                case 'Space':
+                    if (canJump === true) velocity.y += CONFIG.jumpForce;
+                    canJump = false;
+                    break;
+                case 'Digit1': switchWeapon(0); break;
+                case 'Digit2': switchWeapon(1); break;
+                case 'Digit3': switchWeapon(2); break;
+            }
+        }
+
+        function onKeyUp(event) {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW': moveForward = false; break;
+                case 'ArrowLeft':
+                case 'KeyA': moveLeft = false; break;
+                case 'ArrowDown':
+                case 'KeyS': moveBackward = false; break;
+                case 'ArrowRight':
+                case 'KeyD': moveRight = false; break;
+            }
+        }
+
+        function onMouseDown(event) {
+            if (event.button === 0 && controls.isLocked && STATE.isAlive) {
+                isShooting = true;
+                if(!WEAPONS[currentWeaponIndex].auto) {
+                    fireWeapon();
+                }
+            }
+        }
+
+        function onMouseUp(event) {
+            if (event.button === 0) {
+                isShooting = false;
+            }
+        }
+
+        function switchWeapon(index) {
+            if(index >= 0 && index < WEAPONS.length) {
+                currentWeaponIndex = index;
+                updateUI();
+                
+                // Visual update for UI
+                document.querySelectorAll('.weapon-slot').forEach(el => el.classList.remove('active'));
+                document.getElementById(`wep-${index+1}`).classList.add('active');
+            }
+        }
+
+        function fireWeapon() {
+            const time = performance.now() / 1000;
+            const wep = WEAPONS[currentWeaponIndex];
+            
+            if (time - lastFireTime < wep.fireRate) return;
+            if (wep.ammo <= 0) return; // Out of ammo (though pistol is infinity)
+
+            if(wep.ammo !== Infinity) wep.ammo--;
+            lastFireTime = time;
+            updateUI();
+
+            // Screen shake effect
+            camera.rotation.x += (Math.random() - 0.5) * 0.05;
+            camera.rotation.y += (Math.random() - 0.5) * 0.05;
+
+            // Flash effect
+            const flash = document.createElement('div');
+            flash.style.position = 'absolute';
+            flash.style.top = '0'; flash.style.left = '0';
+            flash.style.width = '100%'; flash.style.height = '100%';
+            flash.style.backgroundColor = 'rgba(255, 255, 200, 0.2)';
+            flash.style.pointerEvents = 'none';
+            flash.style.zIndex = '5';
+            document.body.appendChild(flash);
+            setTimeout(() => flash.remove(), 50);
+
+            // Raycasting
+            const raycaster = new THREE.Raycaster();
+            const center = new THREE.Vector2(0, 0);
+
+            for (let i = 0; i < wep.pellets; i++) {
+                // Apply spread
+                const spreadX = (Math.random() - 0.5) * wep.spread;
+                const spreadY = (Math.random() - 0.5) * wep.spread;
+                center.x = spreadX;
+                center.y = spreadY;
+
+                raycaster.setFromCamera(center, camera);
+
+                // Collect all attackable meshes
+                const targets = zombies.map(z => z.mesh);
+                const intersects = raycaster.intersectObjects(targets, true);
+
+                // Add tracer line
+                createTracer(raycaster.ray.origin, raycaster.ray.direction, wep.range);
+
+                if (intersects.length > 0) {
+                    const hit = intersects[0];
+                    if (hit.distance <= wep.range) {
+                        // Find which zombie got hit
+                        let zMesh = hit.object;
+                        // traverse up to group
+                        while(zMesh.parent && zMesh.parent.type !== "Scene") {
+                            zMesh = zMesh.parent;
+                        }
+                        
+                        const zIndex = zombies.findIndex(z => z.mesh === zMesh);
+                        if (zIndex !== -1) {
+                            damageZombie(zIndex, wep.damage);
+                            showHitMarker();
+                        }
+                    }
+                }
+            }
+            // Reset center
+            center.set(0,0);
+        }
+
+        function createTracer(origin, direction, range) {
+            const end = new THREE.Vector3().copy(origin).add(direction.clone().multiplyScalar(Math.min(range, 50)));
+            const geo = new THREE.BufferGeometry().setFromPoints([origin, end]);
+            const line = new THREE.Line(geo, bulletMat);
+            scene.add(line);
+            
+            bullets.push({
+                mesh: line,
+                createdAt: performance.now()
+            });
+        }
+
+        function damageZombie(index, amount) {
+            const z = zombies[index];
+            z.health -= amount;
+            
+            // Flash red
+            z.mesh.children.forEach(child => {
+                if(child.material.color) {
+                    const oldColor = child.material.color.getHex();
+                    child.material.color.setHex(0xff0000);
+                    setTimeout(() => {
+                        if(child.material) child.material.color.setHex(oldColor);
+                    }, 100);
+                }
+            });
+
+            // Knockback
+            const pushDir = new THREE.Vector3().subVectors(z.mesh.position, camera.position).normalize();
+            pushDir.y = 0;
+            z.mesh.position.add(pushDir.multiplyScalar(0.5));
+
+            if (z.health <= 0) {
+                // Die
+                scene.remove(z.mesh);
+                zombies.splice(index, 1);
+                
+                // Particle effect or splat (simplified)
+                
+                // Maybe drop ammo
+                if(Math.random() > 0.5) {
+                    WEAPONS[1].ammo += 5; // shotgun ammo
+                    WEAPONS[2].ammo += 15; // AR ammo
+                    updateUI();
+                }
+            }
+        }
+
+        function showHitMarker() {
+            const marker = document.getElementById('hit-marker');
+            marker.style.opacity = 1;
+            setTimeout(() => { marker.style.opacity = 0; }, 100);
+        }
+
+        function takeDamage(amount) {
+            if (!STATE.isAlive) return;
+            STATE.health -= amount;
+            updateUI();
+            
+            // Blood overlay flash
+            const overlay = document.getElementById('blood-overlay');
+            overlay.style.opacity = 1;
+            setTimeout(() => { overlay.style.opacity = 0; }, 300);
+
+            if (STATE.health <= 0) {
+                STATE.isAlive = false;
+                controls.unlock();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('health-display').innerText = `HP: ${STATE.health}`;
+            const ammo = WEAPONS[currentWeaponIndex].ammo;
+            document.getElementById('ammo-display').innerText = `Ammo: ${ammo === Infinity ? '∞' : ammo}`;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- COLLISION DETECTION ---
+        function checkBuildingCollision(pos, radius) {
+            for (let b of buildings) {
+                // closest point on AABB to sphere center
+                const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
+                const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+                
+                const distanceX = pos.x - closestX;
+                const distanceZ = pos.z - closestZ;
+                
+                if ((distanceX * distanceX + distanceZ * distanceZ) < (radius * radius)) {
+                    // Collision resolution
+                    const dist = Math.sqrt(distanceX * distanceX + distanceZ * distanceZ);
+                    if(dist === 0) return true; // Inside
+                    const overlap = radius - dist;
+                    pos.x += (distanceX / dist) * overlap;
+                    pos.z += (distanceZ / dist) * overlap;
+                }
+            }
+            return false;
+        }
+
+        // --- GAME LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = performance.now();
+            const delta = (time - prevTime) / 1000;
+            prevTime = time;
+
+            if (controls.isLocked === true && STATE.isAlive) {
+                
+                // Automatic fire
+                if(isShooting && WEAPONS[currentWeaponIndex].auto) {
+                    fireWeapon();
+                }
+
+                // --- Player Movement ---
+                velocity.x -= velocity.x * 10.0 * delta;
+                velocity.z -= velocity.z * 10.0 * delta;
+                velocity.y -= CONFIG.gravity * delta; // 100.0 = mass
+
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                if (moveForward || moveBackward) velocity.z -= direction.z * 100.0 * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * 100.0 * delta;
+
+                // Store current pos to revert if collision
+                const oldPos = camera.position.clone();
+
+                controls.moveRight(-velocity.x * delta);
+                controls.moveForward(-velocity.z * delta);
+                camera.position.y += velocity.y * delta;
+
+                // Player Collision with buildings
+                const playerRadius = 1.0;
+                let pos2d = new THREE.Vector3(camera.position.x, 0, camera.position.z);
+                checkBuildingCollision(pos2d, playerRadius);
+                camera.position.x = pos2d.x;
+                camera.position.z = pos2d.z;
+
+                if (camera.position.y < 2) {
+                    velocity.y = 0;
+                    camera.position.y = 2;
+                    canJump = true;
+                }
+
+                // --- Bullets logic ---
+                for(let i=bullets.length-1; i>=0; i--) {
+                    if(time - bullets[i].createdAt > 50) { // live for 50ms
+                        scene.remove(bullets[i].mesh);
+                        bullets.splice(i, 1);
+                    }
+                }
+
+                // --- Entities logic ---
+                updateEntities(delta, time);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function updateEntities(delta, time) {
+            const playerPos = camera.position.clone();
+            playerPos.y = 0;
+
+            // Update NPCs
+            for (let i = npcs.length - 1; i >= 0; i--) {
+                const npc = npcs[i];
+                let closestZombie = null;
+                let minDist = Infinity;
+
+                // Find closest zombie
+                for (let z of zombies) {
+                    const dist = npc.mesh.position.distanceTo(z.mesh.position);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closestZombie = z;
+                    }
+                }
+
+                if (closestZombie && minDist < 20) {
+                    // Flee
+                    const fleeDir = new THREE.Vector3().subVectors(npc.mesh.position, closestZombie.mesh.position).normalize();
+                    fleeDir.y = 0;
+                    // Mix in some panic randomness
+                    npc.panicDir.add(new THREE.Vector3((Math.random()-0.5)*0.2, 0, (Math.random()-0.5)*0.2));
+                    npc.panicDir.normalize();
+                    
+                    const moveDir = fleeDir.lerp(npc.panicDir, 0.3).normalize();
+                    
+                    npc.mesh.position.add(moveDir.multiplyScalar(CONFIG.npcSpeed * delta));
+                    npc.mesh.lookAt(npc.mesh.position.clone().add(moveDir));
+                } else {
+                    // Wander randomly
+                    if(Math.random() < 0.02) {
+                        npc.panicDir.set((Math.random()-0.5), 0, (Math.random()-0.5)).normalize();
+                    }
+                    npc.mesh.position.add(npc.panicDir.clone().multiplyScalar((CONFIG.npcSpeed * 0.3) * delta));
+                    npc.mesh.lookAt(npc.mesh.position.clone().add(npc.panicDir));
+                }
+
+                // Collisions
+                checkBuildingCollision(npc.mesh.position, 0.8);
+            }
+
+            // Update Zombies
+            for (let i = zombies.length - 1; i >= 0; i--) {
+                const z = zombies[i];
+                let targetPos = playerPos; // Default target is player
+                let targetType = 'player';
+                let minDist = z.mesh.position.distanceTo(playerPos);
+
+                // Check for closer NPCs
+                let closestNPCIndex = -1;
+                for (let j = 0; j < npcs.length; j++) {
+                    const dist = z.mesh.position.distanceTo(npcs[j].mesh.position);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        targetPos = npcs[j].mesh.position;
+                        targetType = 'npc';
+                        closestNPCIndex = j;
+                    }
+                }
+
+                // Move towards target
+                const dir = new THREE.Vector3().subVectors(targetPos, z.mesh.position);
+                dir.y = 0;
+                
+                // Zombie jitter/twitch animation
+                const twitch = Math.sin(time * 0.01 + z.twitchOffset) * 0.1;
+                
+                if (dir.length() > 0.1) {
+                    dir.normalize();
+                    
+                    // Add slight twitch to movement vector
+                    const moveVec = dir.clone().add(new THREE.Vector3(Math.cos(time*0.02)*0.2, 0, Math.sin(time*0.02)*0.2)).normalize();
+                    
+                    z.mesh.position.add(moveVec.multiplyScalar(CONFIG.zombieSpeed * delta));
+                    
+                    // Rotate towards target with twitch
+                    const lookTarget = z.mesh.position.clone().add(dir);
+                    lookTarget.x += twitch;
+                    z.mesh.lookAt(lookTarget);
+                }
+
+                // Animate zombie parts (arms)
+                z.mesh.children.forEach(child => {
+                    if(child.geometry.parameters.width === 0.4) { // It's an arm
+                         child.rotation.x = -Math.PI / 2 + Math.sin(time * 0.005 + z.twitchOffset) * 0.2;
+                    }
+                    if(child.geometry.parameters.width === 0.8 && child.position.y > 2.0) { // Head
+                         child.rotation.y = Math.sin(time * 0.01 + z.twitchOffset) * 0.3;
+                    }
+                });
+
+                // Collisions with buildings
+                checkBuildingCollision(z.mesh.position, 0.8);
+
+                // Interactions (Attack Player or Infect NPC)
+                if (targetType === 'player' && minDist < CONFIG.attackRadius) {
+                    // Attack player
+                    if (time/1000 - z.lastAttack > CONFIG.attackCooldown) {
+                        takeDamage(CONFIG.attackDamage);
+                        z.lastAttack = time/1000;
+                    }
+                } else if (targetType === 'npc' && minDist < CONFIG.infectionRadius) {
+                    // Infect NPC!
+                    if (closestNPCIndex !== -1) {
+                        turnNPCToZombie(closestNPCIndex);
+                    }
+                }
+            }
+            
+            // Separation logic to prevent overlapping entities (simple O(N^2) for small counts)
+            const allEntities = [...zombies, ...npcs];
+            for(let i=0; i<allEntities.length; i++) {
+                for(let j=i+1; j<allEntities.length; j++) {
+                    const e1 = allEntities[i].mesh;
+                    const e2 = allEntities[j].mesh;
+                    const dist = e1.position.distanceTo(e2.position);
+                    if(dist < 1.5) {
+                        const push = new THREE.Vector3().subVectors(e1.position, e2.position).normalize().multiplyScalar(0.05);
+                        e1.position.add(push);
+                        e2.position.sub(push);
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>

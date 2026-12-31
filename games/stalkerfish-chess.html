@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess Editor & Stockfish</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jQuery (Required for chessboard.js) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <!-- Chessboard.js CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+        }
+        /* Fix for piece images in chessboard.js when used via CDN */
+        .board-b72b1 {
+            margin: 0 auto;
+        }
+        .highlight-white {
+            box-shadow: inset 0 0 3px 3px yellow;
+        }
+        .highlight-black {
+            box-shadow: inset 0 0 3px 3px yellow;
+        }
+    </style>
+</head>
+<body class="text-gray-800 flex flex-col min-h-screen">
+
+    <div class="container mx-auto px-4 py-8 max-w-4xl flex-grow">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-900 mb-2"><i class="fas fa-chess-knight"></i> Chess Editor & Play</h1>
+            <p class="text-gray-600">Set up a position and play against Stockfish AI</p>
+        </header>
+
+        <div class="bg-white rounded-xl shadow-lg p-6 flex flex-col md:flex-row gap-8">
+            
+            <!-- Left Column: Board -->
+            <div class="w-full md:w-3/5 flex flex-col items-center">
+                <div id="board" class="w-full max-w-[500px]"></div>
+                <div id="status" class="mt-4 font-semibold text-lg text-center h-8"></div>
+            </div>
+
+            <!-- Right Column: Controls -->
+            <div class="w-full md:w-2/5 flex flex-col gap-6">
+                
+                <!-- Mode Switcher -->
+                <div class="flex bg-gray-200 rounded-lg p-1">
+                    <button id="btn-mode-editor" class="flex-1 py-2 px-4 rounded-md font-medium text-sm transition-colors bg-white shadow text-blue-600">Board Editor</button>
+                    <button id="btn-mode-play" class="flex-1 py-2 px-4 rounded-md font-medium text-sm transition-colors text-gray-600 hover:text-gray-800">Play vs Stockfish</button>
+                </div>
+
+                <!-- Editor Controls -->
+                <div id="panel-editor" class="flex flex-col gap-4">
+                    <h2 class="text-xl font-bold border-b pb-2">Editor Tools</h2>
+                    <p class="text-sm text-gray-600">Drag and drop pieces to set up the board. Trash them by dropping outside.</p>
+                    <div class="flex gap-2">
+                        <button id="btn-clear" class="px-4 py-2 bg-red-100 text-red-700 rounded hover:bg-red-200 transition"><i class="fas fa-trash"></i> Clear</button>
+                        <button id="btn-start" class="px-4 py-2 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition"><i class="fas fa-play"></i> Start Pos</button>
+                    </div>
+                    <div class="mt-2">
+                        <label class="block text-sm font-medium mb-1">Side to move:</label>
+                        <select id="editor-turn" class="w-full border-gray-300 rounded-md shadow-sm p-2 border">
+                            <option value="w">White</option>
+                            <option value="b">Black</option>
+                        </select>
+                    </div>
+                    <div class="mt-2">
+                        <label class="block text-sm font-medium mb-1">Current FEN:</label>
+                        <input type="text" id="fen-input" class="w-full border-gray-300 rounded-md shadow-sm p-2 border text-xs font-mono" readonly>
+                    </div>
+                </div>
+
+                <!-- Play Controls -->
+                <div id="panel-play" class="hidden flex flex-col gap-4">
+                    <h2 class="text-xl font-bold border-b pb-2">Game Controls</h2>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-1">AI Difficulty (Depth): <span id="depth-val">10</span></label>
+                        <input type="range" id="ai-depth" min="1" max="20" value="10" class="w-full">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium mb-1">You Play As:</label>
+                        <select id="player-color" class="w-full border-gray-300 rounded-md shadow-sm p-2 border">
+                            <option value="w">White</option>
+                            <option value="b">Black</option>
+                        </select>
+                    </div>
+
+                    <div class="flex gap-2 mt-2">
+                        <button id="btn-start-game" class="flex-1 py-3 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition shadow-md">
+                            Start Game
+                        </button>
+                        <button id="btn-resign" class="py-3 px-4 bg-red-600 text-white rounded-lg font-bold hover:bg-red-700 transition shadow-md hidden">
+                            <i class="fas fa-flag"></i> Resign
+                        </button>
+                    </div>
+
+                    <div class="bg-gray-100 p-3 rounded text-sm text-gray-700 mt-2">
+                        <strong>Engine Status:</strong> <span id="engine-status">Loading...</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Chessboard.js JS -->
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <!-- Chess.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+    <script>
+        $(document).ready(function() {
+            // --- Global Variables ---
+            let board = null;
+            let game = new Chess();
+            let currentMode = 'editor'; // 'editor' or 'play'
+            let engine = null;
+            let engineStatus = document.getElementById('engine-status');
+            let isEngineThinking = false;
+            let playerColor = 'w';
+            let gameStarted = false;
+
+            // --- Load Stockfish via Web Worker with Blob workaround for CDN ---
+            fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.0/stockfish.js')
+                .then(response => response.text())
+                .then(code => {
+                    const blob = new Blob([code], { type: 'application/javascript' });
+                    engine = new Worker(URL.createObjectURL(blob));
+                    
+                    engine.onmessage = function(event) {
+                        const line = event.data;
+                        if (line === 'uciok') {
+                            engineStatus.textContent = 'Ready';
+                        } else if (line.indexOf('bestmove') > -1) {
+                            const match = line.match(/^bestmove ([a-h][1-8])([a-h][1-8])([qrbn])?/);
+                            if (match) {
+                                isEngineThinking = false;
+                                engineStatus.textContent = 'Ready';
+                                
+                                const move = {
+                                    from: match[1],
+                                    to: match[2],
+                                    promotion: match[3] || 'q'
+                                };
+                                
+                                game.move(move);
+                                board.position(game.fen());
+                                updateStatus();
+                            }
+                        }
+                    };
+
+                    engine.postMessage('uci');
+                    engine.postMessage('isready');
+                })
+                .catch(err => {
+                    engineStatus.textContent = 'Failed to load engine.';
+                    console.error('Stockfish load error:', err);
+                });
+
+            // --- Chessboard Configuration ---
+            function pieceTheme(piece) {
+                return 'https://chessboardjs.com/img/chesspieces/wikipedia/' + piece + '.png';
+            }
+
+            const editorConfig = {
+                draggable: true,
+                dropOffBoard: 'trash',
+                sparePieces: true,
+                pieceTheme: pieceTheme,
+                onChange: updateFenInput
+            };
+
+            const playConfig = {
+                draggable: true,
+                pieceTheme: pieceTheme,
+                onDragStart: onDragStart,
+                onDrop: onDrop,
+                onSnapEnd: onSnapEnd
+            };
+
+            board = Chessboard('board', editorConfig);
+            
+            // --- Helper Functions ---
+            function updateFenInput() {
+                if (currentMode === 'editor') {
+                    const fen = board.fen() + ' ' + $('#editor-turn').val() + ' - - 0 1';
+                    $('#fen-input').val(fen);
+                }
+            }
+
+            function updateStatus() {
+                let statusText = '';
+                let moveColor = game.turn() === 'w' ? 'White' : 'Black';
+
+                if (game.in_checkmate()) {
+                    statusText = `Game over, ${moveColor} is in checkmate.`;
+                    gameStarted = false;
+                } else if (game.in_draw()) {
+                    statusText = 'Game over, drawn position';
+                    gameStarted = false;
+                } else {
+                    statusText = `${moveColor} to move`;
+                    if (game.in_check()) {
+                        statusText += ', ' + moveColor + ' is in check';
+                    }
+                }
+
+                $('#status').text(statusText);
+
+                if (gameStarted && game.turn() !== playerColor && !isEngineThinking) {
+                    makeEngineMove();
+                }
+            }
+
+            // --- Engine Logic ---
+            function makeEngineMove() {
+                if (game.game_over()) return;
+                isEngineThinking = true;
+                engineStatus.textContent = 'Thinking...';
+                
+                const depth = $('#ai-depth').val();
+                engine.postMessage('position fen ' + game.fen());
+                engine.postMessage('go depth ' + depth);
+            }
+
+            // --- Play Mode Event Handlers ---
+            function onDragStart(source, piece, position, orientation) {
+                if (!gameStarted || game.game_over()) return false;
+                if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
+                    (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+                    return false;
+                }
+                if (game.turn() !== playerColor) return false;
+            }
+
+            function onDrop(source, target) {
+                const move = game.move({
+                    from: source,
+                    to: target,
+                    promotion: 'q' // Always promote to queen for simplicity
+                });
+
+                if (move === null) return 'snapback';
+                updateStatus();
+            }
+
+            function onSnapEnd() {
+                board.position(game.fen());
+            }
+
+            // --- UI Interactions ---
+
+            // Switch to Editor Mode
+            $('#btn-mode-editor').click(function() {
+                if (gameStarted) {
+                    if(!confirm("Are you sure you want to stop the current game and return to the editor?")) return;
+                }
+                currentMode = 'editor';
+                gameStarted = false;
+                
+                $('#btn-mode-editor').removeClass('text-gray-600 hover:text-gray-800').addClass('bg-white shadow text-blue-600');
+                $('#btn-mode-play').removeClass('bg-white shadow text-blue-600').addClass('text-gray-600 hover:text-gray-800');
+                
+                $('#panel-play').addClass('hidden');
+                $('#panel-editor').removeClass('hidden');
+                $('#status').text('');
+                
+                const currentFen = board.fen();
+                board.destroy();
+                board = Chessboard('board', editorConfig);
+                board.position(currentFen);
+                updateFenInput();
+            });
+
+            // Switch to Play Mode
+            $('#btn-mode-play').click(function() {
+                currentMode = 'play';
+                
+                $('#btn-mode-play').removeClass('text-gray-600 hover:text-gray-800').addClass('bg-white shadow text-blue-600');
+                $('#btn-mode-editor').removeClass('bg-white shadow text-blue-600').addClass('text-gray-600 hover:text-gray-800');
+                
+                $('#panel-editor').addClass('hidden');
+                $('#panel-play').removeClass('hidden');
+                
+                const editorFen = $('#fen-input').val();
+                
+                // Validate FEN
+                const testGame = new Chess();
+                const valid = testGame.load(editorFen);
+                
+                if (!valid) {
+                    alert("Invalid board setup. Generating a standard position to prevent errors.");
+                    testGame.reset();
+                }
+
+                board.destroy();
+                board = Chessboard('board', playConfig);
+                board.position(testGame.fen());
+                
+                $('#btn-start-game').show();
+                $('#btn-resign').hide();
+                $('#status').text('Configure game and click Start');
+            });
+
+            // Editor Buttons
+            $('#btn-clear').click(function() {
+                board.clear();
+                updateFenInput();
+            });
+
+            $('#btn-start').click(function() {
+                board.start();
+                updateFenInput();
+            });
+
+            $('#editor-turn').change(updateFenInput);
+
+            // Play Buttons
+            $('#ai-depth').on('input', function() {
+                $('#depth-val').text($(this).val());
+            });
+
+            $('#btn-start-game').click(function() {
+                const editorFen = $('#fen-input').val();
+                const valid = game.load(editorFen);
+                
+                if (!valid) {
+                    game.reset(); // Fallback to start if somehow invalid
+                }
+
+                playerColor = $('#player-color').val();
+                board.orientation(playerColor === 'w' ? 'white' : 'black');
+                board.position(game.fen());
+                
+                gameStarted = true;
+                $('#btn-start-game').hide();
+                $('#btn-resign').show();
+                
+                updateStatus();
+            });
+
+            $('#btn-resign').click(function() {
+                gameStarted = false;
+                $('#status').text('You resigned. Game over.');
+                $('#btn-start-game').show();
+                $('#btn-resign').hide();
+            });
+
+            // Init FEN
+            updateFenInput();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,2839 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Impossible Button</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg1: #0f172a;
+    --bg2: #1e1b4b;
+    --accent: #ef4444;
+    --accent-dark: #991b1b;
+    --gold: #facc15;
+    --cyan: #38bdf8;
+    --green: #22c55e;
+    --purple: #a855f7;
+    --panel: rgba(15, 23, 42, 0.88);
+    --border: rgba(255, 255, 255, 0.16);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #0f172a;
+    color: #f8fafc;
+  }
+
+  #bg-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 45%, #1e1b4b 0%, #090d16 100%);
+    transition: background 0.6s ease, filter 0.12s ease;
+  }
+
+  body.level-2 #bg-stage {
+    background: radial-gradient(circle at 50% 45%, #7f1d1d 0%, #1c0505 100%);
+  }
+
+  body.level-3 #bg-stage {
+    background: radial-gradient(circle at 50% 45%, #4c1d95 0%, #090214 100%);
+  }
+
+  body.level-4 #bg-stage {
+    background: radial-gradient(circle at 50% 45%, #064e3b 0%, #021410 100%);
+  }
+
+  body.level-5 #bg-stage {
+    background: radial-gradient(circle at 50% 45%, #831843 0%, #0a0108 100%);
+  }
+
+  #fx-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* ROBLOX-STYLE GLOBAL OWNER BROADCAST BANNER */
+  #admin-banner {
+    position: fixed;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.95);
+    z-index: 110;
+    width: min(760px, 94vw);
+    background: linear-gradient(135deg, rgba(88, 28, 135, 0.96), rgba(15, 23, 42, 0.97));
+    border: 2px solid #facc15;
+    border-radius: 16px;
+    padding: 12px 22px;
+    text-align: center;
+    box-shadow: 0 0 36px rgba(250, 204, 21, 0.55), 0 14px 30px rgba(0,0,0,0.75);
+    display: none;
+    pointer-events: none;
+    animation: adminPop 0.25s ease-out forwards;
+  }
+
+  #admin-banner.show {
+    display: block;
+  }
+
+  @keyframes adminPop {
+    from { opacity: 0; transform: translateX(-50%) translateY(-16px) scale(0.92); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  }
+
+  #admin-banner-tag {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #facc15;
+    margin-bottom: 4px;
+  }
+
+  #admin-banner-text {
+    font-size: 20px;
+    font-weight: 900;
+    color: #ffffff;
+    word-break: break-word;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+  }
+
+  /* TOP HUD */
+  #hud {
+    position: fixed;
+    top: 12px;
+    left: 14px;
+    right: 14px;
+    z-index: 50;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .hud-cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .stat-pill {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  }
+
+  .rage-bar {
+    width: 110px;
+    height: 10px;
+    background: rgba(255,255,255,0.14);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .rage-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #f59e0b, #ef4444, #ec4899);
+    transition: width 0.15s ease;
+  }
+
+  .top-btn {
+    cursor: pointer;
+    background: rgba(30, 41, 59, 0.92);
+    color: #f8fafc;
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+
+  .top-btn:hover {
+    transform: translateY(-1px);
+    border-color: var(--cyan);
+  }
+
+  .top-btn:active {
+    transform: scale(0.95);
+  }
+
+  .top-btn.token-btn {
+    background: linear-gradient(135deg, #b45309, #78350f);
+    border-color: var(--gold);
+    color: #fef08a;
+  }
+
+  .top-btn.owner-btn {
+    background: linear-gradient(135deg, #6d28d9, #4c1d95);
+    border-color: #d8b4fe;
+    color: #f3e8ff;
+  }
+
+  .top-btn.mp-btn {
+    background: linear-gradient(135deg, #0369a1, #1e3a8a);
+    border-color: #7dd3fc;
+    color: #e0f2fe;
+  }
+
+  .top-btn.instawin-btn {
+    background: linear-gradient(135deg, #facc15, #eab308);
+    border-color: #fef9c3;
+    color: #0f172a;
+    animation: goldPulse 1.2s infinite alternate;
+  }
+
+  @keyframes goldPulse {
+    from { box-shadow: 0 0 8px rgba(250, 204, 21, 0.5); }
+    to   { box-shadow: 0 0 22px rgba(250, 204, 21, 0.95); }
+  }
+
+  /* RNG BANNER */
+  #rng-hud {
+    position: fixed;
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    background: rgba(30, 10, 60, 0.92);
+    border: 1px solid #c084fc;
+    border-radius: 12px;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e9d5ff;
+    pointer-events: none;
+    display: none;
+    text-align: center;
+  }
+
+  /* AI NARRATOR SPEECH BUBBLE */
+  #narrator {
+    position: fixed;
+    top: 100px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 40;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px 20px;
+    max-width: min(560px, 90vw);
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #e2e8f0;
+    pointer-events: none;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+
+  /* CLASSIC 3D RED PUSH BUTTON */
+  #the-button {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+    pointer-events: auto;
+    cursor: pointer;
+    min-width: 180px;
+    height: 74px;
+    padding: 0 28px;
+    border-radius: 999px;
+    border: 3px solid #fca5a5;
+    background: radial-gradient(circle at 35% 30%, #f87171, #ef4444 55%, #991b1b 100%);
+    color: #ffffff;
+    font-size: 19px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    box-shadow: 0 10px 0 #7f1d1d, 0 18px 30px rgba(0,0,0,0.6);
+    transition: left 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                top 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.1s ease,
+                box-shadow 0.1s ease,
+                background 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.15;
+  }
+
+  #the-button:active {
+    transform: translate(-50%, calc(-50% + 5px));
+    box-shadow: 0 5px 0 #7f1d1d, 0 10px 18px rgba(0,0,0,0.5);
+  }
+
+  #the-button.vulnerable {
+    border-color: #bbf7d0;
+    background: radial-gradient(circle at 35% 30%, #4ade80, #22c55e 55%, #15803d 100%);
+    box-shadow: 0 10px 0 #14532d, 0 0 32px rgba(34, 197, 94, 0.85);
+    animation: tiredPulse 0.45s infinite alternate;
+  }
+
+  #the-button.shielded {
+    border-color: #93c5fd;
+    background: radial-gradient(circle at 35% 30%, #60a5fa, #3b82f6 55%, #1d4ed8 100%);
+    box-shadow: 0 10px 0 #1e3a8a, 0 0 28px rgba(59, 130, 246, 0.8);
+  }
+
+  #the-button.frozen {
+    border-color: #e0f2fe;
+    background: radial-gradient(circle at 35% 30%, #7dd3fc, #38bdf8 55%, #0284c7 100%);
+    box-shadow: 0 10px 0 #075985, 0 0 30px rgba(56, 189, 248, 0.9);
+  }
+
+  #the-button.mega {
+    transform: translate(-50%, -50%) scale(1.65);
+  }
+
+  #the-button.rainbow-skin {
+    border-color: #fef08a;
+    animation: rainbowShift 2s linear infinite;
+  }
+
+  @keyframes rainbowShift {
+    0%   { filter: hue-rotate(0deg); }
+    100% { filter: hue-rotate(360deg); }
+  }
+
+  #btn-sub {
+    font-size: 10px;
+    font-weight: 800;
+    opacity: 0.92;
+  }
+
+  @keyframes tiredPulse {
+    from { transform: translate(-50%, -50%) scale(1.02); }
+    to   { transform: translate(-50%, -50%) scale(1.09); }
+  }
+
+  .decoy-btn {
+    position: fixed;
+    transform: translate(-50%, -50%);
+    z-index: 28;
+    pointer-events: auto;
+    cursor: pointer;
+    min-width: 155px;
+    height: 62px;
+    padding: 0 22px;
+    border-radius: 999px;
+    border: 2px solid #fca5a5;
+    background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 60%, #7f1d1d 100%);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 900;
+    box-shadow: 0 8px 0 #7f1d1d, 0 12px 22px rgba(0,0,0,0.5);
+  }
+
+  /* BOTTOM POWER-UP SHOP */
+  #shop-bar {
+    position: fixed;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 50;
+    pointer-events: auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    border-radius: 16px;
+    padding: 8px 12px;
+    box-shadow: 0 -6px 26px rgba(0,0,0,0.45);
+  }
+
+  #shop-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #94a3b8;
+    margin-bottom: 6px;
+  }
+
+  #powerup-list {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  #powerup-list::-webkit-scrollbar {
+    height: 5px;
+  }
+
+  #powerup-list::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.2);
+    border-radius: 999px;
+  }
+
+  .pu-card {
+    flex: 0 0 auto;
+    cursor: pointer;
+    background: rgba(30, 41, 59, 0.92);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px;
+    padding: 7px 11px;
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 108px;
+    transition: transform 0.1s ease, border-color 0.15s ease;
+  }
+
+  .pu-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--gold);
+  }
+
+  .pu-card:active {
+    transform: scale(0.95);
+  }
+
+  .pu-card.locked {
+    opacity: 0.45;
+  }
+
+  .pu-card.active {
+    border-color: var(--green);
+    background: rgba(20, 83, 45, 0.65);
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.45);
+  }
+
+  .pu-title {
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .pu-price {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold);
+    margin-top: 2px;
+  }
+
+  /* MODALS */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(5px);
+    display: none !important;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    pointer-events: none;
+  }
+
+  .modal-overlay.open {
+    display: flex !important;
+    pointer-events: auto;
+  }
+
+  .modal-box {
+    background: #0f172a;
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 20px;
+    padding: 22px;
+    width: 100%;
+    max-width: 540px;
+    max-height: 88vh;
+    overflow-y: auto;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.75);
+    pointer-events: auto;
+  }
+
+  .modal-head {
+    margin: 0 0 10px 0;
+    font-size: 21px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .close-btn {
+    cursor: pointer;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff;
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .close-btn:hover {
+    background: #ef4444;
+  }
+
+  .set-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .set-row input[type="range"] {
+    width: 150px;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+
+  .btn-act {
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    background: #2563eb;
+  }
+
+  .btn-act:hover { filter: brightness(1.12); }
+  .btn-act:active { transform: scale(0.96); }
+  .btn-act.green { background: #16a34a; }
+  .btn-act.red { background: #dc2626; }
+  .btn-act.gold { background: #d97706; color: #fffbeb; }
+  .btn-act.purple { background: #7e22ce; }
+
+  .owner-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  .owner-box h4 {
+    margin: 0 0 8px 0;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #c084fc;
+  }
+
+  .owner-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .owner-field {
+    background: #020617;
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px;
+    padding: 8px 10px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    width: 145px;
+  }
+
+  .perk-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid rgba(255,255,255,0.12);
+    margin-bottom: 10px;
+  }
+
+  .pop-msg {
+    position: fixed;
+    z-index: 80;
+    pointer-events: none;
+    font-weight: 900;
+    font-size: 15px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+    animation: popRise 0.9s ease-out forwards;
+  }
+
+  @keyframes popRise {
+    0%   { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+    100% { opacity: 0; transform: translate(-50%, -55px) scale(1.1); }
+  }
+
+  body.god-mode #the-button {
+    box-shadow: 0 10px 0 #854d0e, 0 0 36px rgba(250, 204, 21, 0.9);
+  }
+
+  /* MEME ROCKET LAUNCHER CUTSCENE */
+  #rocket-cutscene {
+    position: fixed;
+    inset: 0;
+    z-index: 98;
+    pointer-events: none;
+    display: none;
+  }
+
+  #rocket-cutscene.active {
+    display: block;
+  }
+
+  #meme-launcher {
+    position: fixed;
+    left: 24px;
+    bottom: -240px;
+    width: 240px;
+    height: 200px;
+    transform: rotate(-28deg);
+    transform-origin: bottom left;
+    transition: bottom 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s ease;
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.8));
+  }
+
+  #rocket-cutscene.active #meme-launcher {
+    bottom: 24px;
+  }
+
+  #meme-launcher.recoil {
+    transform: rotate(-34deg) translate(-22px, 14px);
+  }
+
+  #meme-missile {
+    position: fixed;
+    width: 96px;
+    height: 36px;
+    display: none;
+    transform-origin: center center;
+    filter: drop-shadow(0 0 14px #f97316);
+  }
+
+  #meme-flash {
+    position: fixed;
+    inset: 0;
+    background: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  /* BLOWN UP SCREEN WRECKAGE (OWNER NUKE) */
+  #nuke-wreckage {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    display: none;
+    pointer-events: auto;
+    background:
+      radial-gradient(circle at 28% 36%, rgba(0, 0, 0, 0.94) 0%, rgba(15, 5, 0, 0.85) 26%, transparent 56%),
+      radial-gradient(circle at 74% 62%, rgba(0, 0, 0, 0.95) 0%, rgba(25, 8, 0, 0.86) 28%, transparent 58%),
+      radial-gradient(circle at 50% 50%, rgba(127, 29, 29, 0.55) 0%, rgba(2, 4, 10, 0.92) 100%);
+  }
+
+  body.nuked #nuke-wreckage {
+    display: block;
+  }
+
+  body.nuked #the-button,
+  body.nuked #shop-bar,
+  body.nuked #narrator,
+  body.nuked #rng-hud,
+  body.nuked .decoy-btn {
+    pointer-events: none !important;
+    filter: grayscale(1) contrast(1.4) brightness(0.45);
+  }
+
+  body.nuked #the-button {
+    transform: translate(-50%, -50%) rotate(24deg) skewX(-14deg) scale(0.86) !important;
+  }
+
+  body.nuked #shop-bar {
+    transform: rotate(-2.5deg) translateY(12px);
+  }
+
+  body.nuked #narrator {
+    transform: translateX(-50%) rotate(5deg);
+  }
+
+  .nuke-banner {
+    position: fixed;
+    top: 48%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-3deg);
+    background: rgba(10, 4, 4, 0.95);
+    border: 2px solid #ef4444;
+    border-radius: 18px;
+    padding: 20px 26px;
+    text-align: center;
+    max-width: min(470px, 90vw);
+    box-shadow: 0 0 40px rgba(239, 68, 68, 0.7);
+  }
+
+  /* FRIEND MULTIPLAYER CURSOR */
+  #friend-cursor {
+    position: fixed;
+    z-index: 75;
+    pointer-events: none;
+    display: none;
+    transform: translate(-4px, -4px);
+  }
+
+  #friend-cursor-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #38bdf8;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 12px #38bdf8;
+  }
+
+  #friend-cursor-tag {
+    background: rgba(3, 105, 161, 0.92);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-top: 3px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <div id="bg-stage"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- GLOBAL ADMIN ABUSE ANNOUNCEMENT BANNER -->
+  <div id="admin-banner">
+    <div id="admin-banner-tag">👑 GAME OWNER GLOBAL BROADCAST</div>
+    <div id="admin-banner-text">ADMIN ABUSE INCOMING!</div>
+  </div>
+
+  <!-- FRIEND LIVE CURSOR -->
+  <div id="friend-cursor">
+    <div id="friend-cursor-dot"></div>
+    <div id="friend-cursor-tag">Friend (Stage 1)</div>
+  </div>
+
+  <!-- MEME ROCKET LAUNCHER CUTSCENE OVERLAY -->
+  <div id="rocket-cutscene">
+    <svg id="meme-launcher" viewBox="0 0 260 180">
+      <circle cx="95" cy="145" r="24" fill="#facc15" stroke="#0f172a" stroke-width="4" />
+      <rect x="75" y="135" width="44" height="45" rx="12" fill="#2563eb" stroke="#0f172a" stroke-width="4" />
+      <rect x="25" y="65" width="205" height="44" rx="10" fill="#3f6212" stroke="#0f172a" stroke-width="4" />
+      <rect x="10" y="59" width="22" height="56" rx="6" fill="#1a2e05" stroke="#0f172a" stroke-width="4" />
+      <rect x="218" y="57" width="24" height="60" rx="6" fill="#1a2e05" stroke="#0f172a" stroke-width="4" />
+      <rect x="95" y="109" width="18" height="32" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="3" />
+      <rect x="155" y="109" width="16" height="28" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="3" />
+      <polygon points="120,67 135,67 125,107 110,107" fill="#facc15" />
+      <polygon points="145,67 160,67 150,107 135,107" fill="#facc15" />
+      <rect x="115" y="42" width="46" height="16" rx="5" fill="#334155" stroke="#0f172a" stroke-width="3" />
+      <circle cx="161" cy="50" r="7" fill="#ef4444" />
+    </svg>
+
+    <svg id="meme-missile" viewBox="0 0 110 40">
+      <polygon points="0,20 26,6 20,20 26,34" fill="#f97316" />
+      <polygon points="8,20 26,12 22,20 26,28" fill="#fef08a" />
+      <rect x="24" y="10" width="56" height="20" rx="4" fill="#e2e8f0" stroke="#0f172a" stroke-width="3" />
+      <polygon points="24,10 16,2 36,10" fill="#ef4444" stroke="#0f172a" stroke-width="2" />
+      <polygon points="24,30 16,38 36,30" fill="#ef4444" stroke="#0f172a" stroke-width="2" />
+      <path d="M80,10 Q106,20 80,30 Z" fill="#ef4444" stroke="#0f172a" stroke-width="3" />
+    </svg>
+
+    <div id="meme-flash"></div>
+  </div>
+
+  <!-- OWNER NUKE WRECKAGE OVERLAY -->
+  <div id="nuke-wreckage">
+    <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0.85;">
+      <g stroke="#e2e8f0" stroke-width="2.5" fill="none">
+        <polyline points="280,360 190,210 80,140 0,90" />
+        <polyline points="280,360 340,180 420,40 460,0" />
+        <polyline points="280,360 470,330 640,290 820,210" />
+        <polyline points="280,360 220,520 140,710 60,960" />
+        <polyline points="280,360 110,410 0,460" />
+        <polyline points="740,620 880,450 970,310 1000,260" />
+        <polyline points="740,620 910,690 1000,760" />
+        <polyline points="740,620 660,820 590,1000" />
+        <polyline points="740,620 520,590 360,640 210,740" />
+        <polygon points="240,320 320,310 340,390 250,410" stroke="rgba(255,255,255,0.45)" />
+        <polygon points="690,570 790,580 780,670 680,650" stroke="rgba(255,255,255,0.45)" />
+      </g>
+    </svg>
+    <div class="nuke-banner">
+      <div style="font-size:28px;font-weight:900;color:#ef4444;margin-bottom:6px;">💥 ROCKET NUKE IMPACT 💥</div>
+      <div style="font-size:13px;color:#e2e8f0;line-height:1.5;margin-bottom:14px;">
+        The Game Owner whipped out the Rocket Launcher and blew up the entire game for everyone!<br>
+        Wait for the Owner to fix it—or open <b>⚙️ Settings</b> and click <b>🗑️ WIPE</b> on the memory card!
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button type="button" class="btn-act red" id="btn-nuke-open-settings">⚙️ SETTINGS (WIPE)</button>
+        <button type="button" class="btn-act purple" id="btn-nuke-open-owner" style="display:none;">👑 OWNER FIX</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HUD -->
+  <div id="hud">
+    <div class="hud-cluster">
+      <div class="stat-pill" id="stage-pill">🔥 STAGE 1</div>
+      <div class="stat-pill" id="boss-pill">❤️ HP: 1 / 1</div>
+      <div class="stat-pill">
+        😤 RAGE
+        <div class="rage-bar"><div class="rage-fill" id="rage-fill"></div></div>
+        <span id="rage-text">0%</span>
+      </div>
+      <div class="stat-pill">🪙 <span id="coins-text">0</span> <span id="mult-text" style="color:#4ade80;font-size:11px;">(1x)</span></div>
+      <div class="stat-pill">🏆 <span id="tokens-text">0</span></div>
+    </div>
+
+    <div class="hud-cluster">
+      <button type="button" class="top-btn instawin-btn" id="btn-instawin" style="display:none;">⚡ INSTA-WIN</button>
+      <button type="button" class="top-btn owner-btn" id="btn-owner" style="display:none;">👑 OWNER</button>
+      <button type="button" class="top-btn mp-btn" id="btn-mp">🌐 Live Server (<span id="online-count-badge">1</span>)</button>
+      <button type="button" class="top-btn token-btn" id="btn-token-shop">🏆 Token Shop</button>
+      <button type="button" class="top-btn" id="btn-settings">⚙️ Settings</button>
+    </div>
+  </div>
+
+  <!-- QUANTUM RNG BANNER -->
+  <div id="rng-hud">
+    🎲 QUANTUM LOCK: Break Armor, then roll exact <b id="rng-target">77,777</b> (1 in <span id="rng-denom">100,000</span>) | Rolls: <span id="rng-rolls">0</span> | Last: <span id="rng-last">-</span>
+  </div>
+
+  <!-- AI NARRATOR -->
+  <div id="narrator">🤖 "Go ahead. Try to press the button. I dare you."</div>
+
+  <!-- MAIN TARGET BUTTON -->
+  <button type="button" id="the-button">
+    <span id="btn-main-text">PRESS ME</span>
+    <span id="btn-sub">DODGE READY</span>
+  </button>
+
+  <!-- BOTTOM POWER-UP SHOP -->
+  <div id="shop-bar">
+    <div id="shop-title">
+      <span>⚡ POWER-UP SHOP (Earn Rage Coins when the button dodges or Rage hits 100%!)</span>
+      <span id="active-bar" style="color:#38bdf8;">Active: None</span>
+    </div>
+    <div id="powerup-list"></div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-overlay" id="modal-settings">
+    <div class="modal-box">
+      <h2 class="modal-head">
+        <span>⚙️ Game Settings</span>
+        <button type="button" class="close-btn" data-close="modal-settings">✕</button>
+      </h2>
+
+      <div class="set-row">
+        <span>☀️ Brightness (<span id="bright-label">100%</span>)</span>
+        <input type="range" id="bright-range" min="35" max="140" value="100" />
+      </div>
+
+      <div class="set-row">
+        <span>🔊 Sound Effects</span>
+        <button type="button" class="btn-act green" id="btn-mute">ON</button>
+      </div>
+
+      <div class="set-row">
+        <span>🎚️ Volume (<span id="vol-label">70%</span>)</span>
+        <input type="range" id="vol-range" min="0" max="100" value="70" />
+      </div>
+
+      <div class="set-row">
+        <span>📳 Screen Shake</span>
+        <button type="button" class="btn-act green" id="btn-shake">ON</button>
+      </div>
+
+      <div class="set-row">
+        <span>✨ Particle FX</span>
+        <button type="button" class="btn-act green" id="btn-fx">ON</button>
+      </div>
+
+      <div class="set-row">
+        <span>🗑️ Memory Card (Reset Save)</span>
+        <button type="button" class="btn-act red" id="btn-wipe">WIPE</button>
+      </div>
+
+      <div class="owner-box">
+        <h4>🔐 Game Owner Code</h4>
+        <div class="owner-line" style="margin-bottom:0;">
+          <input type="password" inputmode="numeric" id="owner-code-field" class="owner-field" placeholder="Enter code..." maxlength="10" />
+          <button type="button" class="btn-act purple" id="btn-unlock-owner">UNLOCK</button>
+          <span id="owner-status" style="font-size:12px;font-weight:700;color:#94a3b8;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OWNER CONSOLE (CODE: 16162 - AUTOMATIC GLOBAL ADMIN ABUSE) -->
+  <div class="modal-overlay" id="modal-owner">
+    <div class="modal-box" style="border-color:#c084fc;">
+      <h2 class="modal-head" style="color:#e9d5ff;">
+        <span>👑 Owner Admin Abuse Panel</span>
+        <button type="button" class="close-btn" data-close="modal-owner">✕</button>
+      </h2>
+      <p style="margin:0 0 10px 0;font-size:12px;color:#cbd5e1;">
+        <b>AUTO GLOBAL SERVER ACTIVE:</b> Every button you press below executes live on <b>ALL active players worldwide &amp; all open tabs</b> automatically—no friend code required!
+      </p>
+
+      <div class="owner-box" style="border-color:#facc15;">
+        <h4 style="color:#facc15;">📢 Global Screen Announcement (Type Literally Anything!)</h4>
+        <div class="owner-line" style="margin-bottom:4px;">
+          <input type="text" id="own-msg-input" class="owner-field" style="flex:1;min-width:210px;" placeholder="Type anything to display on every screen..." maxlength="160" />
+          <button type="button" class="btn-act gold" id="own-msg-send">📢 SEND TO ALL</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-act purple" style="padding:5px 9px;font-size:11px;" data-quickmsg="🚨 ADMIN ABUSE STARTING NOW! 🚨">🚨 Admin Abuse</button>
+          <button type="button" class="btn-act gold" style="padding:5px 9px;font-size:11px;" data-quickmsg="💰 FREE COINS FOR EVERYONE! 💰">💰 Free Coins</button>
+          <button type="button" class="btn-act red" style="padding:5px 9px;font-size:11px;" data-quickmsg="🚀 WATCH OUT FOR THE ROCKET LAUNCHER! 🚀">🚀 Nuke Warning</button>
+        </div>
+      </div>
+
+      <div class="owner-box">
+        <h4>🚀 Global Stage Warper (Warps Everyone!)</h4>
+        <div class="owner-line" style="margin-bottom:0;">
+          <button type="button" class="btn-act" id="own-warp-1">Stage 1</button>
+          <button type="button" class="btn-act gold" id="own-warp-2">Stage 2</button>
+          <button type="button" class="btn-act purple" id="own-warp-3">Stage 3</button>
+          <button type="button" class="btn-act green" id="own-warp-4">Stage 4</button>
+          <button type="button" class="btn-act red" id="own-warp-5">Stage 5</button>
+        </div>
+      </div>
+
+      <div class="owner-box">
+        <h4>💰 Global Coins &amp; 🏆 Tokens (Gives to Everyone!)</h4>
+        <div class="owner-line">
+          <input type="number" id="own-coins-val" class="owner-field" value="100000" min="0" />
+          <button type="button" class="btn-act gold" id="own-coins-add">+ Give All Coins</button>
+          <button type="button" class="btn-act" id="own-coins-set">Set All Coins</button>
+        </div>
+        <div class="owner-line" style="margin-bottom:0;">
+          <input type="number" id="own-tokens-val" class="owner-field" value="100" min="0" />
+          <button type="button" class="btn-act green" id="own-tokens-add">+ Give All Tokens</button>
+          <button type="button" class="btn-act" id="own-tokens-set">Set All Tokens</button>
+        </div>
+      </div>
+
+      <div class="owner-box">
+        <h4>⚡ Global God Mode, Chaos &amp; Nuke Controls</h4>
+        <div class="owner-line">
+          <button type="button" class="btn-act gold" id="own-god-toggle">👑 Toggle God Mode (All)</button>
+          <button type="button" class="btn-act purple" id="own-all-perks">🏆 Unlock All 12 Perks (All)</button>
+          <button type="button" class="btn-act" id="own-mult-100">🔥 100x Multiplier (All)</button>
+        </div>
+        <div class="owner-line">
+          <button type="button" class="btn-act green" id="own-win-stage">⚡ Win Stage (All)</button>
+          <button type="button" class="btn-act gold" id="own-win-game">🏆 Beat Stage 5 (+3 Tokens All)</button>
+          <button type="button" class="btn-act purple" id="own-all-pu">⚡ Activate ALL 16 Power-Ups (All)</button>
+        </div>
+        <div class="owner-line">
+          <button type="button" class="btn-act red" id="own-spawn-decoys">👯 Spawn 15 Decoys (All Screens)</button>
+          <button type="button" class="btn-act" id="own-clear-decoys">🧹 Clear All Decoys</button>
+        </div>
+        <div class="owner-line" style="margin-bottom:0;">
+          <button type="button" class="btn-act red" id="own-detonate-nuke" style="border:1px solid #fca5a5;">🚀 NUKE EVERYONE'S SCREEN</button>
+          <button type="button" class="btn-act green" id="own-repair-nuke">🔧 FIX / UN-NUKE EVERYONE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WIN TOKEN SHOP (12 ITEMS) -->
+  <div class="modal-overlay" id="modal-tokens">
+    <div class="modal-box" style="border-color:var(--gold);">
+      <h2 class="modal-head" style="color:var(--gold);">
+        <span>🏆 Win Token &amp; Coin Shop</span>
+        <button type="button" class="close-btn" data-close="modal-tokens">✕</button>
+      </h2>
+      <p style="margin:0 0 12px 0;font-size:13px;color:#cbd5e1;">
+        Beat Stage 3 (+1 🏆) or Stage 5 (+3 🏆)! Tokens: <b id="shop-token-count" style="color:var(--gold);">0</b> | Coins: <b id="shop-coin-count" style="color:#38bdf8;">0</b>
+      </p>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#fde047;">👑 1. GOD MODE (1 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">All Power-Ups are FREE (0 Coins), unlocks ⚡ INSTA-WIN button, bypasses Quantum Locks!</div>
+        </div>
+        <button type="button" class="btn-act gold" id="perk-god">BUY (1 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#c084fc;">🎰 2. 1,000x Quantum Luck (1 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Improves Stage 3 &amp; Stage 5 Quantum Lock odds by 1,000x!</div>
+        </div>
+        <button type="button" class="btn-act purple" id="perk-luck">BUY (1 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#4ade80;">💰 3. Infinite Coin Printer (1 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Generates +100 Rage Coins every second automatically.</div>
+        </div>
+        <button type="button" class="btn-act green" id="perk-printer">BUY (1 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#f87171;">☢️ 4. Auto-Smite Aura (2 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Stuns the button and strips shields every 2 seconds.</div>
+        </div>
+        <button type="button" class="btn-act red" id="perk-aura">BUY (2 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#38bdf8;">⚡ 5. Hyper-Click Cannon (2 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Every valid hit deals 3 Boss Armor damage instead of 1!</div>
+        </div>
+        <button type="button" class="btn-act" id="perk-cannon">BUY (2 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#a855f7;">🧲 6. Permanent Gravity Well (2 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Button can never dodge far from the center of your screen!</div>
+        </div>
+        <button type="button" class="btn-act purple" id="perk-gravwell">BUY (2 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#f472b6;">🌈 7. Golden Rainbow Button Skin (1 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Gives the main button a shifting rainbow aura + 2x base coins!</div>
+        </div>
+        <button type="button" class="btn-act gold" id="perk-rainbow">BUY (1 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#facc15;">💎 8. 10x Rage Coin Multiplier (3 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Multiplies all Rage Coins earned from dodges and hits by 10x!</div>
+        </div>
+        <button type="button" class="btn-act gold" id="perk-tenx">BUY (3 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#60a5fa;">🛡️ 9. EMP Overload Core (2 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Permanently disables Boss Plasma Shields across all stages!</div>
+        </div>
+        <button type="button" class="btn-act" id="perk-empcore">BUY (2 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#34d399;">⏳ 10. Chrono Slow Field (2 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Doubles the duration of every green tired vulnerable window!</div>
+        </div>
+        <button type="button" class="btn-act green" id="perk-chrono">BUY (2 🏆)</button>
+      </div>
+
+      <div class="perk-card">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#e879f9;">🔮 11. Quantum Lock Bypass (4 🏆)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Skips the 1-in-100,000 &amp; 1-in-500,000 RNG rolls in Stages 3 &amp; 5!</div>
+        </div>
+        <button type="button" class="btn-act purple" id="perk-bypass">BUY (4 🏆)</button>
+      </div>
+
+      <div class="perk-card" style="margin-bottom:0;">
+        <div>
+          <div style="font-weight:900;font-size:14px;color:#fb923c;">⚒️ 12. Token Forge (5,000 🪙)</div>
+          <div style="font-size:12px;color:#cbd5e1;">Convert 5,000 Rage Coins into +1 🏆 Win Token anytime!</div>
+        </div>
+        <button type="button" class="btn-act gold" id="perk-forge">FORGE (5,000 🪙)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE PUBLIC SERVER & FRIEND MULTIPLAYER MODAL (NO AI BOTS) -->
+  <div class="modal-overlay" id="modal-mp">
+    <div class="modal-box" style="border-color:#38bdf8;">
+      <h2 class="modal-head" style="color:#7dd3fc;">
+        <span>🌐 Live Global Server &amp; Friends</span>
+        <button type="button" class="close-btn" data-close="modal-mp">✕</button>
+      </h2>
+      <p style="margin:0 0 10px 0;font-size:12px;color:#cbd5e1;">
+        Everyone playing automatically joins the Global Public Lobby so Owner Admin Abuse broadcasts to every screen without needing friend codes!
+      </p>
+
+      <div class="owner-box">
+        <h4>🌐 Global Public Server Status</h4>
+        <div id="mp-global-status" style="font-size:13px;font-weight:800;color:#4ade80;">Connecting to Global Public Lobby...</div>
+      </div>
+
+      <div class="owner-box">
+        <h4>📡 Direct Friend Room Code (Optional)</h4>
+        <div class="owner-line" style="margin-bottom:4px;">
+          <input type="text" id="mp-my-id" class="owner-field" style="width:230px;" readonly value="Generating..." />
+          <button type="button" class="btn-act" id="mp-copy-id">📋 Copy</button>
+        </div>
+        <div id="mp-status" style="font-size:12px;font-weight:700;color:#94a3b8;">Direct Friend Status: Ready</div>
+      </div>
+
+      <div class="owner-box">
+        <h4>🔗 Join a Friend's Room Directly</h4>
+        <div class="owner-line" style="margin-bottom:0;">
+          <input type="text" id="mp-peer-input" class="owner-field" style="width:230px;" placeholder="Paste friend's code..." />
+          <button type="button" class="btn-act green" id="mp-connect-btn">CONNECT</button>
+        </div>
+      </div>
+
+      <div class="owner-box" id="mp-pvp-box" style="display:none;">
+        <h4>⚔️ Live Player Sabotages &amp; Race</h4>
+        <div id="mp-friend-info" style="font-size:13px;font-weight:800;color:#38bdf8;margin-bottom:8px;">Player: Stage 1 | Boss HP: 1</div>
+        <div class="owner-line" style="margin-bottom:0;">
+          <button type="button" class="btn-act gold" id="mp-sab-scramble">😈 Scramble Player's Button</button>
+          <button type="button" class="btn-act purple" id="mp-sab-decoys">👯 Send +3 Decoys</button>
+          <button type="button" class="btn-act red" id="mp-sab-shield">🛡️ Shield Player's Boss</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY / DOUBLE OR NOTHING MODAL -->
+  <div class="modal-overlay" id="modal-victory">
+    <div class="modal-box" style="text-align:center;border-color:var(--gold);">
+      <h2 class="modal-head" style="justify-content:center;font-size:25px;" id="vic-heading">🎉 STAGE CLEARED!</h2>
+      <p id="vic-body" style="font-size:15px;color:#e2e8f0;line-height:1.5;margin:10px 0 18px 0;"></p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;" id="vic-buttons"></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'impossible_button_5stages_v4';
+  const ADMIN_EVENT_KEY = 'impossible_button_admin_abuse_v4';
+  const INSTANCE_ID = 'inst_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+  const GLOBAL_SLOTS = [
+    'IMPBTN-PUBLIC-LOBBY-1',
+    'IMPBTN-PUBLIC-LOBBY-2',
+    'IMPBTN-PUBLIC-LOBBY-3',
+    'IMPBTN-PUBLIC-LOBBY-4',
+    'IMPBTN-PUBLIC-LOBBY-5',
+    'IMPBTN-PUBLIC-LOBBY-6'
+  ];
+
+  const defaultData = {
+    coins: 25,
+    tokens: 0,
+    godOwned: false,
+    godActive: false,
+    luckOwned: false,
+    printerOwned: false,
+    auraOwned: false,
+    cannonOwned: false,
+    gravwellOwned: false,
+    rainbowOwned: false,
+    tenxOwned: false,
+    empcoreOwned: false,
+    chronoOwned: false,
+    bypassOwned: false,
+    ownerUnlocked: false,
+    nuked: false,
+    brightness: 100,
+    soundOn: true,
+    volume: 0.7,
+    shakeOn: true,
+    fxOn: true
+  };
+
+  let data = Object.assign({}, defaultData);
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) data = Object.assign(data, JSON.parse(saved));
+  } catch (e) {}
+
+  function saveGame() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  const game = {
+    level: 1,
+    bossHp: 1,
+    bossMaxHp: 1,
+    rage: 0,
+    mult: 1,
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 2,
+    vulnUntil: 0,
+    shieldUntil: 0,
+    lastDodge: 0,
+    rngRolls: 0,
+    rngLast: '-',
+    cutscenePlaying: false,
+    effects: {
+      glue: 0,
+      magnet: 0,
+      freeze: 0,
+      bullettime: 0,
+      inflate: 0,
+      blackhole: 0,
+      paradox: 0,
+      supernova: 0,
+      gravity: 0,
+      glitch: 0,
+      anchor: 0,
+      overdrive: 0
+    },
+    decoys: []
+  };
+
+  const POWERUPS = [
+    { id: 'glue',       name: '🍯 Sticky Glue',     cost: 10,  lvl: 1, dur: 5000, desc: 'Slows dodge speed by 75%' },
+    { id: 'magnet',     name: '🧲 Cursor Magnet',   cost: 15,  lvl: 1, dur: 5000, desc: 'Pulls button toward center' },
+    { id: 'nuke',       name: '💣 Decoy Nuke',      cost: 20,  lvl: 1, dur: 0,    desc: 'Destroys all fake decoy buttons' },
+    { id: 'freeze',     name: '❄️ Freeze Ray',      cost: 25,  lvl: 1, dur: 4000, desc: 'Freezes button for 4 seconds' },
+    { id: 'bullettime', name: '⏱️ Bullet Time',     cost: 30,  lvl: 2, dur: 6000, desc: 'Longer green vulnerable windows' },
+    { id: 'emp',        name: '⚡ EMP Blast',       cost: 35,  lvl: 2, dur: 0,    desc: 'Shatters shield & deals 1 Boss HP' },
+    { id: 'inflate',    name: '🎈 Mega Inflate',    cost: 40,  lvl: 2, dur: 6000, desc: 'Makes button huge' },
+    { id: 'blackhole',  name: '🌀 Black Hole',      cost: 50,  lvl: 3, dur: 5500, desc: 'Traps button in center vortex' },
+    { id: 'laser',      name: '🛰️ Orbital Laser',   cost: 60,  lvl: 3, dur: 0,    desc: 'Deals 2 Boss HP instantly' },
+    { id: 'paradox',    name: '⌛ Time Paradox',    cost: 70,  lvl: 3, dur: 6500, desc: 'Freezes button in time' },
+    { id: 'supernova',  name: '🌟 Supernova',       cost: 85,  lvl: 3, dur: 5000, desc: 'Deals 3 Boss HP & breaks shields' },
+    { id: 'gravity',    name: '🧲 Gravity Cage',    cost: 95,  lvl: 3, dur: 6000, desc: 'Locks button in vulnerable state' },
+    { id: 'glitch',     name: '💀 Reality Glitch',  cost: 120, lvl: 3, dur: 8000, desc: '500x Quantum Lock luck boost' },
+    { id: 'anchor',     name: '⚓ Quantum Anchor',  cost: 150, lvl: 4, dur: 7000, desc: 'Bolts button down & blocks shields' },
+    { id: 'antimatter', name: '💥 Antimatter Bomb', cost: 180, lvl: 4, dur: 0,    desc: 'Blasts 5 Boss HP off instantly!' },
+    { id: 'overdrive',  name: '🔱 Omega Overdrive', cost: 220, lvl: 5, dur: 8000, desc: 'Freezes boss + 1,000x Omega luck!' }
+  ];
+
+  /* AUDIO */
+  let actx = null;
+  function beep(freq, type, dur, vol) {
+    if (!data.soundOn || data.volume <= 0) return;
+    try {
+      if (!actx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) actx = new Ctx();
+      }
+      if (!actx) return;
+      if (actx.state === 'suspended') actx.resume();
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, actx.currentTime);
+      g.gain.setValueAtTime(Math.min(1, data.volume * (vol || 0.25)), actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+      o.connect(g);
+      g.connect(actx.destination);
+      o.start();
+      o.stop(actx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  /* DOM REFS */
+  const bgStage = document.getElementById('bg-stage');
+  const canvas = document.getElementById('fx-canvas');
+  const ctx = canvas.getContext('2d');
+  const theButton = document.getElementById('the-button');
+  const btnMainText = document.getElementById('btn-main-text');
+  const btnSub = document.getElementById('btn-sub');
+  const narrator = document.getElementById('narrator');
+  const rngHud = document.getElementById('rng-hud');
+  const powerupList = document.getElementById('powerup-list');
+
+  /* AUTOMATIC GLOBAL ADMIN ABUSE BROADCAST ENGINE */
+  let adminChan = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      adminChan = new BroadcastChannel('impossible_button_global_admin');
+      adminChan.onmessage = (ev) => {
+        if (ev && ev.data) receiveAdminAbusePacket(ev.data);
+      };
+    }
+  } catch (e) {}
+
+  const seenAdminEvents = new Set();
+  let lastGlobalAdminState = null;
+
+  function dispatchAdminAbuse(cmd, payload) {
+    const packet = {
+      type: 'admin_abuse',
+      eventId: INSTANCE_ID + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      sender: INSTANCE_ID,
+      cmd: cmd,
+      payload: payload || {},
+      ts: Date.now()
+    };
+
+    if (cmd === 'nuke_detonate' || cmd === 'nuke_repair' || cmd === 'announce' || cmd === 'warp' || cmd === 'god_toggle') {
+      lastGlobalAdminState = packet;
+    }
+
+    receiveAdminAbusePacket(packet);
+
+    if (adminChan) {
+      try { adminChan.postMessage(packet); } catch (e) {}
+    }
+
+    try {
+      localStorage.setItem(ADMIN_EVENT_KEY, JSON.stringify(packet));
+    } catch (e) {}
+
+    broadcastPeerPacket(packet);
+  }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === ADMIN_EVENT_KEY && e.newValue) {
+      try {
+        const packet = JSON.parse(e.newValue);
+        receiveAdminAbusePacket(packet);
+      } catch (err) {}
+    }
+  });
+
+  let bannerTimeout = null;
+  function showGlobalAdminBanner(text) {
+    const banner = document.getElementById('admin-banner');
+    const bannerText = document.getElementById('admin-banner-text');
+    bannerText.textContent = text;
+    banner.classList.remove('show');
+    void banner.offsetWidth;
+    banner.classList.add('show');
+
+    beep(587.33, 'square', 0.12, 0.35);
+    setTimeout(() => beep(880, 'square', 0.22, 0.35), 110);
+    shake(12);
+
+    if (bannerTimeout) clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(() => {
+      banner.classList.remove('show');
+    }, 6500);
+  }
+
+  function receiveAdminAbusePacket(packet) {
+    if (!packet || packet.type !== 'admin_abuse' || !packet.eventId) return;
+    if (seenAdminEvents.has(packet.eventId)) return;
+    seenAdminEvents.add(packet.eventId);
+    if (seenAdminEvents.size > 250) {
+      const first = seenAdminEvents.values().next().value;
+      seenAdminEvents.delete(first);
+    }
+
+    const p = packet.payload || {};
+
+    switch (packet.cmd) {
+      case 'announce':
+        if (p.text) {
+          showGlobalAdminBanner(p.text);
+          say('👑 [OWNER BROADCAST]: "' + p.text + '"');
+        }
+        break;
+
+      case 'warp':
+        if (p.level) {
+          startLevel(p.level);
+          showGlobalAdminBanner('👑 OWNER WARPED EVERYONE TO STAGE ' + p.level + '!');
+        }
+        break;
+
+      case 'coins_add':
+        data.coins += Number(p.amount) || 0;
+        saveGame();
+        refreshHUD();
+        popText(window.innerWidth / 2, window.innerHeight / 2, '+' + (Number(p.amount) || 0).toLocaleString() + ' RAGE COINS!', '#facc15');
+        showGlobalAdminBanner('💰 OWNER GIFTED +' + (Number(p.amount) || 0).toLocaleString() + ' RAGE COINS TO EVERYONE!');
+        break;
+
+      case 'coins_set':
+        data.coins = Math.max(0, Number(p.amount) || 0);
+        saveGame();
+        refreshHUD();
+        showGlobalAdminBanner('💰 OWNER SET EVERYONE\'S COINS TO ' + data.coins.toLocaleString() + '!');
+        break;
+
+      case 'tokens_add':
+        data.tokens += Number(p.amount) || 0;
+        saveGame();
+        refreshHUD();
+        popText(window.innerWidth / 2, window.innerHeight / 2, '+' + (Number(p.amount) || 0).toLocaleString() + ' WIN TOKENS!', '#38bdf8');
+        showGlobalAdminBanner('🏆 OWNER GIFTED +' + (Number(p.amount) || 0).toLocaleString() + ' WIN TOKENS TO EVERYONE!');
+        break;
+
+      case 'tokens_set':
+        data.tokens = Math.max(0, Number(p.amount) || 0);
+        saveGame();
+        refreshHUD();
+        showGlobalAdminBanner('🏆 OWNER SET EVERYONE\'S TOKENS TO ' + data.tokens.toLocaleString() + '!');
+        break;
+
+      case 'god_toggle':
+        data.godOwned = true;
+        data.godActive = !!p.active;
+        saveGame();
+        renderShop();
+        refreshHUD();
+        showGlobalAdminBanner(data.godActive ? '👑 OWNER ACTIVATED GOD MODE FOR EVERYONE!' : '👑 OWNER TURNED OFF GLOBAL GOD MODE!');
+        break;
+
+      case 'all_perks':
+        data.godOwned = true;
+        data.godActive = true;
+        data.luckOwned = true;
+        data.printerOwned = true;
+        data.auraOwned = true;
+        data.cannonOwned = true;
+        data.gravwellOwned = true;
+        data.rainbowOwned = true;
+        data.tenxOwned = true;
+        data.empcoreOwned = true;
+        data.chronoOwned = true;
+        data.bypassOwned = true;
+        saveGame();
+        renderShop();
+        refreshHUD();
+        showGlobalAdminBanner('🏆 OWNER UNLOCKED ALL 12 SHOP PERKS FOR EVERYONE!');
+        break;
+
+      case 'mult_100':
+        game.mult = 100;
+        refreshHUD();
+        showGlobalAdminBanner('🔥 OWNER ACTIVATED 100X COIN MULTIPLIER FOR EVERYONE!');
+        break;
+
+      case 'win_stage':
+        game.bossHp = 0;
+        onStageWin();
+        showGlobalAdminBanner('⚡ OWNER FORCE-CLEARED THE STAGE FOR EVERYONE!');
+        break;
+
+      case 'win_game':
+        game.level = 5;
+        game.bossHp = 0;
+        onStageWin();
+        showGlobalAdminBanner('🏆 OWNER COMPLETED STAGE 5 (+3 TOKENS) FOR EVERYONE!');
+        break;
+
+      case 'all_pu':
+        POWERUPS.forEach(pu => usePowerup(pu.id));
+        showGlobalAdminBanner('⚡ OWNER ACTIVATED ALL 16 POWER-UPS FOR EVERYONE!');
+        break;
+
+      case 'spawn_decoys': {
+        const count = Number(p.count) || 15;
+        for (let i = 0; i < count; i++) {
+          spawnAdminDecoy();
+        }
+        shake(14);
+        beep(220, 'sawtooth', 0.25, 0.3);
+        showGlobalAdminBanner('👯 ADMIN ABUSE: OWNER SPAWNED ' + count + ' DECOYS ON EVERY SCREEN!');
+        break;
+      }
+
+      case 'clear_decoys':
+        clearDecoys();
+        showGlobalAdminBanner('🧹 OWNER CLEARED ALL DECOYS ON EVERY SCREEN!');
+        break;
+
+      case 'nuke_detonate':
+        playMemeRocketLauncherNuke();
+        showGlobalAdminBanner('🚀 OWNER FIRED THE ROCKET LAUNCHER NUKE AT EVERYONE!');
+        break;
+
+      case 'nuke_repair':
+        data.nuked = false;
+        saveGame();
+        applyNukeState();
+        startLevel(game.level || 1);
+        burst(window.innerWidth / 2, window.innerHeight / 2, '#22c55e', 45);
+        beep(660, 'triangle', 0.25, 0.35);
+        showGlobalAdminBanner('🔧 OWNER REPAIRED THE GAME FOR EVERYONE!');
+        break;
+    }
+  }
+
+  /* PARTICLES & FX */
+  const sparks = [];
+  function burst(x, y, color, count) {
+    if (!data.fxOn) return;
+    for (let i = 0; i < (count || 20); i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 2 + Math.random() * 6;
+      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color: color || '#facc15', r: 3 + Math.random() * 4 });
+    }
+  }
+
+  function popText(x, y, msg, color) {
+    const el = document.createElement('div');
+    el.className = 'pop-msg';
+    el.textContent = msg;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.color = color || '#facc15';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  function shake(intensity) {
+    if (!data.shakeOn) return;
+    const mag = intensity || 10;
+    document.body.style.transform = 'translate(' + ((Math.random() - 0.5) * mag) + 'px,' + ((Math.random() - 0.5) * mag) + 'px)';
+    setTimeout(() => { document.body.style.transform = ''; }, 75);
+  }
+
+  function say(msg) {
+    narrator.textContent = msg;
+  }
+
+  /* MEME ROCKET LAUNCHER CUTSCENE + WRECKAGE */
+  function playMemeRocketLauncherNuke() {
+    if (game.cutscenePlaying) return;
+    game.cutscenePlaying = true;
+
+    const cutscene = document.getElementById('rocket-cutscene');
+    const launcher = document.getElementById('meme-launcher');
+    const missile = document.getElementById('meme-missile');
+    const flash = document.getElementById('meme-flash');
+
+    cutscene.classList.add('active');
+    launcher.classList.remove('recoil');
+    missile.style.display = 'none';
+    flash.style.opacity = '0';
+
+    beep(180, 'square', 0.16, 0.35);
+    setTimeout(() => beep(240, 'square', 0.22, 0.35), 140);
+    say('🚀 "WAIT A SECOND... WHO PULLED OUT THE ROCKET LAUNCHER?!"');
+
+    setTimeout(() => {
+      const startX = 185;
+      const startY = window.innerHeight - 150;
+      const targetX = game.x;
+      const targetY = game.y;
+      const angleDeg = Math.atan2(targetY - startY, targetX - startX) * (180 / Math.PI);
+
+      launcher.classList.add('recoil');
+      beep(320, 'sawtooth', 0.45, 0.45);
+      beep(110, 'sawtooth', 0.5, 0.45);
+
+      missile.style.display = 'block';
+      missile.style.left = startX + 'px';
+      missile.style.top = startY + 'px';
+      missile.style.transform = 'translate(-50%, -50%) rotate(' + angleDeg + 'deg)';
+
+      const duration = 520;
+      const t0 = performance.now();
+
+      function animateMissile(now) {
+        const p = Math.min(1, (now - t0) / duration);
+        const cx = startX + (targetX - startX) * p;
+        const cy = startY + (targetY - startY) * p;
+        missile.style.left = cx + 'px';
+        missile.style.top = cy + 'px';
+        burst(cx, cy, '#f97316', 3);
+
+        if (p < 1) {
+          requestAnimationFrame(animateMissile);
+        } else {
+          missile.style.display = 'none';
+          flash.style.opacity = '1';
+          beep(65, 'sawtooth', 0.9, 0.6);
+          beep(95, 'square', 0.85, 0.55);
+
+          burst(targetX, targetY, '#ef4444', 90);
+          burst(targetX, targetY, '#facc15', 70);
+          burst(window.innerWidth * 0.28, window.innerHeight * 0.36, '#f97316', 50);
+          burst(window.innerWidth * 0.74, window.innerHeight * 0.62, '#ef4444', 50);
+
+          let shakes = 0;
+          const shakeTimer = setInterval(() => {
+            shake(28);
+            shakes++;
+            if (shakes >= 8) clearInterval(shakeTimer);
+          }, 60);
+
+          setTimeout(() => {
+            flash.style.opacity = '0';
+            data.nuked = true;
+            saveGame();
+            applyNukeState();
+          }, 160);
+
+          setTimeout(() => {
+            cutscene.classList.remove('active');
+            launcher.classList.remove('recoil');
+            game.cutscenePlaying = false;
+          }, 700);
+        }
+      }
+
+      requestAnimationFrame(animateMissile);
+    }, 520);
+  }
+
+  function applyNukeState() {
+    document.body.classList.toggle('nuked', !!data.nuked);
+    const ownerFixBtn = document.getElementById('btn-nuke-open-owner');
+    if (ownerFixBtn) {
+      ownerFixBtn.style.display = data.ownerUnlocked ? 'inline-block' : 'none';
+    }
+  }
+
+  document.getElementById('btn-nuke-open-settings').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openModal('modal-settings');
+  });
+
+  document.getElementById('btn-nuke-open-owner').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openModal('modal-owner');
+  });
+
+  /* LEVELS 1 - 5 */
+  function startLevel(lvl) {
+    game.level = lvl;
+    document.body.classList.remove('level-1', 'level-2', 'level-3', 'level-4', 'level-5');
+    document.body.classList.add('level-' + lvl);
+
+    clearDecoys();
+    game.x = window.innerWidth / 2;
+    game.y = window.innerHeight / 2;
+    game.vulnUntil = performance.now() + 1200;
+    game.shieldUntil = 0;
+    game.rngRolls = 0;
+    game.rngLast = '-';
+
+    if (lvl === 1) {
+      game.bossMaxHp = 1;
+      game.bossHp = 1;
+      rngHud.style.display = 'none';
+      say('🤖 Level 1: "Go ahead. Try to press me. Wait until I turn green or buy Power-Ups!"');
+    } else if (lvl === 2) {
+      game.bossMaxHp = 3;
+      game.bossHp = 3;
+      rngHud.style.display = 'none';
+      say('🔥 Level 2 Boss: "3 Armor Plates & Plasma Shields! Use EMP Blast or click when green!"');
+    } else if (lvl === 3) {
+      game.bossMaxHp = 5;
+      game.bossHp = 5;
+      rngHud.style.display = 'block';
+      say('🌌 Level 3 Overlord: "5 Cosmic Armor + 1 in 100,000 Quantum Lock! Good luck!"');
+    } else if (lvl === 4) {
+      game.bossMaxHp = 8;
+      game.bossHp = 8;
+      rngHud.style.display = 'none';
+      say('☣️ Level 4 Hyper-Core: "8 Titanium Plates, Decoy Swarms & Rapid Dodge! Use Quantum Anchor!"');
+    } else {
+      game.bossMaxHp = 12;
+      game.bossHp = 12;
+      rngHud.style.display = 'block';
+      say('👑 Level 5 Omega Singularity: "12 Omega Plates + 1 in 500,000 Omega Lock! Reward: +3 🏆 Tokens!"');
+    }
+
+    renderShop();
+    refreshHUD();
+    syncMultiplayerState();
+  }
+
+  function clearDecoys() {
+    game.decoys.forEach(d => d.remove());
+    game.decoys = [];
+  }
+
+  function spawnDecoy() {
+    if (game.decoys.length >= 8) return;
+    createDecoyButton();
+  }
+
+  function spawnAdminDecoy() {
+    if (game.decoys.length >= 40) return;
+    createDecoyButton();
+  }
+
+  function createDecoyButton() {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'decoy-btn';
+    d.textContent = 'PRESS ME';
+    const pos = randomPos();
+    d.style.left = pos.x + 'px';
+    d.style.top = pos.y + 'px';
+    d.addEventListener('click', (e) => {
+      e.stopPropagation();
+      beep(140, 'sawtooth', 0.25, 0.3);
+      shake();
+      gainRage(15);
+      gainCoins(2);
+      popText(pos.x, pos.y, 'DECOY! +2 🪙', '#f87171');
+      say('😂 "HAHA! That was a fake decoy button!"');
+      d.remove();
+      game.decoys = game.decoys.filter(item => item !== d);
+    });
+    document.body.appendChild(d);
+    game.decoys.push(d);
+  }
+
+  function randomPos() {
+    if (data.gravwellOwned) {
+      return {
+        x: window.innerWidth / 2 + (Math.random() - 0.5) * 140,
+        y: window.innerHeight / 2 + (Math.random() - 0.5) * 110
+      };
+    }
+    const minX = 120;
+    const maxX = Math.max(160, window.innerWidth - 120);
+    const minY = 155;
+    const maxY = Math.max(195, window.innerHeight - 135);
+    return {
+      x: minX + Math.random() * (maxX - minX),
+      y: minY + Math.random() * (maxY - minY)
+    };
+  }
+
+  function gainCoins(base) {
+    let totalMult = game.mult;
+    if (data.rainbowOwned) totalMult *= 2;
+    if (data.tenxOwned) totalMult *= 10;
+    const amt = Math.max(1, Math.round(base * totalMult));
+    data.coins += amt;
+    saveGame();
+    refreshHUD();
+    return amt;
+  }
+
+  function gainRage(amt) {
+    game.rage += amt;
+    if (game.rage >= 100) {
+      game.rage = game.rage % 100;
+      const bonus = gainCoins(10);
+      beep(580, 'triangle', 0.25, 0.3);
+      popText(game.x, game.y - 36, 'RAGE OVERFLOW! +' + bonus + ' 🪙', '#fb923c');
+    }
+    refreshHUD();
+  }
+
+  function isLocked(now) {
+    return (
+      game.effects.freeze > now ||
+      game.effects.blackhole > now ||
+      game.effects.paradox > now ||
+      game.effects.gravity > now ||
+      game.effects.anchor > now ||
+      game.effects.overdrive > now ||
+      data.godActive
+    );
+  }
+
+  function isVuln(now) {
+    return (
+      now < game.vulnUntil ||
+      isLocked(now) ||
+      game.effects.supernova > now
+    );
+  }
+
+  function dodge(mx, my) {
+    if (data.nuked || game.cutscenePlaying) return;
+    const now = performance.now();
+    if (isVuln(now)) return;
+    if (now - game.lastDodge < 110) return;
+    game.lastDodge = now;
+
+    if (game.effects.magnet > now) {
+      game.x = window.innerWidth / 2 + (Math.random() - 0.5) * 90;
+      game.y = window.innerHeight / 2 + (Math.random() - 0.5) * 70;
+    } else if (game.effects.glue > now) {
+      game.x = Math.min(window.innerWidth - 115, Math.max(115, game.x + (Math.random() - 0.5) * 140));
+      game.y = Math.min(window.innerHeight - 135, Math.max(155, game.y + (Math.random() - 0.5) * 120));
+    } else {
+      const p = randomPos();
+      game.x = p.x;
+      game.y = p.y;
+    }
+
+    beep(320 + game.level * 85, 'sine', 0.1, 0.18);
+    const c = gainCoins(game.level);
+    gainRage(9 + game.level * 2);
+    popText(mx || game.x, (my || game.y) - 20, 'MISSED! +' + c + ' 🪙', '#38bdf8');
+
+    if (game.level >= 2 && Math.random() < (game.level >= 4 ? 0.45 : 0.25)) {
+      spawnDecoy();
+    }
+  }
+
+  document.addEventListener('pointermove', (e) => {
+    sendFriendCursor(e.clientX, e.clientY);
+    if (data.nuked || game.cutscenePlaying) return;
+    const now = performance.now();
+    if (isVuln(now)) return;
+    const dist = Math.hypot(e.clientX - game.x, e.clientY - game.y);
+    const rad = game.effects.glue > now ? 72 : (95 + game.level * 12);
+    if (dist < rad) {
+      dodge(e.clientX, e.clientY);
+    }
+  });
+
+  /* MAIN BUTTON CLICK */
+  theButton.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (data.nuked || game.cutscenePlaying) return;
+    const now = performance.now();
+
+    const shieldActive = now < game.shieldUntil && !data.empcoreOwned && !isLocked(now) && game.effects.supernova <= now;
+    if (shieldActive) {
+      beep(150, 'sawtooth', 0.2, 0.3);
+      shake();
+      gainRage(12);
+      popText(game.x, game.y - 30, '🛡️ SHIELD BLOCKED! Use EMP!', '#60a5fa');
+      say('🛡️ "My Shield blocked that! Wait for green or use EMP Blast!"');
+      return;
+    }
+
+    beep(660, 'triangle', 0.18, 0.35);
+    burst(game.x, game.y, '#22c55e', 24);
+    shake();
+
+    if (data.godActive) {
+      game.bossHp = 0;
+      onStageWin();
+      return;
+    }
+
+    const dmg = data.cannonOwned ? 3 : 1;
+    if (game.bossHp > dmg) {
+      game.bossHp -= dmg;
+      gainCoins(15 * game.level);
+      popText(game.x, game.y - 35, '💥 -' + dmg + ' ARMOR! (' + game.bossHp + ' LEFT)', '#fde047');
+      say('💥 "OW! You shattered ' + dmg + ' armor plate(s)!"');
+      const p = randomPos();
+      game.x = p.x;
+      game.y = p.y;
+      game.vulnUntil = 0;
+      refreshHUD();
+      syncMultiplayerState();
+      return;
+    } else if (game.bossHp > 1) {
+      game.bossHp = 1;
+    }
+
+    if ((game.level === 3 || game.level === 5) && !data.bypassOwned) {
+      game.rngRolls += 1;
+      const denom = getQuantumDenom();
+      const baseTarget = game.level === 5 ? 333333 : 77777;
+      const target = Math.min(baseTarget, denom);
+      const roll = Math.floor(Math.random() * denom) + 1;
+      game.rngLast = roll.toLocaleString() + ' / ' + denom.toLocaleString();
+      gainCoins(15);
+
+      if (roll === target) {
+        game.bossHp = 0;
+        onStageWin();
+      } else {
+        beep(210, 'square', 0.16, 0.25);
+        popText(game.x, game.y - 36, '🎲 ROLLED ' + roll.toLocaleString() + ' (NEED ' + target.toLocaleString() + ') +15 🪙', '#e879f9');
+        say('🎲 "Quantum Lock rolled ' + roll.toLocaleString() + ' (needed ' + target.toLocaleString() + ')! Try again!"');
+        refreshHUD();
+      }
+      return;
+    }
+
+    game.bossHp = 0;
+    onStageWin();
+  });
+
+  function getQuantumDenom() {
+    let d = game.level === 5 ? 500000 : 100000;
+    if (data.luckOwned) d = Math.max(100, Math.floor(d / 1000));
+    if (game.effects.glitch > performance.now()) d = Math.max(5, Math.floor(d / 500));
+    if (game.effects.overdrive > performance.now()) d = Math.max(3, Math.floor(d / 1000));
+    return d;
+  }
+
+  /* VICTORY & DOUBLE/TRIPLE OR NOTHING */
+  function onStageWin() {
+    beep(523.25, 'triangle', 0.15, 0.35);
+    setTimeout(() => beep(659.25, 'triangle', 0.15, 0.35), 110);
+    setTimeout(() => beep(783.99, 'triangle', 0.3, 0.4), 220);
+    burst(window.innerWidth / 2, window.innerHeight / 2, '#facc15', 55);
+
+    const head = document.getElementById('vic-heading');
+    const body = document.getElementById('vic-body');
+    const btns = document.getElementById('vic-buttons');
+    btns.innerHTML = '';
+
+    if (game.level === 1) {
+      head.textContent = '🎉 YOU BEAT STAGE 1?!';
+      body.innerHTML = 'Do you want to <b>WIN</b> now, or go <b>DOUBLE OR NOTHING</b> in Stage 2 (2x Coins + 50 Bonus Coins)?';
+
+      const b1 = document.createElement('button');
+      b1.type = 'button';
+      b1.className = 'btn-act green';
+      b1.textContent = '🏆 WIN!';
+      b1.addEventListener('click', () => {
+        closeModal('modal-victory');
+        startLevel(2);
+        say('😈 "TOO BAD! You\'re going to Stage 2 anyway!"');
+      });
+
+      const b2 = document.createElement('button');
+      b2.type = 'button';
+      b2.className = 'btn-act gold';
+      b2.textContent = '🔥 DOUBLE OR NOTHING!';
+      b2.addEventListener('click', () => {
+        game.mult = Math.max(game.mult, 2);
+        data.coins += 50;
+        saveGame();
+        closeModal('modal-victory');
+        startLevel(2);
+        say('🔥 "DOUBLE OR NOTHING! 2X Coins & +50 Bonus Coins in Stage 2!"');
+      });
+
+      btns.appendChild(b1);
+      btns.appendChild(b2);
+      openModal('modal-victory');
+    } else if (game.level === 2) {
+      head.textContent = '🔥 STAGE 2 DEFEATED!';
+      body.innerHTML = 'Ready for <b>TRIPLE OR NOTHING</b> in Stage 3: God-Mode Overlord (3x Coins + 100 Bonus Coins)?';
+
+      const b1 = document.createElement('button');
+      b1.type = 'button';
+      b1.className = 'btn-act green';
+      b1.textContent = '🏳️ I WIN & QUIT';
+      b1.addEventListener('click', () => {
+        closeModal('modal-victory');
+        startLevel(3);
+        say('🌌 "NICE TRY! No escape from Stage 3!"');
+      });
+
+      const b2 = document.createElement('button');
+      b2.type = 'button';
+      b2.className = 'btn-act purple';
+      b2.textContent = '🌌 TRIPLE OR NOTHING!';
+      b2.addEventListener('click', () => {
+        game.mult = Math.max(game.mult, 3);
+        data.coins += 100;
+        saveGame();
+        closeModal('modal-victory');
+        startLevel(3);
+        say('🌌 "TRIPLE OR NOTHING! 3X Coins & +100 Bonus! Beat the 1-in-100,000 lock!"');
+      });
+
+      btns.appendChild(b1);
+      btns.appendChild(b2);
+      openModal('modal-victory');
+    } else if (game.level === 3) {
+      data.tokens += 1;
+      data.coins += 500;
+      saveGame();
+      refreshHUD();
+
+      head.textContent = '👑 STAGE 3 BEATEN (+1 🏆 TOKEN)!';
+      body.innerHTML = 'You earned <b>+1 🏆 WIN TOKEN</b> & <b>+500 Coins</b>!<br>Risk it all in <b>STAGE 4: HYPER-CORE</b> (5x Coins + 500 Bonus)?';
+
+      const b1 = document.createElement('button');
+      b1.type = 'button';
+      b1.className = 'btn-act green';
+      b1.textContent = '☣️ ENTER STAGE 4!';
+      b1.addEventListener('click', () => {
+        game.mult = Math.max(game.mult, 5);
+        data.coins += 500;
+        saveGame();
+        closeModal('modal-victory');
+        startLevel(4);
+      });
+
+      const b2 = document.createElement('button');
+      b2.type = 'button';
+      b2.className = 'btn-act gold';
+      b2.textContent = '🏆 TOKEN SHOP';
+      b2.addEventListener('click', () => {
+        closeModal('modal-victory');
+        startLevel(4);
+        openModal('modal-tokens');
+      });
+
+      btns.appendChild(b1);
+      btns.appendChild(b2);
+      openModal('modal-victory');
+    } else if (game.level === 4) {
+      data.coins += 1500;
+      saveGame();
+      refreshHUD();
+
+      head.textContent = '☣️ STAGE 4 HYPER-CORE SHATTERED!';
+      body.innerHTML = 'Only one stage remains: <b>STAGE 5: THE OMEGA SINGULARITY</b> (10x Coins + 2,000 Bonus Coins + <b>3 🏆 WIN TOKENS</b>)!';
+
+      const b1 = document.createElement('button');
+      b1.type = 'button';
+      b1.className = 'btn-act purple';
+      b1.textContent = '👑 ENTER STAGE 5 (FINAL)!';
+      b1.addEventListener('click', () => {
+        game.mult = Math.max(game.mult, 10);
+        data.coins += 2000;
+        saveGame();
+        closeModal('modal-victory');
+        startLevel(5);
+      });
+
+      btns.appendChild(b1);
+      openModal('modal-victory');
+    } else {
+      data.tokens += 3;
+      data.coins += 5000;
+      saveGame();
+      refreshHUD();
+
+      head.textContent = '🏆 OMEGA SINGULARITY CONQUERED!';
+      body.innerHTML = 'YOU BEAT ALL 5 STAGES! You won <b>+3 🏆 WIN TOKENS</b> & <b>+5,000 Rage Coins</b>!<br>Spend them in the <b>🏆 Token Shop</b>!';
+
+      const b1 = document.createElement('button');
+      b1.type = 'button';
+      b1.className = 'btn-act gold';
+      b1.textContent = '🏆 OPEN TOKEN SHOP';
+      b1.addEventListener('click', () => {
+        closeModal('modal-victory');
+        startLevel(1);
+        openModal('modal-tokens');
+      });
+
+      const b2 = document.createElement('button');
+      b2.type = 'button';
+      b2.className = 'btn-act purple';
+      b2.textContent = '🔄 PLAY AGAIN (STAGE 1)';
+      b2.addEventListener('click', () => {
+        closeModal('modal-victory');
+        startLevel(1);
+      });
+
+      btns.appendChild(b1);
+      btns.appendChild(b2);
+      openModal('modal-victory');
+    }
+    syncMultiplayerState();
+  }
+
+  /* POWER-UPS */
+  function renderShop() {
+    powerupList.innerHTML = '';
+    const now = performance.now();
+
+    POWERUPS.forEach((pu) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'pu-card';
+
+      const unlocked = game.level >= pu.lvl || data.godActive || data.ownerUnlocked;
+      const active = pu.dur > 0 && game.effects[pu.id] > now;
+      const price = data.godActive ? 0 : pu.cost;
+
+      if (!unlocked) card.classList.add('locked');
+      if (active) card.classList.add('active');
+
+      card.innerHTML =
+        '<span class="pu-title">' + pu.name + '</span>' +
+        '<span class="pu-price">' + (unlocked ? (price === 0 ? 'FREE' : price + ' 🪙') : 'Stage ' + pu.lvl + '+') + '</span>';
+
+      card.title = pu.desc;
+      card.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (data.nuked || game.cutscenePlaying) return;
+        if (!unlocked) {
+          say('🔒 "' + pu.name + ' unlocks in Stage ' + pu.lvl + '!"');
+          beep(160, 'sawtooth', 0.15, 0.2);
+          return;
+        }
+        if (!data.godActive && data.coins < pu.cost) {
+          say('💸 "Need ' + pu.cost + ' Rage Coins for ' + pu.name + '!"');
+          beep(160, 'sawtooth', 0.15, 0.2);
+          return;
+        }
+        if (!data.godActive) {
+          data.coins -= pu.cost;
+          saveGame();
+        }
+        usePowerup(pu.id);
+        refreshHUD();
+      });
+
+      powerupList.appendChild(card);
+    });
+  }
+
+  function usePowerup(id) {
+    const now = performance.now();
+    beep(520, 'sine', 0.2, 0.3);
+    burst(game.x, game.y, '#38bdf8', 22);
+
+    switch (id) {
+      case 'glue':
+        game.effects.glue = now + 5000;
+        say('🍯 "Sticky Glue deployed! Dodge speed slowed by 75%!"');
+        break;
+      case 'magnet':
+        game.effects.magnet = now + 5000;
+        game.x = window.innerWidth / 2;
+        game.y = window.innerHeight / 2;
+        say('🧲 "Cursor Magnet pulling button to the center!"');
+        break;
+      case 'nuke':
+        clearDecoys();
+        shake();
+        say('💣 "Decoy Nuke! All fake buttons destroyed!"');
+        break;
+      case 'freeze':
+        game.effects.freeze = now + 4000;
+        game.shieldUntil = 0;
+        say('❄️ "Freeze Ray! Button frozen solid for 4 seconds!"');
+        break;
+      case 'bullettime':
+        game.effects.bullettime = now + 6000;
+        game.vulnUntil = now + 3500;
+        say('⏱️ "Bullet Time! Longer vulnerable windows!"');
+        break;
+      case 'emp':
+        game.shieldUntil = 0;
+        game.vulnUntil = now + 2200;
+        if (game.bossHp > 1) game.bossHp -= 1;
+        shake();
+        say('⚡ "EMP Blast shattered shields & dealt 1 Boss HP!"');
+        break;
+      case 'inflate':
+        game.effects.inflate = now + 6000;
+        say('🎈 "Mega Inflate! Button is huge!"');
+        break;
+      case 'blackhole':
+        game.effects.blackhole = now + 5500;
+        game.x = window.innerWidth / 2;
+        game.y = window.innerHeight / 2;
+        say('🌀 "Black Hole holding the button in the center!"');
+        break;
+      case 'laser':
+        game.shieldUntil = 0;
+        game.vulnUntil = now + 2500;
+        if (game.bossHp > 1) game.bossHp = Math.max(1, game.bossHp - 2);
+        shake();
+        burst(game.x, game.y, '#ef4444', 36);
+        say('🛰️ "Orbital Laser blasted 2 Boss HP!"');
+        break;
+      case 'paradox':
+        game.effects.paradox = now + 6500;
+        say('⌛ "Time Paradox! Button frozen in time!"');
+        break;
+      case 'supernova':
+        game.effects.supernova = now + 5000;
+        game.shieldUntil = 0;
+        if (game.bossHp > 1) game.bossHp = Math.max(1, game.bossHp - 3);
+        shake();
+        burst(game.x, game.y, '#facc15', 45);
+        say('🌟 "SUPERNOVA! Crushed 3 Boss HP & stripped shields!"');
+        break;
+      case 'gravity':
+        game.effects.gravity = now + 6000;
+        game.shieldUntil = 0;
+        say('🧲 "Gravity Cage locked button in green vulnerable state!"');
+        break;
+      case 'glitch':
+        game.effects.glitch = now + 8000;
+        say('💀 "REALITY GLITCH! Quantum Lock luck boosted by 500x!"');
+        break;
+      case 'anchor':
+        game.effects.anchor = now + 7000;
+        game.shieldUntil = 0;
+        say('⚓ "Quantum Anchor bolted the button down for 7 seconds!"');
+        break;
+      case 'antimatter':
+        game.shieldUntil = 0;
+        game.vulnUntil = now + 3000;
+        if (game.bossHp > 1) game.bossHp = Math.max(1, game.bossHp - 5);
+        shake();
+        burst(game.x, game.y, '#22c55e', 55);
+        say('💥 "ANTIMATTER BOMB vaporized 5 Boss Armor Plates!"');
+        break;
+      case 'overdrive':
+        game.effects.overdrive = now + 8000;
+        game.shieldUntil = 0;
+        say('🔱 "OMEGA OVERDRIVE! Boss frozen & 1,000x Omega luck active!"');
+        break;
+    }
+    renderShop();
+  }
+
+  /* MODALS */
+  function openModal(id) {
+    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
+    const el = document.getElementById(id);
+    if (el) el.classList.add('open');
+    refreshHUD();
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('open');
+  }
+
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeModal(btn.getAttribute('data-close'));
+    });
+  });
+
+  /* HUD BUTTONS */
+  document.getElementById('btn-settings').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openModal('modal-settings');
+  });
+
+  document.getElementById('btn-token-shop').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (data.nuked) return;
+    openModal('modal-tokens');
+  });
+
+  document.getElementById('btn-owner').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openModal('modal-owner');
+  });
+
+  document.getElementById('btn-mp').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (data.nuked) return;
+    openModal('modal-mp');
+  });
+
+  document.getElementById('btn-instawin').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (data.nuked) return;
+    game.bossHp = 0;
+    onStageWin();
+  });
+
+  /* SETTINGS CONTROLS */
+  const brightRange = document.getElementById('bright-range');
+  const brightLabel = document.getElementById('bright-label');
+  brightRange.value = data.brightness;
+  brightLabel.textContent = data.brightness + '%';
+  bgStage.style.filter = 'brightness(' + data.brightness + '%)';
+
+  brightRange.addEventListener('input', () => {
+    data.brightness = Number(brightRange.value);
+    brightLabel.textContent = data.brightness + '%';
+    bgStage.style.filter = 'brightness(' + data.brightness + '%)';
+    saveGame();
+  });
+
+  const btnMute = document.getElementById('btn-mute');
+  const volRange = document.getElementById('vol-range');
+  const volLabel = document.getElementById('vol-label');
+  const btnShake = document.getElementById('btn-shake');
+  const btnFx = document.getElementById('btn-fx');
+
+  function syncSettingsUI() {
+    btnMute.textContent = data.soundOn ? 'ON' : 'MUTED';
+    btnMute.className = 'btn-act ' + (data.soundOn ? 'green' : 'red');
+    volRange.value = Math.round(data.volume * 100);
+    volLabel.textContent = Math.round(data.volume * 100) + '%';
+    btnShake.textContent = data.shakeOn ? 'ON' : 'OFF';
+    btnShake.className = 'btn-act ' + (data.shakeOn ? 'green' : 'red');
+    btnFx.textContent = data.fxOn ? 'ON' : 'OFF';
+    btnFx.className = 'btn-act ' + (data.fxOn ? 'green' : 'red');
+  }
+  syncSettingsUI();
+
+  btnMute.addEventListener('click', () => {
+    data.soundOn = !data.soundOn;
+    saveGame();
+    syncSettingsUI();
+  });
+
+  volRange.addEventListener('input', () => {
+    data.volume = Number(volRange.value) / 100;
+    volLabel.textContent = volRange.value + '%';
+    saveGame();
+  });
+
+  btnShake.addEventListener('click', () => {
+    data.shakeOn = !data.shakeOn;
+    saveGame();
+    syncSettingsUI();
+  });
+
+  btnFx.addEventListener('click', () => {
+    data.fxOn = !data.fxOn;
+    saveGame();
+    syncSettingsUI();
+  });
+
+  document.getElementById('btn-wipe').addEventListener('click', () => {
+    const keepOwner = data.ownerUnlocked;
+    data = Object.assign({}, defaultData, { ownerUnlocked: keepOwner });
+    game.mult = 1;
+    game.rage = 0;
+    saveGame();
+    applyNukeState();
+    syncSettingsUI();
+    bgStage.style.filter = 'brightness(100%)';
+    closeModal('modal-settings');
+    startLevel(1);
+    say('🔄 "Memory card wiped! The game has been rebuilt from scratch!"');
+  });
+
+  /* OWNER CODE 16162 + GLOBAL ADMIN ABUSE WIRING */
+  const ownerCodeField = document.getElementById('owner-code-field');
+  const ownerStatus = document.getElementById('owner-status');
+
+  function checkOwnerCode() {
+    if (ownerCodeField.value.trim() === '16162') {
+      data.ownerUnlocked = true;
+      saveGame();
+      ownerStatus.textContent = '✅ UNLOCKED!';
+      ownerStatus.style.color = '#4ade80';
+      ownerCodeField.value = '';
+      beep(880, 'triangle', 0.25, 0.35);
+      applyNukeState();
+      renderShop();
+      refreshHUD();
+      openModal('modal-owner');
+    } else {
+      ownerStatus.textContent = '❌ WRONG CODE';
+      ownerStatus.style.color = '#f87171';
+      beep(140, 'sawtooth', 0.2, 0.3);
+    }
+  }
+
+  document.getElementById('btn-unlock-owner').addEventListener('click', checkOwnerCode);
+  ownerCodeField.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') checkOwnerCode();
+  });
+
+  // Global Custom Text Announcement
+  const ownMsgInput = document.getElementById('own-msg-input');
+  function sendGlobalOwnerMessage() {
+    const txt = ownMsgInput.value.trim();
+    if (!txt) return;
+    ownMsgInput.value = '';
+    dispatchAdminAbuse('announce', { text: txt });
+  }
+  document.getElementById('own-msg-send').addEventListener('click', sendGlobalOwnerMessage);
+  ownMsgInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendGlobalOwnerMessage();
+  });
+
+  document.querySelectorAll('[data-quickmsg]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      dispatchAdminAbuse('announce', { text: btn.getAttribute('data-quickmsg') });
+    });
+  });
+
+  // Global Stage Warps
+  document.getElementById('own-warp-1').addEventListener('click', () => { closeModal('modal-owner'); dispatchAdminAbuse('warp', { level: 1 }); });
+  document.getElementById('own-warp-2').addEventListener('click', () => { closeModal('modal-owner'); dispatchAdminAbuse('warp', { level: 2 }); });
+  document.getElementById('own-warp-3').addEventListener('click', () => { closeModal('modal-owner'); dispatchAdminAbuse('warp', { level: 3 }); });
+  document.getElementById('own-warp-4').addEventListener('click', () => { closeModal('modal-owner'); dispatchAdminAbuse('warp', { level: 4 }); });
+  document.getElementById('own-warp-5').addEventListener('click', () => { closeModal('modal-owner'); dispatchAdminAbuse('warp', { level: 5 }); });
+
+  // Global Currencies
+  document.getElementById('own-coins-add').addEventListener('click', () => {
+    const v = Math.max(0, Number(document.getElementById('own-coins-val').value) || 0);
+    dispatchAdminAbuse('coins_add', { amount: v });
+  });
+
+  document.getElementById('own-coins-set').addEventListener('click', () => {
+    const v = Math.max(0, Number(document.getElementById('own-coins-val').value) || 0);
+    dispatchAdminAbuse('coins_set', { amount: v });
+  });
+
+  document.getElementById('own-tokens-add').addEventListener('click', () => {
+    const v = Math.max(0, Number(document.getElementById('own-tokens-val').value) || 0);
+    dispatchAdminAbuse('tokens_add', { amount: v });
+  });
+
+  document.getElementById('own-tokens-set').addEventListener('click', () => {
+    const v = Math.max(0, Number(document.getElementById('own-tokens-val').value) || 0);
+    dispatchAdminAbuse('tokens_set', { amount: v });
+  });
+
+  // Global God Mode, Perks, Multiplier, Wins, Power-Ups, Decoys & Nuke
+  document.getElementById('own-god-toggle').addEventListener('click', () => {
+    dispatchAdminAbuse('god_toggle', { active: !data.godActive });
+  });
+
+  document.getElementById('own-all-perks').addEventListener('click', () => {
+    dispatchAdminAbuse('all_perks', {});
+  });
+
+  document.getElementById('own-mult-100').addEventListener('click', () => {
+    dispatchAdminAbuse('mult_100', {});
+  });
+
+  document.getElementById('own-win-stage').addEventListener('click', () => {
+    closeModal('modal-owner');
+    dispatchAdminAbuse('win_stage', {});
+  });
+
+  document.getElementById('own-win-game').addEventListener('click', () => {
+    closeModal('modal-owner');
+    dispatchAdminAbuse('win_game', {});
+  });
+
+  document.getElementById('own-all-pu').addEventListener('click', () => {
+    closeModal('modal-owner');
+    dispatchAdminAbuse('all_pu', {});
+  });
+
+  document.getElementById('own-spawn-decoys').addEventListener('click', () => {
+    closeModal('modal-owner');
+    dispatchAdminAbuse('spawn_decoys', { count: 15 });
+  });
+
+  document.getElementById('own-clear-decoys').addEventListener('click', () => {
+    closeModal('modal-owner');
+    dispatchAdminAbuse('clear_decoys', {});
+  });
+
+  document.getElementById('own-detonate-nuke').addEventListener('click', () => {
+    closeModal('modal-owner');
+    dispatchAdminAbuse('nuke_detonate', {});
+  });
+
+  document.getElementById('own-repair-nuke').addEventListener('click', () => {
+    closeModal('modal-owner');
+    dispatchAdminAbuse('nuke_repair', {});
+  });
+
+  /* 12-ITEM TOKEN & COIN SHOP */
+  function buyTokenPerk(cost, flag) {
+    if (data[flag] || data.tokens < cost) {
+      beep(150, 'sawtooth', 0.15, 0.25);
+      return;
+    }
+    data.tokens -= cost;
+    data[flag] = true;
+    saveGame();
+    beep(740, 'triangle', 0.2, 0.3);
+    refreshHUD();
+  }
+
+  document.getElementById('perk-god').addEventListener('click', () => {
+    if (data.godOwned) {
+      data.godActive = !data.godActive;
+      saveGame();
+      renderShop();
+      refreshHUD();
+      return;
+    }
+    if (data.tokens < 1) {
+      say('🏆 "You need 1 Win Token from beating Stage 3 or Stage 5!"');
+      return;
+    }
+    data.tokens -= 1;
+    data.godOwned = true;
+    data.godActive = true;
+    saveGame();
+    renderShop();
+    refreshHUD();
+    say('👑 "GOD MODE UNLOCKED! All Power-Ups are FREE and ⚡ INSTA-WIN is ready!"');
+  });
+
+  document.getElementById('perk-luck').addEventListener('click', () => buyTokenPerk(1, 'luckOwned'));
+  document.getElementById('perk-printer').addEventListener('click', () => buyTokenPerk(1, 'printerOwned'));
+  document.getElementById('perk-aura').addEventListener('click', () => buyTokenPerk(2, 'auraOwned'));
+  document.getElementById('perk-cannon').addEventListener('click', () => buyTokenPerk(2, 'cannonOwned'));
+  document.getElementById('perk-gravwell').addEventListener('click', () => buyTokenPerk(2, 'gravwellOwned'));
+  document.getElementById('perk-rainbow').addEventListener('click', () => buyTokenPerk(1, 'rainbowOwned'));
+  document.getElementById('perk-tenx').addEventListener('click', () => buyTokenPerk(3, 'tenxOwned'));
+  document.getElementById('perk-empcore').addEventListener('click', () => buyTokenPerk(2, 'empcoreOwned'));
+  document.getElementById('perk-chrono').addEventListener('click', () => buyTokenPerk(2, 'chronoOwned'));
+  document.getElementById('perk-bypass').addEventListener('click', () => buyTokenPerk(4, 'bypassOwned'));
+
+  document.getElementById('perk-forge').addEventListener('click', () => {
+    if (data.coins < 5000) {
+      beep(150, 'sawtooth', 0.15, 0.25);
+      return;
+    }
+    data.coins -= 5000;
+    data.tokens += 1;
+    saveGame();
+    beep(820, 'triangle', 0.22, 0.35);
+    refreshHUD();
+  });
+
+  /* AUTOMATIC GLOBAL PUBLIC LOBBY MESH + DIRECT FRIEND PEERJS (ZERO AI BOTS) */
+  let peer = null;
+  let globalSlotPeer = null;
+  const connections = new Map();
+  let lastCursorSent = 0;
+  const friendCursor = document.getElementById('friend-cursor');
+  const friendCursorTag = document.getElementById('friend-cursor-tag');
+
+  function updateOnlineBadge() {
+    const count = 1 + connections.size;
+    const badge = document.getElementById('online-count-badge');
+    if (badge) badge.textContent = count;
+    const gStatus = document.getElementById('mp-global-status');
+    if (gStatus) {
+      gStatus.textContent = '✅ Connected to Global Public Lobby (' + count + ' player' + (count > 1 ? 's' : '') + ' online)';
+    }
+  }
+
+  function broadcastPeerPacket(obj) {
+    connections.forEach((c) => {
+      if (c && c.open) {
+        try { c.send(obj); } catch (e) {}
+      }
+    });
+  }
+
+  function initAutoGlobalMesh() {
+    if (peer || typeof Peer === 'undefined') return;
+    const personalId = 'IMPBTN-' + Math.floor(10000 + Math.random() * 90000);
+    try {
+      peer = new Peer(personalId);
+      peer.on('open', (id) => {
+        document.getElementById('mp-my-id').value = id;
+        updateOnlineBadge();
+        // Automatically connect to all active global lobby slots
+        GLOBAL_SLOTS.forEach((slotId) => {
+          if (!connections.has(slotId)) {
+            try {
+              const c = peer.connect(slotId, { reliable: true });
+              setupConnection(c);
+            } catch (e) {}
+          }
+        });
+      });
+      peer.on('connection', (incoming) => {
+        setupConnection(incoming);
+      });
+    } catch (e) {}
+
+    // Also claim one of the global lobby relay slots so new players automatically find us
+    claimGlobalLobbySlot(0);
+  }
+
+  function claimGlobalLobbySlot(idx) {
+    if (idx >= GLOBAL_SLOTS.length || typeof Peer === 'undefined') return;
+    const slotId = GLOBAL_SLOTS[idx];
+    try {
+      const slotPeer = new Peer(slotId);
+      slotPeer.on('open', () => {
+        globalSlotPeer = slotPeer;
+        updateOnlineBadge();
+      });
+      slotPeer.on('connection', (incoming) => {
+        setupConnection(incoming);
+      });
+      slotPeer.on('error', () => {
+        try { slotPeer.destroy(); } catch (e) {}
+        claimGlobalLobbySlot(idx + 1);
+      });
+    } catch (e) {
+      claimGlobalLobbySlot(idx + 1);
+    }
+  }
+
+  function setupConnection(connection) {
+    if (!connection) return;
+    connection.on('open', () => {
+      connections.set(connection.peer, connection);
+      updateOnlineBadge();
+      document.getElementById('mp-status').textContent = 'Direct Friend Status: ✅ Connected (' + connections.size + ' active link' + (connections.size > 1 ? 's' : '') + ')';
+      document.getElementById('mp-status').style.color = '#4ade80';
+      document.getElementById('mp-pvp-box').style.display = 'block';
+      friendCursor.style.display = 'block';
+      syncMultiplayerState();
+      if (lastGlobalAdminState) {
+        try { connection.send(lastGlobalAdminState); } catch (e) {}
+      }
+    });
+    connection.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'admin_abuse') {
+        receiveAdminAbusePacket(msg);
+        if (adminChan) {
+          try { adminChan.postMessage(msg); } catch (e) {}
+        }
+        connections.forEach((other) => {
+          if (other && other.open && other.peer !== connection.peer) {
+            try { other.send(msg); } catch (e) {}
+          }
+        });
+      } else if (msg.type === 'cursor') {
+        friendCursor.style.left = (msg.rx * window.innerWidth) + 'px';
+        friendCursor.style.top = (msg.ry * window.innerHeight) + 'px';
+      } else if (msg.type === 'state') {
+        document.getElementById('mp-friend-info').textContent = 'Player: Stage ' + msg.level + ' | Boss HP: ' + msg.hp;
+        friendCursorTag.textContent = 'Player (Stage ' + msg.level + ')';
+      } else if (msg.type === 'sabotage') {
+        if (msg.kind === 'scramble') {
+          const p = randomPos();
+          game.x = p.x;
+          game.y = p.y;
+          say('😈 "Another player scrambled your button!"');
+        } else if (msg.kind === 'decoys') {
+          spawnDecoy(); spawnDecoy(); spawnDecoy();
+          say('👯 "Another player sent +3 Decoys to your screen!"');
+        } else if (msg.kind === 'shield') {
+          game.shieldUntil = performance.now() + 3000;
+          say('🛡️ "Another player shielded your Boss for 3 seconds!"');
+        }
+      }
+    });
+    connection.on('close', () => {
+      connections.delete(connection.peer);
+      updateOnlineBadge();
+      if (connections.size === 0) {
+        document.getElementById('mp-status').textContent = 'Direct Friend Status: Waiting for players...';
+        document.getElementById('mp-status').style.color = '#94a3b8';
+        document.getElementById('mp-pvp-box').style.display = 'none';
+        friendCursor.style.display = 'none';
+      }
+    });
+    connection.on('error', () => {
+      connections.delete(connection.peer);
+      updateOnlineBadge();
+    });
+  }
+
+  function sendFriendCursor(cx, cy) {
+    if (connections.size === 0) return;
+    const now = performance.now();
+    if (now - lastCursorSent < 45) return;
+    lastCursorSent = now;
+    broadcastPeerPacket({ type: 'cursor', rx: cx / window.innerWidth, ry: cy / window.innerHeight });
+  }
+
+  function syncMultiplayerState() {
+    if (connections.size === 0) return;
+    broadcastPeerPacket({ type: 'state', level: game.level, hp: game.bossHp });
+  }
+
+  document.getElementById('mp-copy-id').addEventListener('click', () => {
+    const inp = document.getElementById('mp-my-id');
+    inp.select();
+    try { navigator.clipboard.writeText(inp.value); } catch (e) {}
+    document.getElementById('mp-status').textContent = 'Direct Friend Status: Room Code copied!';
+  });
+
+  document.getElementById('mp-connect-btn').addEventListener('click', () => {
+    const targetId = document.getElementById('mp-peer-input').value.trim();
+    if (!targetId || !peer) return;
+    document.getElementById('mp-status').textContent = 'Direct Friend Status: Connecting to ' + targetId + '...';
+    const outgoing = peer.connect(targetId, { reliable: true });
+    setupConnection(outgoing);
+  });
+
+  document.getElementById('mp-sab-scramble').addEventListener('click', () => {
+    broadcastPeerPacket({ type: 'sabotage', kind: 'scramble' });
+  });
+  document.getElementById('mp-sab-decoys').addEventListener('click', () => {
+    broadcastPeerPacket({ type: 'sabotage', kind: 'decoys' });
+  });
+  document.getElementById('mp-sab-shield').addEventListener('click', () => {
+    broadcastPeerPacket({ type: 'sabotage', kind: 'shield' });
+  });
+
+  /* HUD REFRESH */
+  function refreshHUD() {
+    const titles = {
+      1: '🔥 STAGE 1',
+      2: '🌋 STAGE 2 BOSS',
+      3: '🌌 STAGE 3 OVERLORD',
+      4: '☣️ STAGE 4 HYPER-CORE',
+      5: '👑 STAGE 5 OMEGA'
+    };
+    document.getElementById('stage-pill').textContent = titles[game.level] || 'STAGE 1';
+    document.getElementById('boss-pill').textContent = '❤️ HP: ' + game.bossHp + ' / ' + game.bossMaxHp;
+    document.getElementById('rage-fill').style.width = Math.min(100, game.rage) + '%';
+    document.getElementById('rage-text').textContent = Math.floor(game.rage) + '%';
+    document.getElementById('coins-text').textContent = data.coins.toLocaleString();
+
+    let dispMult = game.mult * (data.rainbowOwned ? 2 : 1) * (data.tenxOwned ? 10 : 1);
+    document.getElementById('mult-text').textContent = '(' + dispMult + 'x)';
+    document.getElementById('tokens-text').textContent = data.tokens.toLocaleString();
+    document.getElementById('shop-token-count').textContent = data.tokens.toLocaleString();
+    document.getElementById('shop-coin-count').textContent = data.coins.toLocaleString();
+
+    document.body.classList.toggle('god-mode', !!data.godActive);
+    theButton.classList.toggle('rainbow-skin', !!data.rainbowOwned);
+    document.getElementById('btn-instawin').style.display = data.godActive ? 'inline-flex' : 'none';
+    document.getElementById('btn-owner').style.display = data.ownerUnlocked ? 'inline-flex' : 'none';
+
+    if (game.level === 3 || game.level === 5) {
+      const denom = getQuantumDenom();
+      const target = Math.min(game.level === 5 ? 333333 : 77777, denom);
+      document.getElementById('rng-target').textContent = target.toLocaleString();
+      document.getElementById('rng-denom').textContent = denom.toLocaleString();
+      document.getElementById('rng-rolls').textContent = game.rngRolls.toLocaleString();
+      document.getElementById('rng-last').textContent = game.rngLast;
+    }
+
+    const godBtn = document.getElementById('perk-god');
+    if (data.godOwned) {
+      godBtn.textContent = data.godActive ? 'ACTIVE (TURN OFF)' : 'OWNED (TURN ON)';
+    } else {
+      godBtn.textContent = 'BUY (1 🏆)';
+    }
+    document.getElementById('perk-luck').textContent = data.luckOwned ? 'OWNED ✅' : 'BUY (1 🏆)';
+    document.getElementById('perk-printer').textContent = data.printerOwned ? 'OWNED ✅' : 'BUY (1 🏆)';
+    document.getElementById('perk-aura').textContent = data.auraOwned ? 'OWNED ✅' : 'BUY (2 🏆)';
+    document.getElementById('perk-cannon').textContent = data.cannonOwned ? 'OWNED ✅' : 'BUY (2 🏆)';
+    document.getElementById('perk-gravwell').textContent = data.gravwellOwned ? 'OWNED ✅' : 'BUY (2 🏆)';
+    document.getElementById('perk-rainbow').textContent = data.rainbowOwned ? 'OWNED ✅' : 'BUY (1 🏆)';
+    document.getElementById('perk-tenx').textContent = data.tenxOwned ? 'OWNED ✅' : 'BUY (3 🏆)';
+    document.getElementById('perk-empcore').textContent = data.empcoreOwned ? 'OWNED ✅' : 'BUY (2 🏆)';
+    document.getElementById('perk-chrono').textContent = data.chronoOwned ? 'OWNED ✅' : 'BUY (2 🏆)';
+    document.getElementById('perk-bypass').textContent = data.bypassOwned ? 'OWNED ✅' : 'BUY (4 🏆)';
+  }
+
+  /* TIMERS & LOOP */
+  setInterval(() => {
+    if (data.nuked || game.cutscenePlaying) return;
+    const now = performance.now();
+    if (!isVuln(now)) {
+      let dur = game.effects.bullettime > now ? 1600 : 950;
+      if (data.chronoOwned) dur *= 2;
+      game.vulnUntil = now + dur;
+    }
+    if (game.level >= 2 && !data.empcoreOwned && !isLocked(now) && Math.random() < 0.45) {
+      game.shieldUntil = now + 1100;
+    }
+  }, 2400);
+
+  setInterval(() => {
+    if (data.printerOwned && !data.nuked) {
+      data.coins += 100;
+      saveGame();
+      refreshHUD();
+    }
+  }, 1000);
+
+  setInterval(() => {
+    if (data.auraOwned && !data.nuked && !game.cutscenePlaying) {
+      const now = performance.now();
+      game.shieldUntil = 0;
+      game.vulnUntil = now + 1200;
+      burst(game.x, game.y, '#ef4444', 12);
+    }
+  }, 2000);
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function loop() {
+    const now = performance.now();
+
+    theButton.style.left = game.x + 'px';
+    theButton.style.top = game.y + 'px';
+
+    const vuln = isVuln(now);
+    const locked = isLocked(now);
+    const shielded = now < game.shieldUntil && !data.empcoreOwned && !locked && game.effects.supernova <= now;
+    const mega = game.effects.inflate > now;
+
+    theButton.classList.toggle('vulnerable', vuln && !locked);
+    theButton.classList.toggle('frozen', locked);
+    theButton.classList.toggle('shielded', shielded && !vuln);
+    theButton.classList.toggle('mega', mega);
+
+    if (data.godActive) {
+      btnMainText.textContent = '👑 INSTA-WIN';
+      btnSub.textContent = 'GOD MODE';
+    } else if (locked) {
+      btnMainText.textContent = '❄️ FROZEN!';
+      btnSub.textContent = 'CLICK NOW!';
+    } else if (vuln) {
+      btnMainText.textContent = '⚡ TIRED!';
+      btnSub.textContent = 'CLICK NOW!';
+    } else if (shielded) {
+      btnMainText.textContent = '🛡️ SHIELDED';
+      btnSub.textContent = 'USE EMP OR WAIT';
+    } else {
+      btnMainText.textContent = 'PRESS ME';
+      btnSub.textContent = 'DODGE READY';
+    }
+
+    const activeNames = POWERUPS
+      .filter(p => p.dur > 0 && game.effects[p.id] > now)
+      .map(p => p.name);
+    document.getElementById('active-bar').textContent =
+      'Active: ' + (activeNames.length ? activeNames.join(', ') : 'None');
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.life -= 0.028;
+      if (s.life <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = s.life;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(loop);
+  }
+
+  initAutoGlobalMesh();
+  applyNukeState();
+  startLevel(1);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

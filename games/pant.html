@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Paint & Trace - Classic Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background-color: #008080; /* Classic Windows Teal Desktop */
+            font-family: 'Tahoma', 'MS Sans Serif', 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+        #root {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        /* Classic Windows 95/98 3D Bevel Styles */
+        .win-outset {
+            background-color: #c0c0c0;
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #404040;
+            border-bottom: 2px solid #404040;
+            box-shadow: inset -1px -1px 0px #808080, inset 1px 1px 0px #dfdfdf;
+        }
+        .win-inset {
+            background-color: #ffffff;
+            border-top: 2px solid #404040;
+            border-left: 2px solid #404040;
+            border-right: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+            box-shadow: inset 1px 1px 0px #808080, inset -1px -1px 0px #dfdfdf;
+        }
+        .win-inset-gray {
+            background-color: #c0c0c0;
+            border-top: 2px solid #808080;
+            border-left: 2px solid #808080;
+            border-right: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+        }
+        .win-btn {
+            background-color: #c0c0c0;
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #404040;
+            border-bottom: 2px solid #404040;
+            box-shadow: inset -1px -1px 0px #808080;
+            cursor: pointer;
+        }
+        .win-btn:active, .win-btn-active {
+            background-color: #d4d0c8;
+            border-top: 2px solid #404040;
+            border-left: 2px solid #404040;
+            border-right: 2px solid #ffffff;
+            border-bottom: 2px solid #ffffff;
+            box-shadow: inset 1px 1px 0px #808080;
+            background-image: radial-gradient(#a0a0a0 1px, transparent 0);
+            background-size: 2px 2px;
+        }
+        .win-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .win-titlebar {
+            background: linear-gradient(90deg, #000080 0%, #1084d0 100%);
+            color: white;
+            font-weight: bold;
+            font-size: 13px;
+            padding: 3px 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .canvas-workspace {
+            background-color: #808080;
+            overflow: auto;
+            position: relative;
+        }
+        .drawing-stage {
+            position: relative;
+            background-color: #ffffff;
+            box-shadow: 3px 3px 0px #404040;
+        }
+        .stencil-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            overflow: hidden;
+        }
+        .stencil-overlay img {
+            max-width: 92%;
+            max-height: 92%;
+            object-fit: contain;
+            mix-blend-mode: multiply;
+            transition: opacity 0.1s ease-out;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 14px;
+            height: 14px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #dfdfdf;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c0c0c0;
+            border-top: 2px solid #ffffff;
+            border-left: 2px solid #ffffff;
+            border-right: 2px solid #404040;
+            border-bottom: 2px solid #404040;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // Built-in Canvas runtime proxy key (fallback if user hasn't entered their own key)
+        const apiKey = "";
+
+        // Classic 28-color MS Paint Palette
+        const CLASSIC_COLORS = [
+            '#000000', '#808080', '#800000', '#808000', '#008000', '#008080', '#000080', '#800080', '#808040', '#004040', '#0080ff', '#004080', '#4000ff', '#804000',
+            '#ffffff', '#c0c0c0', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ffff80', '#00ff80', '#80ffff', '#8080ff', '#ff0080', '#ff8040'
+        ];
+
+        // 8 Built-in Crisp Vector SVG Starter Stencils (only used when clicked in Starter Stencils gallery!)
+        const STARTER_STENCILS = [
+            {
+                name: 'Cat',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M115 155 L95 75 L165 115 Q200 105 235 115 L305 75 L285 155 Q315 200 300 255 Q280 315 200 315 Q120 315 100 255 Q85 200 115 155 Z"/><circle cx="160" cy="195" r="14"/><circle cx="240" cy="195" r="14"/><path d="M190 225 L210 225 L200 238 Z"/><path d="M200 238 Q185 258 168 248"/><path d="M200 238 Q215 258 232 248"/><line x1="65" y1="210" x2="125" y2="220"/><line x1="60" y1="235" x2="125" y2="235"/><line x1="70" y1="260" x2="128" y2="248"/><line x1="335" y1="210" x2="275" y2="220"/><line x1="340" y1="235" x2="275" y2="235"/><line x1="330" y1="260" x2="272" y2="248"/></g></svg>`
+            },
+            {
+                name: 'Rocket',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M200 45 Q255 115 250 255 L150 255 Q145 115 200 45 Z"/><path d="M167 105 Q200 118 233 105"/><circle cx="200" cy="165" r="28"/><circle cx="200" cy="165" r="20"/><path d="M150 205 L105 270 L150 255"/><path d="M250 205 L295 270 L250 255"/><path d="M170 255 L162 280 L238 280 L230 255"/><path d="M175 280 Q165 325 200 355 Q235 325 225 280"/><path d="M190 280 Q188 310 200 328 Q212 310 210 280"/></g></svg>`
+            },
+            {
+                name: 'Car',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M55 245 L55 205 Q65 185 105 180 L145 125 Q165 110 235 110 Q275 110 295 175 L335 185 Q355 192 355 215 L355 245 L318 245"/><line x1="142" y1="245" x2="258" y2="245"/><circle cx="112" cy="248" r="32"/><circle cx="112" cy="248" r="14"/><circle cx="288" cy="248" r="32"/><circle cx="288" cy="248" r="14"/><path d="M148 175 L165 128 L205 128 L205 175 Z"/><path d="M218 175 L218 128 L262 128 L280 175 Z"/><rect x="335" y="198" width="16" height="14" rx="3"/></g></svg>`
+            },
+            {
+                name: 'Butterfly',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="200" cy="210" rx="12" ry="85"/><path d="M195 128 Q175 85 155 80"/><circle cx="152" cy="78" r="5"/><path d="M205 128 Q225 85 245 80"/><circle cx="248" cy="78" r="5"/><path d="M188 155 Q95 75 65 145 Q45 195 188 210"/><path d="M212 155 Q305 75 335 145 Q355 195 212 210"/><path d="M188 215 Q75 235 95 295 Q115 345 190 265"/><path d="M212 215 Q325 235 305 295 Q285 345 210 265"/><circle cx="125" cy="150" r="18"/><circle cx="275" cy="150" r="18"/><circle cx="135" cy="265" r="14"/><circle cx="265" cy="265" r="14"/></g></svg>`
+            },
+            {
+                name: 'Castle',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="75" y="140" width="55" height="190"/><polygon points="70,140 102,80 135,140"/><rect x="270" y="140" width="55" height="190"/><polygon points="265,140 297,80 330,140"/><rect x="130" y="185" width="140" height="145"/><polyline points="130,185 130,165 152,165 152,185 174,185 174,165 196,165 196,185 218,185 218,165 240,165 240,185 270,185"/><path d="M172 330 L172 265 Q200 235 228 265 L228 330"/><line x1="200" y1="80" x2="200" y2="165"/><polygon points="200,82 238,96 200,110"/><rect x="94" y="180" width="16" height="28" rx="8"/><rect x="290" y="180" width="16" height="28" rx="8"/></g></svg>`
+            },
+            {
+                name: 'Guitar',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M165 185 Q125 180 118 215 Q112 242 132 255 Q95 275 105 320 Q118 360 200 360 Q282 360 295 320 Q305 275 268 255 Q288 242 282 215 Q275 180 235 185"/><rect x="186" y="75" width="28" height="145"/><polygon points="180,75 220,75 214,35 186,35"/><circle cx="200" cy="245" r="26"/><rect x="172" y="305" width="56" height="14" rx="3"/><line x1="172" y1="45" x2="184" y2="45"/><line x1="172" y1="60" x2="184" y2="60"/><line x1="216" y1="45" x2="228" y2="45"/><line x1="216" y1="60" x2="228" y2="60"/></g></svg>`
+            },
+            {
+                name: 'Puppy',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M135 135 Q95 135 82 195 Q75 230 102 232 Q118 232 125 190"/><path d="M265 135 Q305 135 318 195 Q325 230 298 232 Q282 232 275 190"/><path d="M135 135 Q155 105 200 105 Q245 105 265 135 Q282 185 268 235 Q250 285 200 285 Q150 285 132 235 Q118 185 135 135 Z"/><circle cx="168" cy="178" r="13"/><circle cx="232" cy="178" r="13"/><ellipse cx="200" cy="215" rx="16" ry="11"/><path d="M200 226 L200 245"/><path d="M172 245 Q186 262 200 245 Q214 262 228 245"/><path d="M188 253 Q188 276 200 276 Q212 276 212 253"/></g></svg>`
+            },
+            {
+                name: 'Dragon',
+                svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g fill="none" stroke="#111827" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M175 110 Q215 95 245 125 L275 135 Q282 152 255 158 L225 158 Q215 195 235 235 Q255 275 225 325 L145 325 Q125 275 145 215 Q155 165 175 110 Z"/><path d="M185 108 L168 72 L198 102"/><path d="M208 106 L202 68 L222 106"/><circle cx="226" cy="126" r="6"/><path d="M148 195 Q75 145 60 205 Q95 205 115 225 Q85 235 80 265 Q118 250 142 250"/><path d="M138 300 Q80 315 65 275 L52 288 L68 260"/><path d="M285 145 Q315 132 338 145 Q318 158 335 168 Q308 165 285 155"/></g></svg>`
+            }
+        ].map(item => ({
+            ...item,
+            url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.svg)}`
+        }));
+
+        const QUICK_SEARCH_IDEAS = [
+            "Cute Puppy",
+            "Sports Car",
+            "Fire Dragon",
+            "Astronaut",
+            "Unicorn",
+            "Treehouse"
+        ];
+
+        // =========================================================================
+        // IMAGE PROCESSING HELPERS: SOBEL EDGE-DETECTION & CONTRAST OUTLINE FILTER
+        // =========================================================================
+        function convertImageToPencilOutline(imageUrl, mode = 'sobel') {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        const maxDim = 480;
+                        const scale = Math.min(1, maxDim / Math.max(img.width || 400, img.height || 400));
+                        const w = Math.max(64, Math.round((img.width || 400) * scale));
+                        const h = Math.max(64, Math.round((img.height || 400) * scale));
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+                        // Composite onto pure white first (handles transparent PNGs/SVGs)
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+
+                        const src = ctx.getImageData(0, 0, w, h);
+                        const data = src.data;
+                        const gray = new Float32Array(w * h);
+
+                        for (let i = 0; i < w * h; i++) {
+                            const idx = i * 4;
+                            gray[i] = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+                        }
+
+                        const out = ctx.createImageData(w, h);
+                        const outData = out.data;
+
+                        if (mode === 'threshold') {
+                            // High-contrast crisp line-art threshold for AI coloring book pages
+                            for (let i = 0; i < w * h; i++) {
+                                const v = gray[i] < 210 ? Math.max(15, gray[i] * 0.4) : 255;
+                                const idx = i * 4;
+                                outData[idx] = v;
+                                outData[idx + 1] = v;
+                                outData[idx + 2] = v;
+                                outData[idx + 3] = 255;
+                            }
+                        } else {
+                            // 3x3 Box Blur + Sobel Edge Detection for real photos & illustrations
+                            const blurred = new Float32Array(w * h);
+                            for (let y = 1; y < h - 1; y++) {
+                                for (let x = 1; x < w - 1; x++) {
+                                    let sum = 0;
+                                    for (let dy = -1; dy <= 1; dy++) {
+                                        for (let dx = -1; dx <= 1; dx++) {
+                                            sum += gray[(y + dy) * w + (x + dx)];
+                                        }
+                                    }
+                                    blurred[y * w + x] = sum / 9;
+                                }
+                            }
+
+                            for (let y = 0; y < h; y++) {
+                                for (let x = 0; x < w; x++) {
+                                    const idx = (y * w + x) * 4;
+                                    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+                                        outData[idx] = 255;
+                                        outData[idx + 1] = 255;
+                                        outData[idx + 2] = 255;
+                                        outData[idx + 3] = 255;
+                                        continue;
+                                    }
+                                    const tl = blurred[(y - 1) * w + (x - 1)];
+                                    const tc = blurred[(y - 1) * w + x];
+                                    const tr = blurred[(y - 1) * w + (x + 1)];
+                                    const ml = blurred[y * w + (x - 1)];
+                                    const mr = blurred[y * w + (x + 1)];
+                                    const bl = blurred[(y + 1) * w + (x - 1)];
+                                    const bc = blurred[(y + 1) * w + x];
+                                    const br = blurred[(y + 1) * w + (x + 1)];
+
+                                    const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
+                                    const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+                                    const mag = Math.sqrt(gx * gx + gy * gy);
+
+                                    // Invert gradient magnitude onto crisp white paper
+                                    const edgeStrength = mag > 38 ? Math.min(255, mag * 1.45) : 0;
+                                    const ink = Math.max(20, 255 - edgeStrength);
+
+                                    outData[idx] = ink;
+                                    outData[idx + 1] = ink;
+                                    outData[idx + 2] = ink;
+                                    outData[idx + 3] = 255;
+                                }
+                            }
+                        }
+
+                        ctx.putImageData(out, 0, 0);
+                        resolve(canvas.toDataURL('image/png'));
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                img.onerror = () => reject(new Error('Image load failed'));
+                img.src = imageUrl;
+            });
+        }
+
+        function normalizeSvgForTracing(rawSvgText) {
+            let cleaned = rawSvgText
+                .replace(/```(?:svg|xml|html)?/gi, '')
+                .replace(/```/g, '')
+                .trim();
+            const match = cleaned.match(/<svg[\s\S]*?<\/svg>/i);
+            if (!match) return null;
+            let svg = match[0];
+            if (!svg.includes('xmlns=')) {
+                svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+            }
+            if (!svg.includes('viewBox=')) {
+                svg = svg.replace('<svg', '<svg viewBox="0 0 512 512"');
+            }
+            // Strip any solid dark fills while keeping crisp dark outlines
+            svg = svg.replace(/fill="(?!none|white|#fff|#ffffff)[^"]*"/gi, 'fill="none"');
+            svg = svg.replace(/stroke="[^"]*"/gi, 'stroke="#111827"');
+            return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        }
+
+        function App() {
+            const canvasRef = useRef(null);
+            const previewCanvasRef = useRef(null);
+            const contextRef = useRef(null);
+            const stageRef = useRef(null);
+
+            // Drawing States
+            const [tool, setTool] = useState('brush'); // pencil, brush, spray, eraser, bucket, dropper, text, line, rect, rectFilled, circle, circleFilled
+            const [primaryColor, setPrimaryColor] = useState('#000000');
+            const [secondaryColor, setSecondaryColor] = useState('#ffffff');
+            const [brushSize, setBrushSize] = useState(4);
+            const [isDrawing, setIsDrawing] = useState(false);
+            const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+            const [cursorCoords, setCursorCoords] = useState({ x: 0, y: 0 });
+            const [canvasSize] = useState({ width: 800, height: 560 });
+
+            // Inline Text Tool Overlay State
+            const [textInputPos, setTextInputPos] = useState(null); // { x, y }
+            const [textDraft, setTextDraft] = useState('');
+
+            // Undo / Redo Stacks (ImageData)
+            const [undoStack, setUndoStack] = useState([]);
+            const [redoStack, setRedoStack] = useState([]);
+
+            // Stencil & Search Gallery States
+            const [stencil, setStencil] = useState(null); // { url, name, sourceType }
+            const [stencilOpacity, setStencilOpacity] = useState(0.22);
+            const [stencilScale, setStencilScale] = useState(1.0);
+            const [stencilOffset, setStencilOffset] = useState({ x: 0, y: 0 });
+            const [stencilFlipX, setStencilFlipX] = useState(false);
+            const [dragStencilMode, setDragStencilMode] = useState(false);
+            const [isDraggingStencil, setIsDraggingStencil] = useState(false);
+            const dragStartRef = useRef({ x: 0, y: 0, origX: 0, origY: 0 });
+
+            // Sidebar & Dual-Engine AI / Web Stencil Generator States
+            const [sidebarOpen, setSidebarOpen] = useState(true);
+            const [userGeminiKey, setUserGeminiKey] = useState(() => localStorage.getItem('ai_paint_gemini_key') || '');
+            const [keyInput, setKeyInput] = useState(() => localStorage.getItem('ai_paint_gemini_key') || '');
+            const [showKeyBox, setShowKeyBox] = useState(false);
+
+            const [aiPrompt, setAiPrompt] = useState('');
+            const [isGenerating, setIsGenerating] = useState(false);
+            const [statusText, setStatusText] = useState('');
+            const [searchResults, setSearchResults] = useState([]); // Array of { id, url, title, badge }
+            const [lastSearchQuery, setLastSearchQuery] = useState('');
+            const [menuAlert, setMenuAlert] = useState('');
+
+            // Initialize main canvas with crisp white background
+            useEffect(() => {
+                const canvas = canvasRef.current;
+                canvas.width = canvasSize.width;
+                canvas.height = canvasSize.height;
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                contextRef.current = ctx;
+
+                const previewCanvas = previewCanvasRef.current;
+                previewCanvas.width = canvasSize.width;
+                previewCanvas.height = canvasSize.height;
+
+                const initialData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                setUndoStack([initialData]);
+            }, [canvasSize]);
+
+            // Keyboard shortcuts (Ctrl+Z, Ctrl+Y)
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (textInputPos) return;
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                        e.preventDefault();
+                        if (e.shiftKey) handleRedo();
+                        else handleUndo();
+                    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                        e.preventDefault();
+                        handleRedo();
+                    }
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            });
+
+            const saveSnapshot = () => {
+                const canvas = canvasRef.current;
+                const ctx = contextRef.current;
+                if (!canvas || !ctx) return;
+                const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                setUndoStack(prev => {
+                    const next = [...prev, snapshot];
+                    return next.length > 25 ? next.slice(next.length - 25) : next;
+                });
+                setRedoStack([]);
+            };
+
+            const handleUndo = () => {
+                if (undoStack.length <= 1) return;
+                const newUndo = [...undoStack];
+                const current = newUndo.pop();
+                const previous = newUndo[newUndo.length - 1];
+                setRedoStack(prev => [...prev, current]);
+                setUndoStack(newUndo);
+                contextRef.current.putImageData(previous, 0, 0);
+            };
+
+            const handleRedo = () => {
+                if (redoStack.length === 0) return;
+                const newRedo = [...redoStack];
+                const nextState = newRedo.pop();
+                setUndoStack(prev => [...prev, nextState]);
+                setRedoStack(newRedo);
+                contextRef.current.putImageData(nextState, 0, 0);
+            };
+
+            const clearCanvas = () => {
+                const canvas = canvasRef.current;
+                const ctx = contextRef.current;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                setTextInputPos(null);
+                saveSnapshot();
+            };
+
+            const saveAsPng = () => {
+                // Exports ONLY the drawing canvas on a clean white background, without the stencil!
+                const canvas = canvasRef.current;
+                const link = document.createElement('a');
+                link.download = `ai-paint-artwork-${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            };
+
+            const getCanvasCoords = (e) => {
+                const canvas = canvasRef.current;
+                const rect = canvas.getBoundingClientRect();
+                let clientX = e.clientX;
+                let clientY = e.clientY;
+                if (e.touches && e.touches.length > 0) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                }
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                return {
+                    x: Math.floor((clientX - rect.left) * scaleX),
+                    y: Math.floor((clientY - rect.top) * scaleY)
+                };
+            };
+
+            // Scanline Flood Fill Bucket Algorithm
+            const floodFill = (startX, startY, fillHex) => {
+                const canvas = canvasRef.current;
+                const ctx = contextRef.current;
+                const width = canvas.width;
+                const height = canvas.height;
+                if (startX < 0 || startX >= width || startY < 0 || startY >= height) return;
+
+                const imgData = ctx.getImageData(0, 0, width, height);
+                const data = imgData.data;
+
+                const rFill = parseInt(fillHex.slice(1, 3), 16);
+                const gFill = parseInt(fillHex.slice(3, 5), 16);
+                const bFill = parseInt(fillHex.slice(5, 7), 16);
+
+                const startIdx = (startY * width + startX) * 4;
+                const rTarget = data[startIdx];
+                const gTarget = data[startIdx + 1];
+                const bTarget = data[startIdx + 2];
+
+                if (rTarget === rFill && gTarget === gFill && bTarget === bFill) return;
+
+                const tolerance = 32;
+                const matches = (idx) =>
+                    Math.abs(data[idx] - rTarget) <= tolerance &&
+                    Math.abs(data[idx + 1] - gTarget) <= tolerance &&
+                    Math.abs(data[idx + 2] - bTarget) <= tolerance;
+
+                const visited = new Uint8Array(width * height);
+                const stack = [startX, startY];
+
+                while (stack.length > 0) {
+                    const y = stack.pop();
+                    let x = stack.pop();
+                    while (x > 0 && matches((y * width + (x - 1)) * 4)) {
+                        x--;
+                    }
+                    let spanAbove = false;
+                    let spanBelow = false;
+
+                    while (x < width && matches((y * width + x) * 4)) {
+                        const pos = y * width + x;
+                        if (visited[pos]) {
+                            x++;
+                            continue;
+                        }
+                        visited[pos] = 1;
+                        const idx = pos * 4;
+                        data[idx] = rFill;
+                        data[idx + 1] = gFill;
+                        data[idx + 2] = bFill;
+                        data[idx + 3] = 255;
+
+                        if (y > 0) {
+                            const aboveMatches = !visited[(y - 1) * width + x] && matches(((y - 1) * width + x) * 4);
+                            if (!spanAbove && aboveMatches) {
+                                stack.push(x, y - 1);
+                                spanAbove = true;
+                            } else if (spanAbove && !aboveMatches) {
+                                spanAbove = false;
+                            }
+                        }
+
+                        if (y < height - 1) {
+                            const belowMatches = !visited[(y + 1) * width + x] && matches(((y + 1) * width + x) * 4);
+                            if (!spanBelow && belowMatches) {
+                                stack.push(x, y + 1);
+                                spanBelow = true;
+                            } else if (spanBelow && !belowMatches) {
+                                spanBelow = false;
+                            }
+                        }
+                        x++;
+                    }
+                }
+
+                ctx.putImageData(imgData, 0, 0);
+            };
+
+            const pickColor = (x, y) => {
+                const canvas = canvasRef.current;
+                if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) return;
+                const pixel = contextRef.current.getImageData(x, y, 1, 1).data;
+                const hex = '#' + [pixel[0], pixel[1], pixel[2]]
+                    .map(v => v.toString(16).padStart(2, '0'))
+                    .join('');
+                setPrimaryColor(hex);
+                setTool('brush');
+            };
+
+            const sprayAt = (x, y, colorHex, size) => {
+                const ctx = contextRef.current;
+                ctx.fillStyle = colorHex;
+                const radius = Math.max(6, size * 1.8);
+                const density = Math.floor(radius * 2.5);
+                for (let i = 0; i < density; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = Math.random() * radius;
+                    const sx = x + Math.cos(angle) * dist;
+                    const sy = y + Math.sin(angle) * dist;
+                    ctx.fillRect(sx, sy, 1.5, 1.5);
+                }
+            };
+
+            const commitTextToCanvas = () => {
+                if (textInputPos && textDraft.trim()) {
+                    const ctx = contextRef.current;
+                    const fontSize = Math.max(16, brushSize * 3 + 12);
+                    ctx.fillStyle = primaryColor;
+                    ctx.font = `bold ${fontSize}px 'Tahoma', 'Segoe UI', sans-serif`;
+                    ctx.textBaseline = 'top';
+                    ctx.fillText(textDraft, textInputPos.x, textInputPos.y);
+                    saveSnapshot();
+                }
+                setTextInputPos(null);
+                setTextDraft('');
+            };
+
+            const drawShapeOnContext = (ctx, shapeTool, x1, y1, x2, y2, strokeCol, fillCol, size) => {
+                ctx.strokeStyle = strokeCol;
+                ctx.fillStyle = fillCol;
+                ctx.lineWidth = size;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+
+                if (shapeTool === 'line') {
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                } else if (shapeTool === 'rect' || shapeTool === 'rectFilled') {
+                    const rx = Math.min(x1, x2);
+                    const ry = Math.min(y1, y2);
+                    const rw = Math.abs(x2 - x1);
+                    const rh = Math.abs(y2 - y1);
+                    if (shapeTool === 'rectFilled') {
+                        ctx.fillRect(rx, ry, rw, rh);
+                    }
+                    ctx.strokeRect(rx, ry, rw, rh);
+                } else if (shapeTool === 'circle' || shapeTool === 'circleFilled') {
+                    const cx = (x1 + x2) / 2;
+                    const cy = (y1 + y2) / 2;
+                    const rx = Math.abs(x2 - x1) / 2;
+                    const ry = Math.abs(y2 - y1) / 2;
+                    ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+                    if (shapeTool === 'circleFilled') {
+                        ctx.fill();
+                    }
+                    ctx.stroke();
+                }
+            };
+
+            const handlePointerDown = (e) => {
+                if (e.cancelable) e.preventDefault();
+                const { x, y } = getCanvasCoords(e);
+                setCursorCoords({ x, y });
+
+                if (textInputPos) {
+                    commitTextToCanvas();
+                    return;
+                }
+
+                if (tool === 'text') {
+                    setTextInputPos({ x, y });
+                    setTextDraft('');
+                    return;
+                }
+                if (tool === 'bucket') {
+                    floodFill(x, y, primaryColor);
+                    saveSnapshot();
+                    return;
+                }
+                if (tool === 'dropper') {
+                    pickColor(x, y);
+                    return;
+                }
+
+                setIsDrawing(true);
+                setStartPos({ x, y });
+
+                const ctx = contextRef.current;
+                if (tool === 'pencil' || tool === 'brush' || tool === 'eraser') {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineWidth = tool === 'pencil' ? 1.5 : brushSize;
+                    ctx.strokeStyle = tool === 'eraser' ? secondaryColor : primaryColor;
+                    ctx.lineTo(x + 0.1, y + 0.1);
+                    ctx.stroke();
+                } else if (tool === 'spray') {
+                    sprayAt(x, y, primaryColor, brushSize);
+                }
+            };
+
+            const handlePointerMove = (e) => {
+                const { x, y } = getCanvasCoords(e);
+                setCursorCoords({ x, y });
+                if (!isDrawing) return;
+                if (e.cancelable) e.preventDefault();
+
+                const ctx = contextRef.current;
+                if (tool === 'pencil' || tool === 'brush' || tool === 'eraser') {
+                    ctx.lineWidth = tool === 'pencil' ? 1.5 : brushSize;
+                    ctx.strokeStyle = tool === 'eraser' ? secondaryColor : primaryColor;
+                    ctx.lineTo(x, y);
+                    ctx.stroke();
+                } else if (tool === 'spray') {
+                    sprayAt(x, y, primaryColor, brushSize);
+                } else if (['line', 'rect', 'rectFilled', 'circle', 'circleFilled'].includes(tool)) {
+                    const pCanvas = previewCanvasRef.current;
+                    const pCtx = pCanvas.getContext('2d');
+                    pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+                    drawShapeOnContext(pCtx, tool, startPos.x, startPos.y, x, y, primaryColor, secondaryColor, brushSize);
+                }
+            };
+
+            const handlePointerUp = () => {
+                if (!isDrawing) return;
+                setIsDrawing(false);
+                const { x, y } = cursorCoords;
+
+                if (['line', 'rect', 'rectFilled', 'circle', 'circleFilled'].includes(tool)) {
+                    const pCanvas = previewCanvasRef.current;
+                    const pCtx = pCanvas.getContext('2d');
+                    pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+                    drawShapeOnContext(contextRef.current, tool, startPos.x, startPos.y, x, y, primaryColor, secondaryColor, brushSize);
+                } else {
+                    contextRef.current.closePath();
+                }
+                saveSnapshot();
+            };
+
+            // Drag-to-Position Handlers when Drag Stencil Mode is active
+            const handleStencilDragStart = (e) => {
+                if (!dragStencilMode || !stencil) return;
+                e.preventDefault();
+                const pt = e.touches ? e.touches[0] : e;
+                setIsDraggingStencil(true);
+                dragStartRef.current = {
+                    x: pt.clientX,
+                    y: pt.clientY,
+                    origX: stencilOffset.x,
+                    origY: stencilOffset.y
+                };
+            };
+
+            const handleStencilDragMove = (e) => {
+                if (!isDraggingStencil) return;
+                const pt = e.touches ? e.touches[0] : e;
+                const dx = pt.clientX - dragStartRef.current.x;
+                const dy = pt.clientY - dragStartRef.current.y;
+                setStencilOffset({
+                    x: dragStartRef.current.origX + dx,
+                    y: dragStartRef.current.origY + dy
+                });
+            };
+
+            const handleStencilDragEnd = () => {
+                if (isDraggingStencil) setIsDraggingStencil(false);
+            };
+
+            const applyStencil = (url, name, sourceType) => {
+                setStencil({ url, name, sourceType });
+                setStencilOpacity(0.22);
+                setStencilScale(1.0);
+                setStencilOffset({ x: 0, y: 0 });
+                setStencilFlipX(false);
+                setDragStencilMode(false);
+            };
+
+            const handleSaveApiKey = () => {
+                const trimmed = keyInput.trim();
+                setUserGeminiKey(trimmed);
+                if (trimmed) {
+                    localStorage.setItem('ai_paint_gemini_key', trimmed);
+                } else {
+                    localStorage.removeItem('ai_paint_gemini_key');
+                }
+                setShowKeyBox(false);
+                setStatusText(trimmed ? 'Gemini API key saved!' : 'Gemini API key cleared.');
+            };
+
+            // =========================================================================
+            // DUAL-ENGINE AI & WEB STENCIL GENERATOR (ZERO HARDCODED FALLBACKS)
+            // =========================================================================
+
+            // ENGINE A-1: Gemini Vector SVG Artist
+            const fetchGeminiVectorStencil = async (query, activeKey) => {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${activeKey}`;
+                const systemPrompt = `You are a master coloring-book vector artist. When given a subject, create a rich, expressive, multi-part <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"> line-art illustration specifically depicting that exact subject so a person can trace over it.
+Strict rules:
+1. Output ONLY raw valid <svg ...>...</svg> markup with NO markdown fences or commentary.
+2. Draw clean, recognizable, charming outlines using stroke="#111827" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" and fill="none" (or fill="#ffffff" for overlapping shapes).
+3. Center the drawing nicely inside viewBox="0 0 512 512" between coordinates 50 and 462, with clear proportions and distinct details.`;
+
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        systemInstruction: { parts: [{ text: systemPrompt }] },
+                        contents: [{ parts: [{ text: `Draw a detailed coloring-book line-art SVG stencil of: ${query}` }] }]
+                    })
+                });
+                if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+                const data = await res.json();
+                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const svgDataUrl = normalizeSvgForTracing(rawText);
+                if (!svgDataUrl) throw new Error('Invalid SVG from Gemini');
+                return {
+                    id: `gemini-svg-${Date.now()}`,
+                    url: svgDataUrl,
+                    title: query,
+                    badge: 'Gemini AI Vector'
+                };
+            };
+
+            // ENGINE A-2: Gemini Raster Coloring Book Image -> High-Contrast Tracing Outline
+            const fetchGeminiRasterStencil = async (query, activeKey) => {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${activeKey}`;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            role: 'user',
+                            parts: [{
+                                text: `Clean black-and-white coloring book line art outline on a pure white background, bold crisp black outlines only, no gray shading, easy to trace drawing of: ${query}`
+                            }]
+                        }],
+                        generationConfig: {
+                            responseModalities: ['IMAGE']
+                        }
+                    })
+                });
+                if (!res.ok) throw new Error(`Gemini Image HTTP ${res.status}`);
+                const data = await res.json();
+                const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                if (!part?.inlineData?.data) throw new Error('No raster image returned');
+                const rawUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
+                const processedUrl = await convertImageToPencilOutline(rawUrl, 'threshold');
+                return {
+                    id: `gemini-img-${Date.now()}`,
+                    url: processedUrl,
+                    title: query,
+                    badge: 'Gemini AI Art'
+                };
+            };
+
+            // ENGINE B-1: Free Zero-Key Iconify Vector Line-Art Search
+            const fetchIconifyVectorStencils = async (query) => {
+                const searchUrl = `https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=10`;
+                const res = await fetch(searchUrl);
+                if (!res.ok) return [];
+                const data = await res.json();
+                const icons = Array.isArray(data?.icons) ? data.icons.slice(0, 6) : [];
+
+                const results = await Promise.all(
+                    icons.map(async (iconId, idx) => {
+                        try {
+                            const [prefix, name] = iconId.split(':');
+                            if (!prefix || !name) return null;
+                            const svgRes = await fetch(`https://api.iconify.design/${prefix}/${name}.svg?width=420&height=420`);
+                            if (!svgRes.ok) return null;
+                            let svgText = await svgRes.text();
+                            // Convert solid icon fills into crisp tracing outlines
+                            svgText = svgText
+                                .replace(/fill="currentColor"/gi, 'fill="none" stroke="#111827" stroke-width="1.3"')
+                                .replace(/fill="(?!none|white|#fff|#ffffff)[^"]*"/gi, 'fill="none" stroke="#111827" stroke-width="1.3"')
+                                .replace(/stroke="currentColor"/gi, 'stroke="#111827"');
+                            if (!svgText.includes('stroke=')) {
+                                svgText = svgText.replace('<svg', '<svg fill="none" stroke="#111827" stroke-width="1.3"');
+                            }
+                            return {
+                                id: `iconify-${iconId}-${idx}`,
+                                url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`,
+                                title: name.replace(/[-_]/g, ' '),
+                                badge: 'Vector Outline'
+                            };
+                        } catch {
+                            return null;
+                        }
+                    })
+                );
+                return results.filter(Boolean);
+            };
+
+            // ENGINE B-2: Free Zero-Key Wikimedia Commons Search + Sobel Edge-Detection Sketch Filter
+            const fetchWikimediaSketches = async (query) => {
+                const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=512&format=json&origin=*`;
+                const res = await fetch(apiUrl);
+                if (!res.ok) return [];
+                const data = await res.json();
+                const pages = Object.values(data?.query?.pages || {});
+
+                const candidateUrls = pages
+                    .map(p => {
+                        const info = p?.imageinfo?.[0];
+                        return {
+                            url: info?.thumburl || info?.url || '',
+                            title: (p?.title || query).replace(/^File:/i, '').replace(/\.[^.]+$/, '')
+                        };
+                    })
+                    .filter(item => /\.(png|jpg|jpeg|svg|webp)(\?.*)?$/i.test(item.url))
+                    .slice(0, 4);
+
+                const sketches = await Promise.all(
+                    candidateUrls.map(async (item, idx) => {
+                        try {
+                            const sketchedDataUrl = await convertImageToPencilOutline(item.url, 'sobel');
+                            return {
+                                id: `wiki-sketch-${idx}-${Date.now()}`,
+                                url: sketchedDataUrl,
+                                title: item.title.slice(0, 28),
+                                badge: 'Web Sketch'
+                            };
+                        } catch {
+                            return null;
+                        }
+                    })
+                );
+                return sketches.filter(Boolean);
+            };
+
+            const generateStencilsForQuery = async (customQuery) => {
+                const query = (typeof customQuery === 'string' ? customQuery : aiPrompt).trim();
+                if (!query) return;
+                if (typeof customQuery === 'string') setAiPrompt(customQuery);
+
+                setIsGenerating(true);
+                setLastSearchQuery(query);
+                setSearchResults([]);
+
+                const activeKey = userGeminiKey.trim() || apiKey;
+                let geminiErrorStatus = null;
+                let accumulated = [];
+
+                if (userGeminiKey.trim()) {
+                    setStatusText(`Asking Gemini AI to draw "${query}"...`);
+                } else {
+                    setStatusText(`Searching & sketching "${query}"...`);
+                }
+
+                // Launch Engine A (Gemini AI) and Engine B (Free Web & Vector Search) in parallel
+                const geminiPromise = (async () => {
+                    const aiItems = [];
+                    const [vecRes, imgRes] = await Promise.allSettled([
+                        fetchGeminiVectorStencil(query, activeKey),
+                        fetchGeminiRasterStencil(query, activeKey)
+                    ]);
+                    if (imgRes.status === 'fulfilled' && imgRes.value) aiItems.push(imgRes.value);
+                    if (vecRes.status === 'fulfilled' && vecRes.value) aiItems.push(vecRes.value);
+                    if (aiItems.length === 0) {
+                        geminiErrorStatus = vecRes.reason?.message || imgRes.reason?.message || '403';
+                    }
+                    return aiItems;
+                })();
+
+                const webVectorPromise = (async () => {
+                    const [iconItems, wikiItems] = await Promise.all([
+                        fetchIconifyVectorStencils(query).catch(() => []),
+                        fetchWikimediaSketches(query).catch(() => [])
+                    ]);
+                    return [...iconItems, ...wikiItems];
+                })();
+
+                try {
+                    const [aiResults, webResults] = await Promise.all([geminiPromise, webVectorPromise]);
+                    accumulated = [...aiResults, ...webResults];
+                    setSearchResults(accumulated);
+
+                    if (accumulated.length > 0) {
+                        // Automatically load the top matching stencil onto the canvas right away
+                        applyStencil(accumulated[0].url, query, accumulated[0].badge);
+
+                        if (aiResults.length > 0) {
+                            setStatusText(`✨ Gemini AI & Web created ${accumulated.length} stencils for "${query}"!`);
+                        } else if (!userGeminiKey.trim() && geminiErrorStatus) {
+                            setStatusText(`Using Free Web & Vector Stencil Engine (add a free Gemini key above for custom AI-drawn art)`);
+                        } else {
+                            setStatusText(`Found ${accumulated.length} traceable stencils for "${query}"! Click any thumbnail below.`);
+                        }
+                    } else {
+                        setStatusText(`No matches found for "${query}". Try a simpler word like "dog", "car", or "flower".`);
+                    }
+                } finally {
+                    setIsGenerating(false);
+                }
+            };
+
+            const TOOLS = [
+                { id: 'pencil', label: 'Pencil', icon: '✏️' },
+                { id: 'brush', label: 'Brush', icon: '🖌️' },
+                { id: 'spray', label: 'Airbrush', icon: '💨' },
+                { id: 'eraser', label: 'Eraser', icon: '🧽' },
+                { id: 'bucket', label: 'Fill Bucket', icon: '🪣' },
+                { id: 'dropper', label: 'Eyedropper', icon: '💉' },
+                { id: 'text', label: 'Text Tool', icon: '🔤' },
+                { id: 'line', label: 'Line', icon: '📏' },
+                { id: 'rect', label: 'Rectangle', icon: '⬜' },
+                { id: 'rectFilled', label: 'Filled Rect', icon: '⬛' },
+                { id: 'circle', label: 'Ellipse', icon: '⭕' },
+                { id: 'circleFilled', label: 'Filled Ellipse', icon: '⚫' }
+            ];
+
+            return (
+                <div
+                    className="flex flex-col h-screen w-screen p-1 sm:p-2"
+                    onMouseMove={handleStencilDragMove}
+                    onMouseUp={handleStencilDragEnd}
+                    onTouchMove={handleStencilDragMove}
+                    onTouchEnd={handleStencilDragEnd}
+                >
+                    {/* Main Retro Window Frame */}
+                    <div className="win-outset flex flex-col flex-1 overflow-hidden">
+                        {/* Classic Windows Title Bar */}
+                        <div className="win-titlebar">
+                            <div className="flex items-center gap-2">
+                                <span className="text-base">🎨</span>
+                                <span>untitled - AI Paint & Trace</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    onClick={() => setSidebarOpen(o => !o)}
+                                    className="win-btn text-black text-xs px-2 py-0.5 font-normal"
+                                    title="Show or Hide AI Stencil Sidebar"
+                                >
+                                    {sidebarOpen ? '▶ Hide Helper' : '◀ AI Helper'}
+                                </button>
+                                <button
+                                    onClick={saveAsPng}
+                                    className="win-btn text-black text-xs px-2 py-0.5 font-normal"
+                                    title="Save Clean Artwork as PNG (Without Stencil)"
+                                >
+                                    💾 Save Drawing (.PNG)
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Classic Top Menu Bar */}
+                        <div className="bg-[#c0c0c0] border-b border-[#808080] px-2 py-0.5 flex items-center justify-between text-xs text-black">
+                            <div className="flex items-center gap-3 sm:gap-4">
+                                <button onClick={clearCanvas} className="hover:bg-[#000080] hover:text-white px-1.5 py-0.5">
+                                    <u>F</u>ile (New)
+                                </button>
+                                <button onClick={handleUndo} className="hover:bg-[#000080] hover:text-white px-1.5 py-0.5">
+                                    <u>E</u>dit (Undo)
+                                </button>
+                                <button
+                                    onClick={() => stencil && setStencilOpacity(o => (o > 0.16 ? 0.14 : 0.45))}
+                                    className="hover:bg-[#000080] hover:text-white px-1.5 py-0.5"
+                                >
+                                    <u>V</u>iew (Stencil)
+                                </button>
+                                <button onClick={saveAsPng} className="hover:bg-[#000080] hover:text-white px-1.5 py-0.5">
+                                    <u>I</u>mage (Save PNG)
+                                </button>
+                                <button
+                                    onClick={() => setMenuAlert('Type anything you want to draw in the AI & Web Stencil Helper on the right, pick a thumbnail, trace the faint lines, and click "✓ Done Tracing"!')}
+                                    className="hover:bg-[#000080] hover:text-white px-1.5 py-0.5"
+                                >
+                                    <u>H</u>elp
+                                </button>
+                            </div>
+                            {menuAlert && (
+                                <div className="flex items-center gap-2 bg-[#ffffe1] border border-black px-2 py-0.5 text-[11px]">
+                                    <span>{menuAlert}</span>
+                                    <button onClick={() => setMenuAlert('')} className="font-bold text-red-700">✕</button>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Middle Workspace: Left Tool Palette + Center Canvas + Collapsible Right AI Stencil Helper */}
+                        <div className="flex flex-1 overflow-hidden">
+                            {/* Left MS Paint Tool Box */}
+                            <div className="w-[74px] sm:w-[86px] bg-[#c0c0c0] border-r-2 border-[#808080] p-1.5 flex flex-col justify-between overflow-y-auto shrink-0">
+                                <div>
+                                    <div className="grid grid-cols-2 gap-1 mb-2">
+                                        {TOOLS.map((t) => (
+                                            <button
+                                                key={t.id}
+                                                onClick={() => {
+                                                    if (textInputPos) commitTextToCanvas();
+                                                    setTool(t.id);
+                                                }}
+                                                title={t.label}
+                                                className={`h-8 flex items-center justify-center text-sm ${tool === t.id ? 'win-btn-active' : 'win-btn'}`}
+                                            >
+                                                {t.icon}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {/* Brush / Stroke Size Selector (1px to 24px) */}
+                                    <div className="win-inset-gray p-1 mb-2">
+                                        <div className="text-[10px] text-center text-gray-800 mb-1 font-bold">
+                                            Size ({brushSize}px)
+                                        </div>
+                                        <div className="flex flex-col gap-1">
+                                            {[1, 4, 8, 14, 24].map((sz) => (
+                                                <button
+                                                    key={sz}
+                                                    onClick={() => setBrushSize(sz)}
+                                                    className={`h-5 flex items-center justify-center px-1 ${brushSize === sz ? 'bg-[#000080]' : 'hover:bg-[#d4d0c8]'}`}
+                                                    title={`${sz}px`}
+                                                >
+                                                    <div
+                                                        style={{
+                                                            height: `${Math.min(13, Math.max(1.5, sz * 0.6))}px`,
+                                                            width: '100%',
+                                                            backgroundColor: brushSize === sz ? '#ffffff' : '#000000',
+                                                            borderRadius: '99px'
+                                                        }}
+                                                    />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Undo / Redo / Clear Actions */}
+                                <div className="flex flex-col gap-1">
+                                    <button
+                                        onClick={handleUndo}
+                                        disabled={undoStack.length <= 1}
+                                        className="win-btn py-1 text-[11px] font-bold text-black"
+                                        title="Undo (Ctrl+Z)"
+                                    >
+                                        ↩ Undo
+                                    </button>
+                                    <button
+                                        onClick={handleRedo}
+                                        disabled={redoStack.length === 0}
+                                        className="win-btn py-1 text-[11px] font-bold text-black"
+                                        title="Redo (Ctrl+Y)"
+                                    >
+                                        ↪ Redo
+                                    </button>
+                                    <button
+                                        onClick={clearCanvas}
+                                        className="win-btn py-1 text-[11px] font-bold text-red-800"
+                                        title="Clear Canvas"
+                                    >
+                                        🗑️ Clear
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Center Drawing Area */}
+                            <div className="flex-1 flex flex-col overflow-hidden">
+                                {/* Floating Stencil Control Bar (Visible when tracing) */}
+                                {stencil && (
+                                    <div className="bg-[#ffffe1] border-b-2 border-[#808080] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs z-20 shadow-sm">
+                                        <div className="flex items-center gap-2 font-bold text-blue-900">
+                                            <span>✨ Tracing: "{stencil.name}"</span>
+                                            <span className="bg-blue-100 border border-blue-400 text-blue-800 px-1.5 py-0.5 text-[10px] rounded">
+                                                {stencil.sourceType}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2.5">
+                                            {/* Faintness / Opacity Slider (5% to 85%, default 22%) */}
+                                            <label className="flex items-center gap-1 text-black">
+                                                <span>Faintness:</span>
+                                                <input
+                                                    type="range"
+                                                    min="0.05"
+                                                    max="0.85"
+                                                    step="0.01"
+                                                    value={stencilOpacity}
+                                                    onChange={(e) => setStencilOpacity(parseFloat(e.target.value))}
+                                                    className="w-20 accent-[#000080]"
+                                                />
+                                                <span className="w-8">{Math.round(stencilOpacity * 100)}%</span>
+                                            </label>
+
+                                            {/* Scale / Size Slider (30% to 180%) */}
+                                            <label className="flex items-center gap-1 text-black">
+                                                <span>Scale:</span>
+                                                <input
+                                                    type="range"
+                                                    min="0.30"
+                                                    max="1.80"
+                                                    step="0.05"
+                                                    value={stencilScale}
+                                                    onChange={(e) => setStencilScale(parseFloat(e.target.value))}
+                                                    className="w-20 accent-[#000080]"
+                                                />
+                                                <span className="w-9">{Math.round(stencilScale * 100)}%</span>
+                                            </label>
+
+                                            {/* Position Nudging + Center + Drag-to-Position + Flip */}
+                                            <div className="flex items-center gap-1">
+                                                <button onClick={() => setStencilOffset(o => ({ ...o, x: o.x - 15 }))} className="win-btn px-1.5 py-0.5" title="Nudge Left">◀</button>
+                                                <button onClick={() => setStencilOffset(o => ({ ...o, y: o.y - 15 }))} className="win-btn px-1.5 py-0.5" title="Nudge Up">▲</button>
+                                                <button onClick={() => setStencilOffset(o => ({ ...o, y: o.y + 15 }))} className="win-btn px-1.5 py-0.5" title="Nudge Down">▼</button>
+                                                <button onClick={() => setStencilOffset(o => ({ ...o, x: o.x + 15 }))} className="win-btn px-1.5 py-0.5" title="Nudge Right">▶</button>
+                                                <button onClick={() => setStencilOffset({ x: 0, y: 0 })} className="win-btn px-1.5 py-0.5 text-[11px]" title="Center Stencil">Center</button>
+                                                <button
+                                                    onClick={() => setDragStencilMode(d => !d)}
+                                                    className={`px-1.5 py-0.5 text-[11px] font-bold ${dragStencilMode ? 'win-btn-active text-blue-900' : 'win-btn text-black'}`}
+                                                    title="Toggle Drag-to-Position Stencil"
+                                                >
+                                                    ✋ Drag
+                                                </button>
+                                                <button onClick={() => setStencilFlipX(f => !f)} className="win-btn px-1.5 py-0.5 text-[11px]" title="Flip Horizontal">⇄ Flip</button>
+                                            </div>
+
+                                            {/* Prominent Green Done Tracing Button */}
+                                            <button
+                                                onClick={() => {
+                                                    setStencil(null);
+                                                    setDragStencilMode(false);
+                                                }}
+                                                className="bg-[#008000] hover:bg-[#006400] text-white font-bold px-3 py-1 border-2 border-t-[#80ff80] border-l-[#80ff80] border-r-[#003300] border-b-[#003300] shadow cursor-pointer"
+                                            >
+                                                ✓ Done Tracing
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Canvas Scrollable Container */}
+                                <div className="canvas-workspace flex-1 p-3 sm:p-5 flex items-center justify-center">
+                                    <div
+                                        ref={stageRef}
+                                        className="drawing-stage"
+                                        style={{
+                                            width: `${canvasSize.width}px`,
+                                            height: `${canvasSize.height}px`,
+                                            maxWidth: '100%',
+                                            aspectRatio: `${canvasSize.width} / ${canvasSize.height}`
+                                        }}
+                                    >
+                                        {/* Base Drawing Canvas (User's Ink) */}
+                                        <canvas
+                                            ref={canvasRef}
+                                            className="w-full h-full block cursor-crosshair touch-none"
+                                            onMouseDown={handlePointerDown}
+                                            onMouseMove={handlePointerMove}
+                                            onMouseUp={handlePointerUp}
+                                            onMouseLeave={handlePointerUp}
+                                            onTouchStart={handlePointerDown}
+                                            onTouchMove={handlePointerMove}
+                                            onTouchEnd={handlePointerUp}
+                                        />
+
+                                        {/* Shape Preview Canvas */}
+                                        <canvas
+                                            ref={previewCanvasRef}
+                                            className="w-full h-full absolute top-0 left-0 pointer-events-none z-[4]"
+                                        />
+
+                                        {/* Inline Text Input Box when using Text Tool */}
+                                        {textInputPos && (
+                                            <input
+                                                type="text"
+                                                autoFocus
+                                                value={textDraft}
+                                                onChange={(e) => setTextDraft(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') commitTextToCanvas();
+                                                    if (e.key === 'Escape') {
+                                                        setTextInputPos(null);
+                                                        setTextDraft('');
+                                                    }
+                                                }}
+                                                placeholder="Type & press Enter..."
+                                                style={{
+                                                    left: `${(textInputPos.x / canvasSize.width) * 100}%`,
+                                                    top: `${(textInputPos.y / canvasSize.height) * 100}%`,
+                                                    color: primaryColor,
+                                                    fontSize: `${Math.max(16, brushSize * 3 + 12)}px`
+                                                }}
+                                                className="absolute z-10 bg-white/85 border border-dashed border-blue-700 px-1 font-bold focus:outline-none"
+                                            />
+                                        )}
+
+                                        {/* Faint Translucent Tracing Stencil Overlay */}
+                                        {stencil && (
+                                            <div
+                                                className="stencil-overlay"
+                                                onMouseDown={handleStencilDragStart}
+                                                onTouchStart={handleStencilDragStart}
+                                                style={{
+                                                    pointerEvents: dragStencilMode ? 'auto' : 'none',
+                                                    cursor: dragStencilMode ? 'move' : 'default'
+                                                }}
+                                            >
+                                                <img
+                                                    src={stencil.url}
+                                                    alt={stencil.name}
+                                                    draggable={false}
+                                                    style={{
+                                                        opacity: stencilOpacity,
+                                                        transform: `translate(${stencilOffset.x}px, ${stencilOffset.y}px) scale(${stencilFlipX ? -stencilScale : stencilScale}, ${stencilScale})`
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Collapsible Right Sidebar: AI & Web Stencil Helper + Starter Stencils */}
+                            {sidebarOpen && (
+                                <div className="w-72 sm:w-80 bg-[#c0c0c0] border-l-2 border-[#808080] p-2 flex flex-col gap-2 overflow-y-auto shrink-0">
+                                    {/* AI & Web Stencil Generator Box */}
+                                    <div className="win-outset p-2">
+                                        <div className="bg-[#000080] text-white text-xs font-bold px-2 py-1 mb-2 flex items-center justify-between">
+                                            <div className="flex items-center gap-1.5">
+                                                <span>🤖</span>
+                                                <span>AI & Web Stencil Helper</span>
+                                            </div>
+                                            <button
+                                                onClick={() => setShowKeyBox(s => !s)}
+                                                className="bg-[#c0c0c0] text-black px-1.5 py-0.2 text-[10px] border border-white font-bold"
+                                                title="Configure Optional Free Gemini API Key"
+                                            >
+                                                🔑 {userGeminiKey ? 'Key Set' : 'API Key'}
+                                            </button>
+                                        </div>
+
+                                        {/* Optional User-Provided Free Gemini API Key Drawer */}
+                                        {showKeyBox && (
+                                            <div className="bg-[#ffffe1] border border-[#808080] p-1.5 mb-2 text-[11px] text-black">
+                                                <div className="font-bold mb-0.5">🔑 Gemini API Key (Free)</div>
+                                                <p className="text-[10px] text-gray-700 mb-1 leading-tight">
+                                                    Get a free key in seconds at <span className="underline font-semibold">aistudio.google.com/apikey</span> — or search right away using our free built-in Web & Vector Stencil Engine!
+                                                </p>
+                                                <input
+                                                    type="password"
+                                                    value={keyInput}
+                                                    onChange={(e) => setKeyInput(e.target.value)}
+                                                    placeholder="Paste AIza... key here"
+                                                    className="win-inset w-full px-1.5 py-0.5 text-xs mb-1"
+                                                />
+                                                <div className="flex gap-1">
+                                                    <button onClick={handleSaveApiKey} className="win-btn flex-1 py-0.5 font-bold">
+                                                        Save Key
+                                                    </button>
+                                                    <button
+                                                        onClick={() => {
+                                                            setKeyInput('');
+                                                            setUserGeminiKey('');
+                                                            localStorage.removeItem('ai_paint_gemini_key');
+                                                            setShowKeyBox(false);
+                                                        }}
+                                                        className="win-btn px-2 py-0.5 text-red-800"
+                                                    >
+                                                        Clear
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <label className="block text-xs text-black font-bold mb-1">
+                                            Type anything you want to draw:
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={aiPrompt}
+                                            onChange={(e) => setAiPrompt(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && generateStencilsForQuery()}
+                                            placeholder="e.g. shark, skateboard, castle, owl..."
+                                            disabled={isGenerating}
+                                            className="win-inset w-full px-2 py-1 text-xs text-black mb-2 focus:outline-none"
+                                        />
+
+                                        <button
+                                            onClick={() => generateStencilsForQuery()}
+                                            disabled={isGenerating || !aiPrompt.trim()}
+                                            className="win-btn w-full py-1.5 text-xs font-bold text-black flex items-center justify-center gap-1.5"
+                                        >
+                                            {isGenerating ? (
+                                                <>
+                                                    <span className="inline-block animate-spin">⏳</span>
+                                                    <span>Creating Stencils...</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <span>✨</span>
+                                                    <span>Generate Stencil to Trace</span>
+                                                </>
+                                            )}
+                                        </button>
+
+                                        {statusText && (
+                                            <div className="mt-1.5 bg-[#ffffe1] border border-[#808080] px-2 py-1 text-[11px] text-black leading-snug">
+                                                {statusText}
+                                            </div>
+                                        )}
+
+                                        {/* Clickable Thumbnail Preview Grid for User's Search Query */}
+                                        {searchResults.length > 0 && (
+                                            <div className="mt-2">
+                                                <div className="text-[11px] font-bold text-blue-950 mb-1 flex items-center justify-between">
+                                                    <span>Results for "{lastSearchQuery}":</span>
+                                                    <span className="text-[10px] font-normal text-gray-700">Click to trace</span>
+                                                </div>
+                                                <div className="grid grid-cols-3 gap-1 max-h-44 overflow-y-auto p-1 win-inset-gray">
+                                                    {searchResults.map((res) => (
+                                                        <button
+                                                            key={res.id}
+                                                            onClick={() => applyStencil(res.url, lastSearchQuery, res.badge)}
+                                                            className={`win-btn p-1 flex flex-col items-center justify-between ${stencil?.url === res.url ? 'win-btn-active' : ''}`}
+                                                            title={`${res.title} (${res.badge})`}
+                                                        >
+                                                            <div className="w-full h-12 bg-white border border-gray-400 flex items-center justify-center p-0.5 overflow-hidden">
+                                                                <img src={res.url} alt={res.title} className="max-w-full max-h-full object-contain" />
+                                                            </div>
+                                                            <span className="text-[9px] font-bold text-blue-900 truncate w-full text-center mt-0.5">
+                                                                {res.badge}
+                                                            </span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Quick Prompt Idea Chips */}
+                                        <div className="mt-2">
+                                            <div className="text-[10px] text-gray-800 mb-1">Try searching:</div>
+                                            <div className="flex flex-wrap gap-1">
+                                                {QUICK_SEARCH_IDEAS.map((idea) => (
+                                                    <button
+                                                        key={idea}
+                                                        onClick={() => generateStencilsForQuery(idea)}
+                                                        disabled={isGenerating}
+                                                        className="win-btn px-1.5 py-0.5 text-[10px] text-black"
+                                                    >
+                                                        {idea}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Starter Stencils Gallery */}
+                                    <div className="win-outset p-2 flex-1 flex flex-col min-h-[180px]">
+                                        <div className="bg-[#008080] text-white text-xs font-bold px-2 py-1 mb-2 flex items-center justify-between">
+                                            <span>📐 Starter Stencils</span>
+                                            <span className="text-[10px] font-normal">1-click trace</span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-1.5 overflow-y-auto">
+                                            {STARTER_STENCILS.map((item) => (
+                                                <button
+                                                    key={item.name}
+                                                    onClick={() => {
+                                                        applyStencil(item.url, item.name, 'Starter Stencil');
+                                                        setStatusText(`Tracing starter stencil: ${item.name}`);
+                                                    }}
+                                                    className={`win-btn p-1.5 flex flex-col items-center justify-center gap-1 ${stencil?.name === item.name ? 'win-btn-active' : ''}`}
+                                                >
+                                                    <div className="w-11 h-11 bg-white border border-[#808080] flex items-center justify-center p-1">
+                                                        <img src={item.url} alt={item.name} className="w-full h-full object-contain" />
+                                                    </div>
+                                                    <span className="text-[11px] font-bold text-black">{item.name}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Bottom Classic MS Paint Color Palette */}
+                        <div className="bg-[#c0c0c0] border-t-2 border-[#ffffff] p-1.5 flex flex-wrap items-center gap-3">
+                            {/* Active Foreground / Background Swatch Display */}
+                            <div className="win-inset-gray w-11 h-11 relative shrink-0" title="Left-click swatches to draw; Right-click to set Background/Eraser">
+                                <div
+                                    className="w-6 h-6 border border-[#404040] absolute bottom-1.5 right-1.5"
+                                    style={{ backgroundColor: secondaryColor }}
+                                    title={`Background / Eraser: ${secondaryColor}`}
+                                />
+                                <div
+                                    className="w-6 h-6 border border-[#404040] absolute top-1.5 left-1.5 shadow-sm"
+                                    style={{ backgroundColor: primaryColor }}
+                                    title={`Foreground Color: ${primaryColor}`}
+                                />
+                            </div>
+
+                            {/* 28 Classic Swatches */}
+                            <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}>
+                                {CLASSIC_COLORS.map((c) => (
+                                    <button
+                                        key={c}
+                                        onClick={() => {
+                                            setPrimaryColor(c);
+                                            if (tool === 'eraser') setTool('brush');
+                                        }}
+                                        onContextMenu={(e) => {
+                                            e.preventDefault();
+                                            setSecondaryColor(c);
+                                        }}
+                                        style={{ backgroundColor: c }}
+                                        className="w-5 h-5 border-t border-l border-[#404040] border-r border-b border-white cursor-pointer hover:scale-110 transition-transform"
+                                        title={`${c} (Left-click: Draw, Right-click: Eraser/Fill)`}
+                                    />
+                                ))}
+                            </div>
+
+                            {/* Custom Color Picker */}
+                            <div className="flex items-center gap-1.5 ml-1">
+                                <label className="win-btn px-2 py-1 text-xs text-black font-bold flex items-center gap-1 cursor-pointer">
+                                    <span>🌈 Custom:</span>
+                                    <input
+                                        type="color"
+                                        value={primaryColor}
+                                        onChange={(e) => {
+                                            setPrimaryColor(e.target.value);
+                                            if (tool === 'eraser') setTool('brush');
+                                        }}
+                                        className="w-5 h-5 border-0 p-0 bg-transparent cursor-pointer"
+                                    />
+                                </label>
+                            </div>
+                        </div>
+
+                        {/* Classic Windows Status Bar */}
+                        <div className="bg-[#c0c0c0] border-t border-[#808080] px-2 py-0.5 flex items-center justify-between text-[11px] text-black">
+                            <div className="win-inset-gray px-2 py-0.5 flex-1 mr-2 truncate">
+                                {stencil
+                                    ? `Tracing "${stencil.name}" — Use any color, erase mistakes safely, and click "✓ Done Tracing" when finished!`
+                                    : 'Type anything in the AI & Web Stencil Helper on the right to generate a traceable outline!'}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <div className="win-inset-gray px-2 py-0.5 w-24 text-center">
+                                    {cursorCoords.x}, {cursorCoords.y}px
+                                </div>
+                                <div className="win-inset-gray px-2 py-0.5 w-24 text-center">
+                                    {canvasSize.width}x{canvasSize.height}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

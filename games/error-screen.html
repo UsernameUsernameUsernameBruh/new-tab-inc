@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Critical System Failure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000000;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            pointer-events: none;
+        }
+        /* Classic Retro Error Window Styling */
+        .error-window {
+            position: absolute;
+            width: 300px;
+            background: #cbd3d7;
+            border: 2px solid;
+            border-color: #fff #555 #555 #fff;
+            padding: 2px;
+            font-family: "Tahoma", "Arial", sans-serif;
+            font-size: 11px;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.7);
+            z-index: 2;
+        }
+        .title-bar {
+            background: linear-gradient(90deg, #000080, #1084d0);
+            color: white;
+            padding: 3px 5px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .close-btn {
+            background: #cbd3d7;
+            border: 1px solid;
+            border-color: #fff #555 #555 #fff;
+            width: 14px;
+            height: 14px;
+            color: black;
+            text-align: center;
+            line-height: 10px;
+            font-size: 9px;
+            font-weight: bold;
+        }
+        .window-body {
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .error-icon {
+            width: 32px;
+            height: 32px;
+            background: #ff0055;
+            border-radius: 50%;
+            color: white;
+            font-size: 22px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset -2px -2px 0 #000;
+        }
+        .error-text {
+            color: #000;
+            font-weight: bold;
+        }
+        .btn-row {
+            display: flex;
+            justify-content: center;
+            padding-bottom: 10px;
+        }
+        .ok-btn {
+            background: #cbd3d7;
+            border: 1px solid;
+            border-color: #fff #555 #555 #fff;
+            padding: 4px 20px;
+            box-shadow: inset -1px -1px 0 #000;
+            font-family: inherit;
+            font-size: 11px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="glitchCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('glitchCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const errorMessages = [
+            "ERROR",
+            "Do a factory reset",
+            "You've been HACKED",
+            "ɎØɄ ₴ⱧØɄⱠĐ₦'₮ ₴ɆɆ ₮Ⱨł₴",
+            "stack_overflow_detected_core",
+            "Virus_DetectedAT:: Main_system/HardDisk"
+        ];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 1. Spawning Duplicating Error Windows
+        function spawnErrorWindow() {
+            const win = document.createElement('div');
+            win.className = 'error-window';
+            
+            // Random positioning across the screen
+            const rx = Math.random() * (window.innerWidth - 320);
+            const ry = Math.random() * (window.innerHeight - 150);
+            win.style.left = `${rx}px`;
+            win.style.top = `${ry}px`;
+
+            // Pick a random error phrase
+            const randomMsg = errorMessages[Math.floor(Math.random() * errorMessages.length)];
+
+            win.innerHTML = `
+                <div class="title-bar">
+                    <span>Critical Error</span>
+                    <div class="close-btn">✕</div>
+                </div>
+                <div class="window-body">
+                    <div class="error-icon">✕</div>
+                    <div class="error-text">${randomMsg}</div>
+                </div>
+                <div class="btn-row">
+                    <button class="ok-btn">OKkkkkkkr</button>
+                </div>
+            `;
+
+            document.body.appendChild(win);
+
+            // Doubled cap to 1440 to match the extreme 10ms spawn acceleration rate
+            const allWindows = document.querySelectorAll('.error-window');
+            if (allWindows.length > 1440) {
+                allWindows[0].remove();
+            }
+        }
+
+        // Maximum hyper-speed loop triggering every 10ms
+        setInterval(() => {
+            if (Math.random() < 300) {
+                spawnErrorWindow();
+            }
+        }, 10);
+
+        // 2. Continuous Visual Canvas Glitches
+        function drawGlitches() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (Math.random() < 0.5) {
+                const sliceY = Math.random() * canvas.height;
+                const sliceH = 10 + Math.random() * 80;
+                const shiftX = (Math.random() - 0.5) * 100;
+                
+                ctx.drawImage(
+                    canvas, 
+                    0, sliceY, canvas.width, sliceH, 
+                    shiftX, sliceY, canvas.width, sliceH
+                );
+            }
+
+            if (Math.random() < 0.7) {
+                const colors = ['#00ffff', '#ff0055', '#330066', '#ffffff'];
+                ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+                ctx.globalAlpha = 0.2;
+                ctx.fillRect(
+                    Math.random() * canvas.width, 
+                    Math.random() * canvas.height, 
+                    50 + Math.random() * 400, 
+                    2 + Math.random() * 30
+                );
+                ctx.globalAlpha = 1.0;
+            }
+
+            if (Math.random() < 0.2) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, Math.random() * canvas.height, canvas.width, Math.random() * 8);
+            }
+
+            requestAnimationFrame(drawGlitches);
+        }
+
+        requestAnimationFrame(drawGlitches);
+    </script>
+</body>
+</html>

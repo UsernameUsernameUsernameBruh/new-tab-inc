@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Just One More Round!</title>
+<style>
+:root{--ink:#26372b;--cream:#fff8e8;--leaf:#527c4c;--line:#d9dfc9}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#dce9d0,#f3f0df 240px);color:var(--ink);font:16px system-ui,Segoe UI,sans-serif}
+main{max-width:980px;margin:auto;padding:12px;background:radial-gradient(ellipse at 15% 0%,#f8f4d9 0,transparent 42%)}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:clamp(22px,4vw,34px);margin:0;letter-spacing:-.7px}.sub{color:#5f715e;font-size:13px}
+button,select,input{font:inherit}button{border:2px solid #71875c;background:#f8f3df;color:#26372b;border-radius:12px;padding:8px 12px;font-weight:700;cursor:pointer;box-shadow:0 2px 0 #71875c22}button:hover{background:#e6efd9}button.primary{background:#527c4c;color:white}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d88b48;outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:12px;align-items:start}
+.gamewrap{background:#e8dfc5;border:3px solid #b8c49e;border-radius:18px;padding:7px;min-width:0;box-shadow:0 8px 0 #71845a22}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:8px;image-rendering:pixelated;background:#b8d89a}
+.panel{background:#f8f3df;border:2px solid #c4cda9;border-radius:18px;padding:12px;box-shadow:0 8px 0 #71845a16}.panel h2{font-size:17px;margin:0 0 8px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.players{display:grid;gap:6px}.player{padding:7px 8px;border-radius:8px;background:#edf0df;font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:6px}.player.it{background:#ffe1e9;border:2px solid #e14d78}.small{font-size:12px;color:#647361;line-height:1.4}.status{margin:8px 0;padding:8px;border-radius:8px;background:#edf0df;font-weight:700;font-size:13px}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}.controls div{background:#f2f1e4;border-radius:7px;padding:6px;font-size:12px}.overlay{position:fixed;inset:0;background:#26372b99;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}.dialog{background:var(--cream);border:3px solid #66865c;border-radius:16px;padding:18px;width:min(440px,100%);max-height:90vh;overflow:auto}.dialog h2{margin:0 0 12px}.field{display:grid;gap:5px;margin:11px 0}.field label{font-weight:700;font-size:14px}.field select,.field input[type=number]{width:100%;padding:9px;border:1px solid #a8b69b;border-radius:8px;background:white}.check{display:flex;align-items:center;gap:8px;margin:9px 0}.check input{width:18px;height:18px}.foot{display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap}.mobile{display:none}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.panel{display:grid;grid-template-columns:1fr 1fr;gap:10px}.panel h2,.players,.status,.controls,.small{grid-column:1/-1}.controls{grid-template-columns:repeat(4,minmax(0,1fr))}.mobile{display:block}.top{align-items:flex-start}}
+</style>
+</head>
+<body><main>
+<header class="top"><div><h1>🌿 Just One More Round!</h1><div class="sub">A little outdoor tag game for your friend group</div></div><div class="row" style="flex:0 0 auto"><button id="settingsBtn">⚙ Settings</button><button id="startBtn" class="primary">▶ Start game</button></div></header>
+<div class="layout"><section class="gamewrap"><canvas id="game" width="960" height="540" aria-label="Local multiplayer pixel tag game"></canvas><div class="row" style="margin-top:8px"><button id="pauseBtn">Ⅱ Pause</button><button id="resetBtn">↻ Restart round</button><span class="sub" id="mapLabel">Sunny Meadow</span></div></section>
+<aside class="panel"><h2>Who's playing?</h2><div class="players" id="playerList"></div><div class="status" id="status" aria-live="polite">Choose players, then start!</div><div><h2>Controls</h2><div class="controls"><div><b>P1</b><br>A / D · W</div><div><b>P2</b><br>← / → · ↑</div><div><b>P3</b><br>J / L · I</div><div><b>P4</b><br>F / H · T</div></div></div><p class="small">Hold a direction to walk. Double-tap it to sprint. Jump near a wall for a wall-jump. Best played together on one keyboard.</p></aside></div>
+<div class="small" style="padding:10px 4px">🌿 Pick a map, grab a friend, and run around. Local multiplayer on one keyboard.</div>
+</main>
+<div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><div class="dialog"><h2 id="settingsTitle">⚙ Game settings</h2>
+<div class="field"><label for="playerCount">Number of players</label><select id="playerCount"><option value="2">2 players</option><option value="3">3 players</option><option value="4" selected>4 players</option></select></div>
+<div class="field"><label for="mapSelect">Map</label><select id="mapSelect"><option value="meadow">Sunny Meadow</option><option value="desert">Dusty Desert</option><option value="snow">Snowy Pines</option></select></div>
+<div class="field"><label for="timer">Round timer (seconds)</label><input id="timer" type="number" min="20" max="180" step="10" value="90"></div>
+<div class="field"><label for="mode">Tag mode</label><select id="mode"><option value="infection">Infection Tag</option><option value="classic">Classic Tag</option></select></div>
+<label class="check"><input id="powerups" type="checkbox" checked> Random power-ups</label>
+<div class="foot"><button id="closeSettings">Cancel</button><button id="saveSettings" class="primary">Save settings</button></div></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const maps={meadow:{name:'Sunny Meadow',sky:'#bfe3e6',ground:'#6f9c58',top:'#a8c97a',platform:'#8d6845',decor:'#4e7e49'},desert:{name:'Dusty Desert',sky:'#f3d8a0',ground:'#c89a55',top:'#e5c17b',platform:'#a97742',decor:'#66895a'},snow:{name:'Snowy Pines',sky:'#c9e0ed',ground:'#dce8e8',top:'#f7fbf5',platform:'#9eb9c5',decor:'#547b75'}};
+const colors=['#d85d56','#4f83c2','#e4a83e','#8d67b4'],hair=['#4b3329','#6e482b','#2c2928','#a85c36'],shirts=['#e7b8a4','#c4dfb1','#b7d2ee','#f1d59b'];
+const keymap=[{left:'a',right:'d',jump:'w',altJump:'w'},{left:'arrowleft',right:'arrowright',jump:'arrowup',altJump:'arrowup'},{left:'j',right:'l',jump:'i',altJump:'i'},{left:'f',right:'h',jump:'t',altJump:'t'}];
+let cfg={count:4,map:'meadow',timer:90,mode:'infection',powerups:true},players=[],keys={},lastTap={},running=false,paused=false,remaining=90,last=0,elapsed=0,items=[],roundOver=false;
+function makePlayers(){players=[];const n=cfg.count;for(let i=0;i<n;i++)players.push({id:i+1,x:100+i*105,y:390,vx:0,vy:0,w:24,h:39,ground:false,infected:cfg.mode==='infection'?i===0:false,it:cfg.mode==='classic'?i===0:false,tagFlash:0,anim:0,face:1,boost:0});}
+function platforms(){return cfg.map==='desert'?[[70,405,150,18],[285,345,130,18],[485,390,145,18],[710,320,165,18],[400,250,105,16]]:cfg.map==='snow'?[[55,400,160,18],[260,350,120,18],[450,395,150,18],[670,335,210,18],[350,265,130,16]]:[[55,405,170,18],[275,350,135,18],[480,395,140,18],[690,330,185,18],[385,260,120,16]]}
+function start(){makePlayers();remaining=cfg.timer;elapsed=0;roundOver=false;paused=false;running=true;items=[];spawnItems();$('status').textContent=cfg.mode==='infection'?'Player 1 is infected — spread it!':'Player 1 is IT — tag someone else!';$('pauseBtn').textContent='Ⅱ Pause';updateLabels()}
+function spawnItems(){if(cfg.powerups)items=[{x:210+Math.random()*520,y:280+Math.random()*100,type:Math.random()<.5?'speed':'jump'}]}
+function updateLabels(){ $('playerList').innerHTML=players.map(p=>{const marked=cfg.mode==='infection'?p.infected:p.it;return `<div class="player ${marked?'it':''}"><span>PLAYER ${p.id}</span><span>${marked?(cfg.mode==='infection'?'INFECTED':'IT'):'RUNNER'}</span></div>`}).join('');}
+function settingsOpen(){$('settingsOverlay').style.display='flex';$('playerCount').value=cfg.count;$('mapSelect').value=cfg.map;$('timer').value=cfg.timer;$('mode').value=cfg.mode;$('powerups').checked=cfg.powerups}
+$('settingsBtn').onclick=settingsOpen;$('closeSettings').onclick=()=>$('settingsOverlay').style.display='none';
+$('saveSettings').onclick=()=>{cfg.count=+$('playerCount').value;cfg.map=$('mapSelect').value;cfg.timer=Math.max(20,Math.min(180,+$('timer').value||90));cfg.mode=$('mode').value;cfg.powerups=$('powerups').checked;$('mapLabel').textContent=maps[cfg.map].name;$('settingsOverlay').style.display='none';start()};
+$('startBtn').onclick=start;$('resetBtn').onclick=start;$('pauseBtn').onclick=()=>{if(!running)return;paused=!paused;$('pauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause'};
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowleft','arrowright','arrowup',' '].includes(k))e.preventDefault();if(!keys[k]){if(k==='a'||k==='d'||k==='arrowleft'||k==='arrowright'||k==='j'||k==='l'||k==='f'||k==='h'){const now=performance.now();lastTap[k]=now-(lastTap[k]||0)<260?now:0;} }keys[k]=true});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function drawPerson(p){const x=Math.round(p.x),y=Math.round(p.y),moving=Math.abs(p.vx)>.4,step=moving?Math.sin(p.anim*1.1)*3:0,jump=p.vy<-.5; // pixel person
+// shadow
+ctx.fillStyle='#26372b35';ctx.fillRect(x-3,y+38,30,4);
+// hair/head/face
+rect(x+5,y+1,15,13,hair[(p.id-1)%4]);rect(x+4,y+5,16,11,'#f0bd91');rect(x+3,y+4,5,7,hair[(p.id-1)%4]);rect(x+16,y+8,2,2,'#29352e');rect(x+20,y+8,2,2,'#29352e');rect(x+17,y+12,4,1,'#a4544c');
+// body
+rect(x+4,y+15,17,13,shirts[(p.id-1)%4]);rect(x+2,y+17,4,10,shirts[(p.id-1)%4]);rect(x+20,y+17,4,10,shirts[(p.id-1)%4]);
+// arms swing
+if(moving){rect(x+1,y+20+step,4,8,'#f0bd91');rect(x+21,y+19-step,4,8,'#f0bd91')}else{rect(x+1,y+23,4,5,'#f0bd91');rect(x+21,y+23,4,5,'#f0bd91')}
+// pants and legs
+rect(x+5,y+28,6,6,'#40516a');rect(x+14,y+28,6,6,'#40516a');
+if(jump){rect(x+4,y+33,7,4,'#40516a');rect(x+15,y+33,7,4,'#40516a')}else{rect(x+5+step,y+33,6,4,'#40516a');rect(x+14-step,y+33,6,4,'#40516a')}
+rect(x+3+step,y+36,8,3,'#f8f2df');rect(x+14-step,y+36,8,3,'#f8f2df');
+if(cfg.mode==='infection'?p.infected:p.it){rect(x-5,y-23,34,4,'#e14d78');ctx.fillStyle='#b72f5a';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText(cfg.mode==='infection'?'INFECTED':'IT!',x+12,y-29);ctx.textAlign='start';}
+else{ctx.fillStyle='#26372b';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('P'+p.id,x+12,y-8);ctx.textAlign='start'}
+}
+function draw(){const m=maps[cfg.map];ctx.clearRect(0,0,960,540);rect(0,0,960,540,m.sky);
+// clouds
+for(let i=0;i<5;i++){let x=(i*211+35-(elapsed*4)%1050+1050)%1050;rect(x,65+(i%2)*35,50,12,'#ffffffa8');rect(x+12,55+(i%2)*35,27,12,'#ffffffa8')}
+// distant hills
+ctx.fillStyle=m.decor;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(0,330);for(let x=0;x<=960;x+=80)ctx.lineTo(x,280+Math.sin(x*.018+(cfg.map==='snow'?1:0))*32);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();ctx.globalAlpha=1;
+if(cfg.map==='desert'){for(let i=0;i<7;i++){let x=30+i*145;rect(x,360,7,35,'#62824f');rect(x-6,370,18,6,'#62824f');rect(x+2,350,6,16,'#62824f')}}else if(cfg.map==='snow'){for(let i=0;i<7;i++){let x=25+i*150;rect(x+14,260,9,95,'#765a45');rect(x,250,38,32,'#527d75');rect(x+4,228,30,31,'#527d75');rect(x+9,208,20,28,'#527d75')}}
+rect(0,445,960,95,m.ground);rect(0,445,960,8,m.top);for(let x=0;x<960;x+=26)if(cfg.map==='meadow'){rect(x,438+(x%3)*2,2,7,'#668c4d');if(x%5===0){rect(x+7,455,3,3,'#e6c76e');rect(x+9,454,2,2,'#fff4d4')}}else if(cfg.map==='snow'){rect(x,453,9,3,'#ffffff');}else{rect(x,454,12,2,'#b78348')}
+for(const [x,y,w,h] of platforms()){rect(x,y,w,h,m.platform);rect(x,y,w,4,m.top);for(let xx=x+8;xx<x+w;xx+=22)rect(xx,y+7,3,3,'#ffffff45')}
+for(const it of items){ctx.fillStyle=it.type==='speed'?'#f1b84b':'#87b9e8';ctx.beginPath();ctx.arc(it.x,it.y,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillText(it.type==='speed'?'»':'↑',it.x,it.y+5);ctx.textAlign='start'}
+for(const p of players)drawPerson(p);
+ctx.fillStyle='#26372b';ctx.font='bold 17px system-ui';ctx.fillText(Math.ceil(remaining)+'s',18,28);
+if(!running||paused||roundOver){ctx.fillStyle='#fff8e8dd';ctx.fillRect(0,0,960,540);ctx.textAlign='center';ctx.fillStyle='#26372b';ctx.font='bold 34px system-ui';ctx.fillText(roundOver?'ROUND OVER':paused?'PAUSED':'READY TO PLAY?',480,235);ctx.font='18px system-ui';ctx.fillText(roundOver?$('status').textContent:paused?'Press Resume to continue':'Choose Settings, then press Start game',480,275);ctx.textAlign='start'}
+}
+function update(dt){if(!running||paused||roundOver)return;remaining-=dt;elapsed+=dt;if(remaining<=0){remaining=0;roundOver=true;const marked=players.find(p=>cfg.mode==='infection'?p.infected:p.it);$('status').textContent=cfg.mode==='infection'?('Time is up! '+players.filter(p=>p.infected).length+' infected.'):('Time is up! Player '+(marked?marked.id:'—')+' was IT.');return}
+const plats=platforms();for(const p of players){const km=keymap[p.id-1],left=keys[km.left],right=keys[km.right],jump=keys[km.jump];let dir=(right?1:0)-(left?1:0);const tapped=(left&&lastTap[km.left]&&performance.now()-lastTap[km.left]<260)||(right&&lastTap[km.right]&&performance.now()-lastTap[km.right]<260);const speed=p.boost>0?5.5: (tapped?4.6:2.5);p.vx=dir*speed;if(dir)p.face=dir;p.x+=p.vx;p.x=Math.max(0,Math.min(936,p.x));p.vy+=18*dt;p.y+=p.vy*dt*60;p.ground=false;
+if(p.y+p.h>=445){p.y=445-p.h;p.vy=0;p.ground=true}
+for(const [x,y,w,h] of plats){if(p.x+p.w>x&&p.x<x+w&&p.y+p.h>=y&&p.y+p.h<=y+h+8&&p.vy>=0){p.y=y-p.h;p.vy=0;p.ground=true}}
+if(jump&&!p.jumpHeld){if(p.ground)p.vy=-8.2;else if(p.x<6||p.x>920)p.vy=-7;p.jumpHeld=true}if(!jump)p.jumpHeld=false;p.anim+=dt*13;if(p.boost>0)p.boost-=dt;
+for(const it of items){if(Math.abs((p.x+12)-it.x)<20&&Math.abs((p.y+20)-it.y)<25){if(it.type==='speed')p.boost=4;else p.vy=-10;items=items.filter(a=>a!==it);}}
+}
+for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){const a=players[i],b=players[j];if(Math.abs(a.x-b.x)<22&&Math.abs(a.y-b.y)<25){if(cfg.mode==='infection'){if(a.infected&&!b.infected)b.infected=true;if(b.infected&&!a.infected)a.infected=true}else if(a.it!==b.it){if(a.it){a.it=false;b.it=true}else{b.it=false;a.it=true}$('status').textContent='Player '+(a.it?a.id:b.id)+' is IT!';}}}
+if(cfg.mode==='infection'&&players.every(p=>p.infected)){roundOver=true;$('status').textContent='Everyone is infected! Great chase!'}updateLabels();
+}
+let previous=performance.now();function loop(now){const dt=Math.min((now-previous)/1000,.04);previous=now;update(dt);draw();requestAnimationFrame(loop)}
+makePlayers();updateLabels();$('mapLabel').textContent=maps[cfg.map].name;requestAnimationFrame(loop);
+})();
+</script></body></html>

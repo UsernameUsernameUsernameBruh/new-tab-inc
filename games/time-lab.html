@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronoDraft 2D — Standalone HTML Embed</title>
+  <style>
+    :root {
+      --bg: #F4F6F9;
+      --paper: #F7F8FA;
+      --surface: #FFFFFF;
+      --ink: #0F172A;
+      --muted: #475569;
+      --line: #CBD5E1;
+      --cobalt: #2563EB;
+      --vermilion: #EA580C;
+      --indigo: #7C3AED;
+      --amber: #D97706;
+      --emerald: #059669;
+      --teal: #0F766E;
+      --crimson: #BE123C;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button, select {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    button:hover { background: #F1F5F9; }
+    button.active {
+      background: var(--cobalt);
+      color: #FFFFFF;
+      border-color: var(--cobalt);
+    }
+    button.active-indigo {
+      background: var(--indigo);
+      color: #FFFFFF;
+      border-color: var(--indigo);
+    }
+    button.active-teal {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--teal);
+    }
+    main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      padding: 10px;
+      gap: 10px;
+    }
+    aside {
+      width: 176px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .aside-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 5px 2px 2px;
+      letter-spacing: 0.04em;
+    }
+    aside button {
+      width: 100%;
+      text-align: left;
+      padding: 5px 8px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .stage-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 8px;
+    }
+    .canvas-box {
+      flex: 1;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 1080 / 600;
+      display: block;
+      cursor: crosshair;
+    }
+    .theory-bar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .theory-bar.open {
+      display: flex;
+    }
+    .time-bar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .metric {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--ink);
+    }
+    .metric span { color: var(--muted); margin-right: 3px; }
+    input[type="range"] {
+      flex: 1;
+      min-width: 100px;
+      accent-color: var(--indigo);
+      cursor: pointer;
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    @media (max-width: 760px) {
+      main { flex-direction: column; }
+      aside { width: 100%; flex-direction: row; flex-wrap: wrap; max-height: 115px; }
+      aside button { width: auto; }
+      .aside-label { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <span class="brand">ChronoDraft 2D</span>
+      <select id="presetSelect" aria-label="Preset">
+        <option value="sandbox">Sandbox Lab</option>
+        <option value="hyper_lab">4D Hyper-Lab</option>
+        <option value="portal_loop">Multi-Portal Loop</option>
+        <option value="conveyor_lab">Conveyor &amp; Plate Lab</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="modeBtn" class="active">Mode: Character (Tab)</button>
+      <button id="theoryBtn" title="Toggle Timeline Theory Mode (Y)">Theory (Y): Off</button>
+      <button id="rotateBtn" title="Rotate portal exit angle (Q)">Rotate Portal (Q)</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </header>
+
+  <main>
+    <aside id="palette">
+      <div class="aside-label">Objects (Drag to Launch)</div>
+      <button data-tool="crate"><span>Crate</span><span class="swatch" style="background:#D97706"></span></button>
+      <button data-tool="sphere"><span>Sphere</span><span class="swatch" style="background:#2563EB"></span></button>
+      <button data-tool="iron"><span>Iron 5x</span><span class="swatch" style="background:#475569"></span></button>
+      <div class="aside-label">3D &amp; 4D Objects</div>
+      <button data-tool="sphere_3d"><span>3D Sphere (z)</span><span class="swatch" style="background:#0F766E"></span></button>
+      <button data-tool="cube_3d"><span>3D Cube SO(3)</span><span class="swatch" style="background:#0D9488"></span></button>
+      <button data-tool="glome_4d"><span>4D Glome S&sup3;</span><span class="swatch" style="background:#7C3AED"></span></button>
+      <button data-tool="tesseract_4d"><span>4D Tesseract</span><span class="swatch" style="background:#6D28D9"></span></button>
+      <div class="aside-label">Mechanisms</div>
+      <button data-tool="conveyor_r"><span>Conveyor &rarr;</span><span class="swatch" style="background:#F59E0B"></span></button>
+      <button data-tool="conveyor_l"><span>Conveyor &larr;</span><span class="swatch" style="background:#F59E0B"></span></button>
+      <button data-tool="platform"><span>Platform</span><span class="swatch" style="background:#0F172A"></span></button>
+      <button data-tool="spring"><span>Spring</span><span class="swatch" style="background:#D97706"></span></button>
+      <button data-tool="plate"><span>Plate A</span><span class="swatch" style="background:#059669"></span></button>
+      <button data-tool="gate"><span>Gate A</span><span class="swatch" style="background:#64748B"></span></button>
+      <button data-tool="wall"><span>Wall</span><span class="swatch" style="background:#94A3B8"></span></button>
+      <div class="aside-label">2D / 3D / 4D Portals</div>
+      <button data-tool="portal_a"><span>Portal A1</span><span class="swatch" style="background:#2563EB"></span></button>
+      <button data-tool="portal_b"><span>Portal B1</span><span class="swatch" style="background:#EA580C"></span></button>
+      <button data-tool="portal_c"><span>Portal C2</span><span class="swatch" style="background:#0D9488"></span></button>
+      <button data-tool="portal_d"><span>Portal D2</span><span class="swatch" style="background:#E11D48"></span></button>
+      <button data-tool="portal_3d"><span>3D SO(3)</span><span class="swatch" style="background:#0F766E"></span></button>
+      <button data-tool="portal_4d"><span>4D Tesseract</span><span class="swatch" style="background:#6D28D9"></span></button>
+      <div class="aside-label">Time Portals</div>
+      <button data-tool="portal_rewind"><span>Rewind Gate</span><span class="swatch" style="background:#7C3AED"></span></button>
+      <button data-tool="portal_forward"><span>Forward Gate</span><span class="swatch" style="background:#D97706"></span></button>
+      <button data-tool="portal_stasis"><span>Stasis Gate</span><span class="swatch" style="background:#4F46E5"></span></button>
+      <button data-tool="portal_antigrav"><span>Zero-G Gate</span><span class="swatch" style="background:#0284C7"></span></button>
+      <button data-tool="portal_lorentz"><span>Lorentz &gamma;</span><span class="swatch" style="background:#BE123C"></span></button>
+      <div class="aside-label">Tools</div>
+      <button data-tool="select"><span>Move / Drag</span></button>
+      <button data-tool="erase"><span>Erase</span><span class="swatch" style="background:#DC2626"></span></button>
+    </aside>
+
+    <div class="stage-wrap">
+      <div class="canvas-box">
+        <canvas id="gameCanvas" width="1080" height="600"></canvas>
+      </div>
+      <div id="theoryBar" class="theory-bar">
+        <div class="row">
+          <span class="metric"><span>&tau;</span><b id="mTau">0.00s</b></span>
+          <span class="metric"><span>&gamma;</span><b id="mGamma">1.000</b></span>
+          <span class="metric"><span>L(T-V)</span><b id="mLag">0.00J</b></span>
+          <span class="metric"><span>&Delta;S</span><b id="mDiv">0.00m</b></span>
+          <span class="metric"><span>(z,w)</span><b id="mDim">(0,0)</b></span>
+        </div>
+        <div class="row" id="branchBtns"></div>
+        <button id="forkBtn">+ Fork Branch</button>
+      </div>
+      <div class="time-bar">
+        <div class="row" id="speedBtns">
+          <button data-speed="-1">-1x (R)</button>
+          <button data-speed="0">0x (P)</button>
+          <button data-speed="0.25">0.25x</button>
+          <button data-speed="1" class="active">1x</button>
+          <button data-speed="2">2x</button>
+        </div>
+        <button id="chronoBtn">Chrono-Walk (T): Off</button>
+        <input id="scrubber" type="range" min="0" max="1" value="0" aria-label="Timeline scrubber" />
+        <span id="timeReadout" class="mono">T+00.00s</span>
+        <span class="hint">WASD move · Space double/wall-jump · Shift dash · S slam · E grab · F/Click throw · X pulse · Y theory · Tab spawn</span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const W = 1080, H = 600, GRAVITY = 1450, MAX_HIST = 1800;
+      const PERIMETER_IDS = new Set(['wf', 'wc', 'wl', 'wr']);
+      const BRANCH_COLORS = ['#2563EB', '#7C3AED', '#059669', '#EA580C', '#0D9488', '#E11D48'];
+      const BRANCH_LABELS = ['α', 'β', 'γ', 'δ', 'ε', 'ζ'];
+
+      // Pure 3D Cube, Octahedron (SO(3)) & 4D Tesseract (SO(4)) geometry
+      const CUBE_V = [];
+      for (let i = 0; i < 8; i++) {
+        CUBE_V.push({ x: i & 1 ? 1 : -1, y: i & 2 ? 1 : -1, z: i & 4 ? 1 : -1 });
+      }
+      const CUBE_E = [];
+      for (let i = 0; i < 8; i++) {
+        for (let j = i + 1; j < 8; j++) {
+          const d = i ^ j;
+          if (d !== 0 && (d & (d - 1)) === 0) CUBE_E.push([i, j]);
+        }
+      }
+      const OCT_V = [
+        { x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 },
+        { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 },
+        { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }
+      ];
+      const OCT_E = [
+        [0, 2], [0, 3], [0, 4], [0, 5],
+        [1, 2], [1, 3], [1, 4], [1, 5],
+        [2, 4], [4, 3], [3, 5], [5, 2]
+      ];
+      const TESS_V = [];
+      for (let i = 0; i < 16; i++) {
+        TESS_V.push({ x: i & 1 ? 1 : -1, y: i & 2 ? 1 : -1, z: i & 4 ? 1 : -1, w: i & 8 ? 1 : -1 });
+      }
+      const TESS_E = [];
+      for (let i = 0; i < 16; i++) {
+        for (let j = i + 1; j < 16; j++) {
+          const diff = i ^ j;
+          if (diff !== 0 && (diff & (diff - 1)) === 0) TESS_E.push([i, j]);
+        }
+      }
+
+      function rotateSO3(v, ax, ay, az = 0) {
+        const cy = Math.cos(ay), sy = Math.sin(ay);
+        const x1 = v.x * cy - v.z * sy, z1 = v.x * sy + v.z * cy;
+        const cx = Math.cos(ax), sx = Math.sin(ax);
+        const y2 = v.y * cx - z1 * sx, z2 = v.y * sx + z1 * cx;
+        if (az === 0) return { x: x1, y: y2, z: z2 };
+        const cz = Math.cos(az), sz = Math.sin(az);
+        return { x: x1 * cz - y2 * sz, y: x1 * sz + y2 * cz, z: z2 };
+      }
+      function project3D(v, scale, d = 3.6) {
+        const f = d / Math.max(0.6, d - v.z);
+        return { x: v.x * f * scale, y: v.y * f * scale };
+      }
+      function rotateSO4(v, aXW, aYW, aXZ) {
+        const c1 = Math.cos(aXW), s1 = Math.sin(aXW);
+        const x1 = v.x * c1 - v.w * s1, w1 = v.x * s1 + v.w * c1;
+        const c2 = Math.cos(aYW), s2 = Math.sin(aYW);
+        const y2 = v.y * c2 - w1 * s2, w2 = v.y * s2 + w1 * c2;
+        const c3 = Math.cos(aXZ), s3 = Math.sin(aXZ);
+        return { x: x1 * c3 - v.z * s3, y: y2, z: x1 * s3 + v.z * c3, w: w2 };
+      }
+      function project4D(v, scale, d4 = 3.0, d3 = 3.4) {
+        const f4 = d4 / Math.max(0.6, d4 - v.w);
+        const f3 = d3 / Math.max(0.6, d3 - v.z * f4);
+        return { x: v.x * f4 * f3 * scale, y: v.y * f4 * f3 * scale };
+      }
+      function clipHalfPlane(poly, a, b, c) {
+        if (!poly.length) return [];
+        const out = [];
+        for (let i = 0; i < poly.length; i++) {
+          const curr = poly[i], next = poly[(i + 1) % poly.length];
+          const dc = a * curr.x + b * curr.y - c, dn = a * next.x + b * next.y - c;
+          const ic = dc <= 1e-6, inx = dn <= 1e-6;
+          if (ic && inx) out.push(next);
+          else if (ic && !inx) { const t = dc / (dc - dn); out.push({ x: curr.x + t * (next.x - curr.x), y: curr.y + t * (next.y - curr.y) }); }
+          else if (!ic && inx) { const t = dc / (dc - dn); out.push({ x: curr.x + t * (next.x - curr.x), y: curr.y + t * (next.y - curr.y) }); out.push(next); }
+        }
+        return out;
+      }
+      function sliceCubeInPlane(s, zOff, ax, ay, az) {
+        const axes = [rotateSO3({ x: 1, y: 0, z: 0 }, ax, ay, az), rotateSO3({ x: 0, y: 1, z: 0 }, ax, ay, az), rotateSO3({ x: 0, y: 0, z: 1 }, ax, ay, az)];
+        const B = s * 2.2;
+        let poly = [{ x: -B, y: -B }, { x: B, y: -B }, { x: B, y: B }, { x: -B, y: B }];
+        for (const u of axes) {
+          const sh = zOff * u.z;
+          poly = clipHalfPlane(poly, u.x, u.y, s + sh);
+          poly = clipHalfPlane(poly, -u.x, -u.y, s - sh);
+          if (poly.length < 3) return [];
+        }
+        return poly;
+      }
+      function sliceTesseractInPlane(s, zOff, wOff, aXW, aYW, aXZ) {
+        const axes = [
+          rotateSO4({ x: 1, y: 0, z: 0, w: 0 }, aXW, aYW, aXZ),
+          rotateSO4({ x: 0, y: 1, z: 0, w: 0 }, aXW, aYW, aXZ),
+          rotateSO4({ x: 0, y: 0, z: 1, w: 0 }, aXW, aYW, aXZ),
+          rotateSO4({ x: 0, y: 0, z: 0, w: 1 }, aXW, aYW, aXZ)
+        ];
+        const B = s * 2.4;
+        let poly = [{ x: -B, y: -B }, { x: B, y: -B }, { x: B, y: B }, { x: -B, y: B }];
+        for (const u of axes) {
+          const sh = zOff * u.z + wOff * u.w;
+          poly = clipHalfPlane(poly, u.x, u.y, s + sh);
+          poly = clipHalfPlane(poly, -u.x, -u.y, s - sh);
+          if (poly.length < 3) return [];
+        }
+        return poly;
+      }
+      function polyBounds(pts) {
+        if (!pts.length) return { w: 0, h: 0 };
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+        }
+        return { w: Math.max(0, maxX - minX), h: Math.max(0, maxY - minY) };
+      }
+      function isHigherDim(k) { return k === 'sphere_3d' || k === 'cube_3d' || k === 'glome_4d' || k === 'tesseract_4d'; }
+      function updateHigherDim(o, dt) {
+        if (dt !== 0) {
+          o.dimPhase = (o.dimPhase || 0) + dt * (o.dimSpeed || 1.2);
+          o.rotX = (o.rotX || 0) + dt * 0.85;
+          o.rotY = (o.rotY || 0) + dt * 1.15;
+          o.rotW = (o.rotW || 0) + dt * 0.72;
+        }
+        const ph = o.dimPhase || 0;
+        const zPos = Math.sin(ph) * (o.zAmp || 48);
+        const wPos = (o.wAmp || 0) > 0 ? Math.cos(ph * 0.82) * o.wAmp : 0;
+        o.zPos = zPos; o.wPos = wPos;
+        const R = o.hyperRadius || 30;
+        if (o.kind === 'sphere_3d' || o.kind === 'glome_4d') {
+          const d2 = zPos * zPos + (o.kind === 'glome_4d' ? wPos * wPos : 0);
+          const r = d2 < R * R ? Math.sqrt(R * R - d2) : 0;
+          if (r > 3) { o.crossActive = true; o.r = r; o.w = r * 2; o.h = r * 2; }
+          else { o.crossActive = false; o.r = 0; o.w = 12; o.h = 12; }
+        } else if (o.kind === 'cube_3d') {
+          const poly = sliceCubeInPlane(R, zPos, o.rotX || 0.4, o.rotY || 0.5, o.angle);
+          const b = polyBounds(poly);
+          if (poly.length >= 3 && b.w > 4 && b.h > 4) { o.crossActive = true; o.slicePoly = poly; o.w = b.w; o.h = b.h; }
+          else { o.crossActive = false; o.slicePoly = []; o.w = 12; o.h = 12; }
+        } else if (o.kind === 'tesseract_4d') {
+          const poly = sliceTesseractInPlane(R, zPos, wPos, o.rotW || 0.5, o.rotX || 0.4, o.rotY || 0.3);
+          const b = polyBounds(poly);
+          if (poly.length >= 3 && b.w > 4 && b.h > 4) { o.crossActive = true; o.slicePoly = poly; o.w = b.w; o.h = b.h; }
+          else { o.crossActive = false; o.slicePoly = []; o.w = 12; o.h = 12; }
+        }
+      }
+      function lorentzGamma(vx, vy, cSpeed = 950) {
+        const beta = Math.min(0.92, Math.hypot(vx, vy) / cSpeed);
+        return 1 / Math.sqrt(1 - beta * beta);
+      }
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const modeBtn = document.getElementById('modeBtn');
+      const theoryBtn = document.getElementById('theoryBtn');
+      const theoryBar = document.getElementById('theoryBar');
+      const branchBtns = document.getElementById('branchBtns');
+      const forkBtn = document.getElementById('forkBtn');
+      const rotateBtn = document.getElementById('rotateBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const presetSelect = document.getElementById('presetSelect');
+      const chronoBtn = document.getElementById('chronoBtn');
+      const scrubber = document.getElementById('scrubber');
+      const timeReadout = document.getElementById('timeReadout');
+      const palette = document.getElementById('palette');
+      const speedBtns = document.getElementById('speedBtns');
+      const mTau = document.getElementById('mTau');
+      const mGamma = document.getElementById('mGamma');
+      const mLag = document.getElementById('mLag');
+      const mDiv = document.getElementById('mDiv');
+      const mDim = document.getElementById('mDim');
+
+      let mode = 'CHARACTER';
+      let currentTool = 'sphere';
+      let portalAngle = 0;
+      let timeScale = 1;
+      let worldTime = 0;
+      let timelineTheory = false;
+      let entities = [];
+      let portals = [];
+      let history = [];
+      let historyIndex = 0;
+      let branches = [];
+      let activeBranchId = 'branch_0';
+      let player = null;
+      let uid = 1;
+
+      const keys = { left: false, right: false, down: false, jump: false, grab: false, thrw: false, dash: false, pulse: false, rewind: false };
+      let dragStart = null;
+      let draggingItem = null;
+      const mouse = { x: 540, y: 300, inside: false };
+
+      function nextId(p) { return p + '_' + (uid++); }
+
+      function makeWalls() {
+        return [
+          { id: 'wf', kind: 'wall', x: W / 2, y: H - 20, w: W, h: 40, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, locked: true, zDepth: 0, wHyper: 0, phaseTimer: 0 },
+          { id: 'wc', kind: 'wall', x: W / 2, y: 20, w: W, h: 40, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, locked: true, zDepth: 0, wHyper: 0, phaseTimer: 0 },
+          { id: 'wl', kind: 'wall', x: 20, y: H / 2, w: 40, h: H, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, locked: true, zDepth: 0, wHyper: 0, phaseTimer: 0 },
+          { id: 'wr', kind: 'wall', x: W - 20, y: H / 2, w: 40, h: H, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, locked: true, zDepth: 0, wHyper: 0, phaseTimer: 0 },
+        ];
+      }
+
+      function baseObj() {
+        return { zDepth: 0, wHyper: 0, phaseTimer: 0, localMode: 'normal', localTimer: 0, cooldown: 0, pHist: [], trail: [] };
+      }
+
+      function initPreset(name) {
+        entities = makeWalls();
+        portals = [];
+        worldTime = 0;
+        timeScale = 1;
+        history = [];
+        historyIndex = 0;
+        activeBranchId = 'branch_0';
+        branches = [{ id: 'branch_0', label: 'Branch α', color: BRANCH_COLORS[0], forkTime: 0, snapshots: [], samples: [] }];
+        player = {
+          x: 130, y: 520, w: 26, h: 42, vx: 0, vy: 0, facing: 1,
+          onGround: false, onWallDir: 0, ridingId: null,
+          coyote: 0, jumpBuf: 0, airJumps: 1, dashTimer: 0, dashCooldown: 0,
+          slamming: false, pulseAnim: 0, walk: 0,
+          grabbedId: null, chronoWalk: false,
+          zDepth: 0, wHyper: 0, phaseTimer: 0, properTime: 0,
+          localMode: 'normal', localTimer: 0, cooldown: 0, pHist: [], trail: []
+        };
+
+        if (name === 'sandbox') {
+          entities.push(
+            { id: nextId('conv'), kind: 'conveyor', x: 360, y: 548, w: 240, h: 22, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.1, dyn: false, convSpeed: 165, convPhase: 0, ...baseObj() },
+            { id: nextId('spr'), kind: 'spring', x: 560, y: 550, w: 70, h: 20, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, springPower: 840, springAnim: 0, ...baseObj() },
+            { id: nextId('plat'), kind: 'platform', x: 780, y: 360, w: 115, h: 22, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.1, dyn: false, ox: 780, oy: 360, rx: 110, ry: 0, pspeed: 1.6, pphase: 0, px: 780, py: 360, ...baseObj() },
+            { id: nextId('crate'), kind: 'crate', x: 300, y: 460, w: 40, h: 40, vx: 15, vy: 0, angle: 0, mass: 1.5, rest: 0.15, dyn: true, ...baseObj() },
+            { id: nextId('sph'), kind: 'sphere', x: 430, y: 330, w: 36, h: 36, r: 18, vx: 95, vy: -60, angle: 0, mass: 1, rest: 0.8, dyn: true, ...baseObj() },
+            { id: nextId('c3d'), kind: 'cube_3d', x: 610, y: 260, w: 52, h: 52, vx: -70, vy: 20, angle: 0, mass: 2.2, rest: 0.25, dyn: true, hyperRadius: 26, zAmp: 46, wAmp: 0, dimPhase: 0.2, dimSpeed: 1.15, rotX: 0.5, rotY: 0.4, rotW: 0, ...baseObj() },
+            { id: nextId('g4d'), kind: 'glome_4d', x: 820, y: 220, w: 76, h: 76, r: 38, vx: -85, vy: 30, angle: 0, mass: 2.4, rest: 0.82, dyn: true, hyperRadius: 38, zAmp: 34, wAmp: 36, dimPhase: 0.5, dimSpeed: 1.2, rotX: 0, rotY: 0, rotW: 0, ...baseObj() }
+          );
+          portals.push(
+            { id: nextId('pa'), kind: 'spatial_a', x: 680, y: 510, w: 18, h: 76, dir: Math.PI, pulse: 0 },
+            { id: nextId('pb'), kind: 'spatial_b', x: 320, y: 140, w: 76, h: 18, dir: Math.PI / 2, pulse: 1 },
+            { id: nextId('pc'), kind: 'spatial_c', x: 110, y: 260, w: 18, h: 76, dir: 0, pulse: 0 },
+            { id: nextId('pd'), kind: 'spatial_d', x: 920, y: 180, w: 76, h: 18, dir: Math.PI / 2, pulse: 1 },
+            { id: nextId('tr'), kind: 'time_rewind', x: 920, y: 510, w: 18, h: 76, dir: Math.PI, pulse: 2 },
+            { id: nextId('ag'), kind: 'time_antigrav', x: 490, y: 260, w: 18, h: 76, dir: 0, pulse: 0 }
+          );
+        } else if (name === 'hyper_lab') {
+          entities.push(
+            { id: nextId('hw'), kind: 'wall', x: 540, y: 340, w: 32, h: 360, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, ...baseObj() },
+            { id: nextId('pl'), kind: 'plate', x: 700, y: 552, w: 72, h: 16, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0, dyn: false, channel: 'A', triggered: false, ...baseObj() },
+            { id: nextId('gt'), kind: 'gate', x: 880, y: 485, w: 26, h: 150, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, channel: 'A', gateClosedY: 485, gateOpenOffset: -135, ...baseObj() },
+            { id: nextId('s3d'), kind: 'sphere_3d', x: 240, y: 250, w: 68, h: 68, r: 34, vx: 130, vy: -40, angle: 0, mass: 1.8, rest: 0.78, dyn: true, hyperRadius: 34, zAmp: 52, wAmp: 0, dimPhase: 0, dimSpeed: 1.35, rotX: 0, rotY: 0, rotW: 0, ...baseObj() },
+            { id: nextId('c3d'), kind: 'cube_3d', x: 420, y: 210, w: 52, h: 52, vx: 95, vy: 25, angle: 0, mass: 2.2, rest: 0.25, dyn: true, hyperRadius: 26, zAmp: 46, wAmp: 0, dimPhase: 0.9, dimSpeed: 1.15, rotX: 0.5, rotY: 0.4, rotW: 0, ...baseObj() },
+            { id: nextId('g4d'), kind: 'glome_4d', x: 820, y: 250, w: 76, h: 76, r: 38, vx: -125, vy: 30, angle: 0, mass: 2.4, rest: 0.82, dyn: true, hyperRadius: 38, zAmp: 34, wAmp: 36, dimPhase: 0.3, dimSpeed: 1.25, rotX: 0, rotY: 0, rotW: 0, ...baseObj() },
+            { id: nextId('t4d'), kind: 'tesseract_4d', x: 680, y: 340, w: 56, h: 56, vx: -90, vy: -20, angle: 0, mass: 2.8, rest: 0.3, dyn: true, hyperRadius: 25, zAmp: 28, wAmp: 32, dimPhase: 0.2, dimSpeed: 1.05, rotX: 0.45, rotY: 0.35, rotW: 0.55, ...baseObj() },
+            { id: nextId('c1'), kind: 'crate', x: 340, y: 480, w: 40, h: 40, vx: 40, vy: 0, angle: 0, mass: 1.5, rest: 0.2, dyn: true, ...baseObj() }
+          );
+          portals.push(
+            { id: nextId('p3'), kind: 'spatial_3d', x: 360, y: 500, w: 26, h: 78, dir: 0, pulse: 0 },
+            { id: nextId('p4'), kind: 'spatial_4d', x: 720, y: 500, w: 26, h: 78, dir: Math.PI, pulse: 1 },
+            { id: nextId('pl'), kind: 'time_lorentz', x: 540, y: 120, w: 80, h: 20, dir: Math.PI / 2, pulse: 0.5 },
+            { id: nextId('pa'), kind: 'spatial_a', x: 160, y: 510, w: 18, h: 76, dir: 0, pulse: 0 },
+            { id: nextId('pb'), kind: 'spatial_b', x: 920, y: 510, w: 18, h: 76, dir: Math.PI, pulse: 1 }
+          );
+        } else if (name === 'portal_loop') {
+          entities.push(
+            { id: nextId('sph'), kind: 'sphere', x: 540, y: 200, w: 36, h: 36, r: 18, vx: 15, vy: 0, angle: 0, mass: 1, rest: 0.85, dyn: true, ...baseObj() },
+            { id: nextId('crate'), kind: 'crate', x: 350, y: 360, w: 40, h: 40, vx: 0, vy: 0, angle: 0, mass: 1.5, rest: 0.2, dyn: true, ...baseObj() }
+          );
+          portals.push(
+            { id: nextId('pa'), kind: 'spatial_a', x: 540, y: 552, w: 84, h: 18, dir: -Math.PI / 2, pulse: 0 },
+            { id: nextId('pb'), kind: 'spatial_b', x: 540, y: 56, w: 84, h: 18, dir: Math.PI / 2, pulse: 1 },
+            { id: nextId('pc'), kind: 'spatial_c', x: 200, y: 552, w: 84, h: 18, dir: -Math.PI / 2, pulse: 0 },
+            { id: nextId('pd'), kind: 'spatial_d', x: 880, y: 56, w: 84, h: 18, dir: Math.PI / 2, pulse: 1 },
+            { id: nextId('tf'), kind: 'time_forward', x: 780, y: 490, w: 18, h: 76, dir: Math.PI, pulse: 0 },
+            { id: nextId('tr'), kind: 'time_rewind', x: 300, y: 490, w: 18, h: 76, dir: 0, pulse: 1 },
+            { id: nextId('ts'), kind: 'time_stasis', x: 680, y: 260, w: 18, h: 76, dir: 0, pulse: 0 },
+            { id: nextId('tag'), kind: 'time_antigrav', x: 400, y: 260, w: 18, h: 76, dir: 0, pulse: 1 }
+          );
+        } else {
+          entities.push(
+            { id: nextId('c1'), kind: 'conveyor', x: 300, y: 260, w: 240, h: 22, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.1, dyn: false, convSpeed: 180, convPhase: 0, ...baseObj() },
+            { id: nextId('c3'), kind: 'conveyor', x: 420, y: 548, w: 320, h: 22, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.1, dyn: false, convSpeed: 200, convPhase: 0, ...baseObj() },
+            { id: nextId('pl'), kind: 'plate', x: 650, y: 552, w: 72, h: 16, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0, dyn: false, channel: 'A', triggered: false, ...baseObj() },
+            { id: nextId('gt'), kind: 'gate', x: 860, y: 485, w: 26, h: 150, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, channel: 'A', gateClosedY: 485, gateOpenOffset: -135, ...baseObj() },
+            { id: nextId('sph'), kind: 'sphere', x: 240, y: 220, w: 36, h: 36, r: 18, vx: 0, vy: 0, angle: 0, mass: 1, rest: 0.65, dyn: true, ...baseObj() },
+            { id: nextId('cr'), kind: 'crate', x: 320, y: 215, w: 40, h: 40, vx: 0, vy: 0, angle: 0, mass: 1.5, rest: 0.15, dyn: true, ...baseObj() }
+          );
+          portals.push(
+            { id: nextId('pa'), kind: 'spatial_a', x: 770, y: 510, w: 18, h: 76, dir: Math.PI, pulse: 0 },
+            { id: nextId('pb'), kind: 'spatial_b', x: 220, y: 120, w: 76, h: 18, dir: Math.PI / 2, pulse: 1 }
+          );
+        }
+        for (const e of entities) { if (isHigherDim(e.kind)) updateHigherDim(e, 0); }
+        recordSnapshot();
+        updateUI();
+      }
+
+      function getActiveBranch() {
+        return branches.find(b => b.id === activeBranchId) || branches[0];
+      }
+
+      function forkBranchNow() {
+        if (!timelineTheory) timelineTheory = true;
+        const curr = getActiveBranch();
+        curr.snapshots = [...history];
+        if (branches.length >= BRANCH_LABELS.length) branches.splice(1, 1);
+        const lIdx = branches.length % BRANCH_LABELS.length;
+        const newId = 'branch_' + Date.now() + '_' + lIdx;
+        const nb = {
+          id: newId,
+          label: 'Branch ' + BRANCH_LABELS[lIdx],
+          color: BRANCH_COLORS[lIdx],
+          forkTime: worldTime,
+          snapshots: history.slice(0, historyIndex + 1),
+          samples: curr.samples.filter(s => s.t <= worldTime + 0.001)
+        };
+        branches.push(nb);
+        activeBranchId = newId;
+        history = [...nb.snapshots];
+        historyIndex = history.length - 1;
+        updateUI();
+      }
+
+      function switchBranch(branchId) {
+        const target = branches.find(b => b.id === branchId);
+        if (!target || target.snapshots.length === 0) return;
+        const curr = getActiveBranch();
+        curr.snapshots = [...history];
+        activeBranchId = target.id;
+        history = [...target.snapshots];
+        let bestIdx = history.length - 1, bestDiff = Infinity;
+        for (let i = 0; i < history.length; i++) {
+          const d = Math.abs(history[i].worldTime - worldTime);
+          if (d < bestDiff) { bestDiff = d; bestIdx = i; }
+        }
+        historyIndex = bestIdx;
+        restoreSnapshot(history[bestIdx], false);
+        updateUI();
+      }
+
+      function getBranchGhostsAt(time) {
+        if (!timelineTheory) return [];
+        const ghosts = [];
+        for (const b of branches) {
+          if (b.id === activeBranchId || b.samples.length === 0) continue;
+          const first = b.samples[0], last = b.samples[b.samples.length - 1];
+          if (time < first.t || time > last.t + 0.15) continue;
+          let best = first, bestDiff = Math.abs(first.t - time);
+          for (let i = 1; i < b.samples.length; i++) {
+            const d = Math.abs(b.samples[i].t - time);
+            if (d < bestDiff) { bestDiff = d; best = b.samples[i]; }
+          }
+          ghosts.push({ id: b.id, label: b.label, color: b.color, x: best.x, y: best.y });
+        }
+        return ghosts;
+      }
+
+      function recordSnapshot() {
+        const snap = {
+          worldTime,
+          properTime: player.properTime,
+          entities: entities.map(e => ({
+            id: e.id, x: e.x, y: e.y, vx: e.vx, vy: e.vy, angle: e.angle,
+            convPhase: e.convPhase, pphase: e.pphase, springAnim: e.springAnim, triggered: e.triggered,
+            zDepth: e.zDepth, wHyper: e.wHyper, phaseTimer: e.phaseTimer,
+            zPos: e.zPos, wPos: e.wPos, dimPhase: e.dimPhase, rotX: e.rotX, rotY: e.rotY, rotW: e.rotW, crossActive: e.crossActive,
+            localMode: e.localMode, localTimer: e.localTimer, cooldown: e.cooldown
+          })),
+          player: {
+            x: player.x, y: player.y, vx: player.vx, vy: player.vy, facing: player.facing,
+            onGround: player.onGround, ridingId: player.ridingId, airJumps: player.airJumps,
+            grabbedId: player.grabbedId, zDepth: player.zDepth, wHyper: player.wHyper, phaseTimer: player.phaseTimer,
+            localMode: player.localMode, localTimer: player.localTimer, cooldown: player.cooldown
+          }
+        };
+        if (historyIndex < history.length - 1) {
+          if (timelineTheory) forkBranchNow();
+          else history = history.slice(0, historyIndex + 1);
+        }
+        history.push(snap);
+        if (history.length > MAX_HIST) history.shift();
+        historyIndex = history.length - 1;
+        const br = getActiveBranch();
+        br.snapshots = history;
+        br.samples.push({ t: worldTime, x: player.x, y: player.y, vx: player.vx, vy: player.vy });
+        if (br.samples.length > MAX_HIST) br.samples.shift();
+      }
+
+      function restoreSnapshot(snap, skipPlayer) {
+        worldTime = snap.worldTime;
+        const map = new Map(snap.entities.map(s => [s.id, s]));
+        for (const e of entities) {
+          const s = map.get(e.id);
+          if (s) {
+            e.px = e.x; e.py = e.y;
+            e.x = s.x; e.y = s.y; e.vx = s.vx; e.vy = s.vy; e.angle = s.angle;
+            e.convPhase = s.convPhase; e.pphase = s.pphase; e.springAnim = s.springAnim; e.triggered = s.triggered;
+            e.zDepth = s.zDepth; e.wHyper = s.wHyper; e.phaseTimer = s.phaseTimer;
+            e.zPos = s.zPos; e.wPos = s.wPos; e.dimPhase = s.dimPhase;
+            e.rotX = s.rotX; e.rotY = s.rotY; e.rotW = s.rotW; e.crossActive = s.crossActive;
+            e.localMode = s.localMode; e.localTimer = s.localTimer; e.cooldown = s.cooldown;
+            if (isHigherDim(e.kind)) updateHigherDim(e, 0);
+          }
+        }
+        if (!skipPlayer) {
+          player.properTime = snap.properTime;
+          Object.assign(player, snap.player);
+        }
+      }
+
+      function overlap(ax, ay, aw, ah, bx, by, bw, bh) {
+        return Math.abs(ax - bx) < (aw + bw) / 2 && Math.abs(ay - by) < (ah + bh) / 2;
+      }
+
+      function overlapsPlate(ex, ey, ew, eh, plate) {
+        if (Math.abs(ex - plate.x) >= (ew + plate.w) / 2) return false;
+        return ey + eh / 2 >= plate.y - plate.h / 2 - 6 && ey - eh / 2 <= plate.y + plate.h / 2 + 6;
+      }
+
+      function canPhaseWall(s, zDepth, wHyper) {
+        if (PERIMETER_IDS.has(s.id)) return false;
+        if (s.kind !== 'wall') return false;
+        return zDepth !== 0 || wHyper !== 0;
+      }
+
+      function stepPhysics(dt) {
+        for (const pt of portals) pt.pulse += dt * 3.2;
+
+        const eff = keys.rewind ? -1 : timeScale;
+        if (eff < 0) {
+          if (historyIndex > 0) {
+            historyIndex--;
+            restoreSnapshot(history[historyIndex], player.chronoWalk);
+          }
+          if (player.chronoWalk && mode === 'CHARACTER') updatePlayer(dt, true);
+          return;
+        }
+        if (eff === 0) {
+          if (player.chronoWalk && mode === 'CHARACTER') updatePlayer(dt, true);
+          return;
+        }
+
+        const wdt = dt * eff;
+        worldTime += wdt;
+
+        for (const e of entities) {
+          if (e.kind === 'platform') {
+            e.px = e.x; e.py = e.y;
+            e.pphase += wdt * e.pspeed;
+            e.x = e.ox + Math.sin(e.pphase) * e.rx;
+            e.y = e.oy + Math.sin(e.pphase) * e.ry;
+            const dx = e.x - e.px, dy = e.y - e.py;
+            if (player.ridingId === e.id) {
+              player.x += dx; player.y += dy;
+            }
+            for (const o of entities) {
+              if (!o.dyn || o.id === player.grabbedId) continue;
+              if (Math.abs(o.x - e.px) < (o.w + e.w) / 2 - 2 && Math.abs(o.y + o.h / 2 - (e.py - e.h / 2)) < 6) {
+                o.x += dx; o.y += dy;
+              }
+            }
+          } else if (e.kind === 'conveyor') {
+            e.convPhase = (e.convPhase + wdt * e.convSpeed) % 32;
+          } else if (e.kind === 'spring' && e.springAnim > 0) {
+            e.springAnim = Math.max(0, e.springAnim - wdt * 4);
+          }
+        }
+
+        const ghosts = getBranchGhostsAt(worldTime);
+        const channelActive = new Map();
+        for (const plate of entities) {
+          if (plate.kind !== 'plate') continue;
+          let pressed = overlapsPlate(player.x, player.y, player.w, player.h, plate);
+          if (!pressed) {
+            for (const g of ghosts) {
+              if (overlapsPlate(g.x, g.y, player.w, player.h, plate)) { pressed = true; break; }
+            }
+          }
+          if (!pressed) {
+            for (const o of entities) {
+              if (!o.dyn || o.id === player.grabbedId || o.crossActive === false) continue;
+              if (overlapsPlate(o.x, o.y, o.w, o.h, plate)) { pressed = true; break; }
+            }
+          }
+          plate.triggered = pressed;
+          if (plate.channel) channelActive.set(plate.channel, (channelActive.get(plate.channel) || false) || pressed);
+        }
+        for (const gate of entities) {
+          if (gate.kind !== 'gate') continue;
+          const open = gate.channel ? !!channelActive.get(gate.channel) : false;
+          const targetY = gate.gateClosedY + (open ? gate.gateOpenOffset : 0);
+          gate.y += (targetY - gate.y) * Math.min(1, wdt * 8);
+        }
+
+        for (const o of entities) {
+          if (!o.dyn || o.id === player.grabbedId) continue;
+          if (o.cooldown > 0) o.cooldown = Math.max(0, o.cooldown - wdt);
+          if (o.phaseTimer > 0) {
+            o.phaseTimer = Math.max(0, o.phaseTimer - wdt);
+            if (o.phaseTimer <= 0) { o.zDepth = 0; o.wHyper = 0; }
+          }
+          if (o.localMode !== 'normal') {
+            o.localTimer -= wdt;
+            if (o.localTimer <= 0) o.localMode = 'normal';
+          }
+          if (o.localMode === 'stasis') continue;
+          if (o.localMode === 'rewind') {
+            if (o.pHist.length > 1) {
+              const s = o.pHist.pop();
+              o.vx = (s.x - o.x) / Math.max(wdt, 0.001);
+              o.vy = (s.y - o.y) / Math.max(wdt, 0.001);
+              o.x = s.x; o.y = s.y; o.angle = s.angle;
+              o.trail.push({ x: o.x, y: o.y });
+              if (o.trail.length > 22) o.trail.shift();
+              checkObjPortals(o);
+              continue;
+            } else {
+              o.localMode = 'normal';
+            }
+          } else {
+            o.pHist.push({ x: o.x, y: o.y, angle: o.angle });
+            if (o.pHist.length > 320) o.pHist.shift();
+          }
+
+          const g = lorentzGamma(o.vx, o.vy);
+          const mult = o.localMode === 'forward' ? 2.0 : o.localMode === 'lorentz' ? 1 / g : 1.0;
+          const odt = wdt * mult;
+          if (isHigherDim(o.kind)) updateHigherDim(o, odt);
+          if (o.localMode !== 'normal' || o.zDepth !== 0 || o.wHyper !== 0 || isHigherDim(o.kind) || timelineTheory) {
+            o.trail.push({ x: o.x, y: o.y });
+            if (o.trail.length > 22) o.trail.shift();
+          } else if (o.trail.length) o.trail.shift();
+
+          if (o.crossActive === false) {
+            o.vy += GRAVITY * 0.08 * odt;
+            o.vx *= Math.pow(0.996, odt * 60);
+            o.vy *= Math.pow(0.992, odt * 60);
+            o.x += o.vx * odt; o.y += o.vy * odt;
+            const mg = o.hyperRadius || 28;
+            if (o.x < 40 + mg) { o.x = 40 + mg; o.vx = Math.abs(o.vx); }
+            if (o.x > W - 40 - mg) { o.x = W - 40 - mg; o.vx = -Math.abs(o.vx); }
+            if (o.y < 40 + mg) { o.y = 40 + mg; o.vy = Math.abs(o.vy); }
+            if (o.y > H - 40 - mg) { o.y = H - 40 - mg; o.vy = -Math.abs(o.vy); }
+          } else {
+            const gravMult = o.localMode === 'antigrav' ? -0.35 : 1.0;
+            o.vy += GRAVITY * gravMult * odt;
+            o.vx *= Math.pow(0.992, odt * 60);
+            o.x += o.vx * odt;
+            resolveObjWalls(o, true, odt);
+            o.y += o.vy * odt;
+            resolveObjWalls(o, false, odt);
+          }
+          if (o.kind === 'sphere' || o.kind === 'sphere_3d') o.angle += (o.vx / Math.max(12, o.r || 18)) * odt;
+          checkObjPortals(o);
+        }
+
+        const pdt = player.chronoWalk ? dt : wdt;
+        updatePlayer(pdt, mode === 'CHARACTER');
+        recordSnapshot();
+      }
+
+      function resolveObjWalls(o, horiz, dt) {
+        for (const s of entities) {
+          if (s.dyn || s.kind === 'plate') continue;
+          if (canPhaseWall(s, o.zDepth, o.wHyper)) continue;
+          if (!overlap(o.x, o.y, o.w, o.h, s.x, s.y, s.w, s.h)) continue;
+          if (s.kind === 'spring' && !horiz && o.vy >= 0) {
+            o.y = s.y - s.h / 2 - o.h / 2;
+            o.vy = -s.springPower;
+            s.springAnim = 1;
+            continue;
+          }
+          if (horiz) {
+            if (s.kind === 'platform' && o.y + o.h / 2 <= s.y - s.h / 2 + 10) continue;
+            o.x = o.x < s.x ? s.x - s.w / 2 - o.w / 2 : s.x + s.w / 2 + o.w / 2;
+            o.vx = -o.vx * o.rest;
+          } else if (o.y < s.y) {
+            o.y = s.y - s.h / 2 - o.h / 2;
+            o.vy = Math.abs(o.vy) > 90 && o.rest > 0.25 ? -o.vy * o.rest : 0;
+            if (s.kind === 'conveyor') o.vx += (s.convSpeed - o.vx) * Math.min(1, dt * 8);
+            else o.vx *= Math.pow(0.86, dt * 60);
+          } else {
+            o.y = s.y + s.h / 2 + o.h / 2;
+            o.vy = -o.vy * o.rest;
+          }
+        }
+        o.x = Math.max(o.w / 2 + 40, Math.min(W - 40 - o.w / 2, o.x));
+        o.y = Math.max(o.h / 2 + 40, Math.min(H - 40 - o.h / 2, o.y));
+      }
+
+      function updatePlayer(dt, canMove) {
+        const p = player;
+        if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
+        if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+        if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+        if (p.pulseAnim > 0) p.pulseAnim = Math.max(0, p.pulseAnim - dt * 3.5);
+        if (p.phaseTimer > 0) {
+          p.phaseTimer = Math.max(0, p.phaseTimer - dt);
+          if (p.phaseTimer <= 0) { p.zDepth = 0; p.wHyper = 0; }
+        }
+        if (p.localMode !== 'normal') {
+          p.localTimer -= dt;
+          if (p.localTimer <= 0) p.localMode = 'normal';
+        }
+        if (p.localMode === 'stasis' && !p.chronoWalk) return;
+
+        const g = lorentzGamma(p.vx, p.vy);
+        p.properTime += dt / g;
+
+        if (p.localMode === 'rewind' && !p.chronoWalk) {
+          if (p.pHist.length > 1) {
+            const s = p.pHist.pop();
+            p.x = s.x; p.y = s.y;
+            p.trail.push({ x: p.x, y: p.y });
+            if (p.trail.length > 22) p.trail.shift();
+            return;
+          } else p.localMode = 'normal';
+        } else {
+          p.pHist.push({ x: p.x, y: p.y });
+          if (p.pHist.length > 260) p.pHist.shift();
+        }
+
+        const lMult = p.localMode === 'forward' ? 1.65 : p.localMode === 'lorentz' ? Math.max(0.45, 1.35 / g) : 1;
+        const sdt = dt * lMult;
+        if (p.chronoWalk || p.localMode !== 'normal' || p.dashTimer > 0 || p.zDepth !== 0 || p.wHyper !== 0 || timelineTheory) {
+          p.trail.push({ x: p.x, y: p.y });
+          if (p.trail.length > 22) p.trail.shift();
+        } else if (p.trail.length) p.trail.shift();
+
+        if (canMove) {
+          if (keys.dash && p.dashCooldown <= 0) {
+            keys.dash = false;
+            const d = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            if (d !== 0) p.facing = d;
+            p.dashTimer = 0.14; p.dashCooldown = 0.65;
+            p.vx = p.facing * 660; p.vy = 0; p.slamming = false;
+          } else keys.dash = false;
+
+          if (keys.pulse) {
+            keys.pulse = false;
+            p.pulseAnim = 1;
+            for (const o of entities) {
+              if (!o.dyn || o.id === p.grabbedId) continue;
+              const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
+              if (d < 130) {
+                if (o.localMode === 'stasis') o.localMode = 'normal';
+                const f = (560 * (1 - d / 150)) / Math.max(0.8, Math.sqrt(o.mass));
+                o.vx += (d > 4 ? dx / d : p.facing) * f;
+                o.vy += (d > 4 ? dy / d : -0.4) * f - 220;
+              }
+            }
+          }
+
+          if (p.dashTimer <= 0) {
+            const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            if (dir !== 0) {
+              p.facing = dir;
+              p.vx += (dir * 275 - p.vx) * Math.min(1, sdt * 10);
+              if (p.onGround) p.walk += sdt * 12;
+            } else {
+              p.vx *= Math.max(0, 1 - (p.onGround ? 14 : 2.5) * sdt);
+            }
+          }
+          if (keys.down && !p.onGround && !p.slamming && p.dashTimer <= 0) {
+            p.slamming = true; p.vy = Math.max(p.vy, 860);
+          }
+
+          if (keys.jump) { p.jumpBuf = 0.12; keys.jump = false; }
+          else if (p.jumpBuf > 0) p.jumpBuf -= dt;
+          if (p.onGround) { p.coyote = 0.12; p.airJumps = 1; }
+          else if (p.coyote > 0) p.coyote -= dt;
+
+          if (p.jumpBuf > 0) {
+            if (p.coyote > 0) {
+              p.vy = -565; p.onGround = false; p.ridingId = null; p.coyote = 0; p.jumpBuf = 0; p.slamming = false;
+            } else if (p.onWallDir !== 0) {
+              p.vx = -p.onWallDir * 330; p.vy = -540; p.facing = -p.onWallDir; p.jumpBuf = 0; p.airJumps = 1; p.slamming = false;
+            } else if (p.airJumps > 0) {
+              p.vy = -520; p.airJumps -= 1; p.jumpBuf = 0; p.slamming = false;
+            }
+          }
+          if (keys.grab) {
+            keys.grab = false;
+            if (p.grabbedId) {
+              const gObj = entities.find(e => e.id === p.grabbedId);
+              if (gObj) { gObj.vx = p.vx + p.facing * 120; gObj.vy = Math.min(p.vy, -80); }
+              p.grabbedId = null;
+            } else {
+              let best = null, bestD = 76;
+              for (const e of entities) {
+                if (!e.dyn) continue;
+                const d = Math.hypot(e.x - p.x, e.y - p.y);
+                if (d < bestD) { bestD = d; best = e; }
+              }
+              if (best) p.grabbedId = best.id;
+            }
+          }
+          if (keys.thrw) {
+            keys.thrw = false;
+            if (p.grabbedId) {
+              const gObj = entities.find(e => e.id === p.grabbedId);
+              p.grabbedId = null;
+              if (gObj) {
+                const dx = mouse.x - p.x, dy = mouse.y - p.y, d = Math.hypot(dx, dy);
+                if (d > 12) {
+                  const spd = 620 / Math.max(1, Math.sqrt(gObj.mass * 0.65));
+                  gObj.vx = p.vx * 0.4 + (dx / d) * spd;
+                  gObj.vy = p.vy * 0.3 + (dy / d) * spd - 90;
+                } else {
+                  gObj.vx = p.vx + p.facing * 420; gObj.vy = -260;
+                }
+              }
+            }
+          }
+        }
+
+        if (p.dashTimer <= 0) {
+          const gm = p.localMode === 'antigrav' ? -0.35 : 1.0;
+          p.vy += GRAVITY * gm * sdt;
+          if (!p.onGround && p.onWallDir !== 0 && p.vy > 180) p.vy = 180;
+          p.vy = Math.min(1100, p.vy);
+        }
+        const wasGround = p.onGround, wasSlam = p.slamming;
+        p.onGround = false; p.onWallDir = 0; p.ridingId = null;
+        p.x += p.vx * sdt;
+        resolvePlayerWalls(true, sdt);
+        p.y += p.vy * sdt;
+        resolvePlayerWalls(false, sdt);
+
+        if (p.onGround && !wasGround && wasSlam) {
+          p.slamming = false; p.pulseAnim = 1;
+          for (const o of entities) {
+            if (!o.dyn || o.id === p.grabbedId) continue;
+            const d = Math.hypot(o.x - p.x, o.y - p.y);
+            if (d < 140) { o.vx += (o.x < p.x ? -1 : 1) * 240; o.vy = Math.min(o.vy, -360); }
+          }
+        } else if (p.onGround) p.slamming = false;
+
+        if (p.grabbedId) {
+          const gObj = entities.find(e => e.id === p.grabbedId);
+          if (gObj) {
+            gObj.x += (p.x + p.facing * 36 - gObj.x) * Math.min(1, dt * 22);
+            gObj.y += (p.y - 6 - gObj.y) * Math.min(1, dt * 22);
+            gObj.vx = p.vx; gObj.vy = p.vy;
+          } else p.grabbedId = null;
+        }
+        checkPlayerPortals();
+      }
+
+      function resolvePlayerWalls(horiz, dt) {
+        const p = player;
+        for (const s of entities) {
+          if (s.kind === 'plate' || s.id === p.grabbedId || s.crossActive === false) continue;
+          if (canPhaseWall(s, p.zDepth, p.wHyper)) continue;
+          if (!overlap(p.x, p.y, p.w, p.h, s.x, s.y, s.w, s.h)) continue;
+          if (s.dyn) {
+            if (horiz) {
+              if (s.localMode === 'stasis') s.localMode = 'normal';
+              s.vx += (p.x < s.x ? 1 : -1) * 160 * dt * 8;
+              p.x = p.x < s.x ? s.x - s.w / 2 - p.w / 2 : s.x + s.w / 2 + p.w / 2;
+            } else if (p.y < s.y) {
+              p.y = s.y - s.h / 2 - p.h / 2; p.vy = 0; p.onGround = true;
+            }
+            continue;
+          }
+          if (s.kind === 'spring' && !horiz && p.vy >= 0) {
+            p.y = s.y - s.h / 2 - p.h / 2; p.vy = -s.springPower; p.onGround = false; p.airJumps = 1; s.springAnim = 1; continue;
+          }
+          if (horiz) {
+            if (s.kind === 'platform' && p.y + p.h / 2 <= s.y - s.h / 2 + 12) continue;
+            if (p.x < s.x) { p.x = s.x - s.w / 2 - p.w / 2; p.onWallDir = 1; }
+            else { p.x = s.x + s.w / 2 + p.w / 2; p.onWallDir = -1; }
+            p.vx = 0;
+          } else if (p.y < s.y) {
+            p.y = s.y - s.h / 2 - p.h / 2; p.vy = 0; p.onGround = true;
+            if (s.kind === 'platform') p.ridingId = s.id;
+            if (s.kind === 'conveyor') p.x += s.convSpeed * dt;
+          } else {
+            p.y = s.y + s.h / 2 + p.h / 2; p.vy = 0;
+          }
+        }
+        p.x = Math.max(40 + p.w / 2, Math.min(W - 40 - p.w / 2, p.x));
+        p.y = Math.max(40 + p.h / 2, Math.min(H - 40 - p.h / 2, p.y));
+      }
+
+      function pairOf(k) {
+        if (k === 'spatial_a') return 'spatial_b';
+        if (k === 'spatial_b') return 'spatial_a';
+        if (k === 'spatial_c') return 'spatial_d';
+        if (k === 'spatial_d') return 'spatial_c';
+        return null;
+      }
+
+      function checkObjPortals(o) {
+        if (o.cooldown > 0) return;
+        for (const pt of portals) {
+          if (!overlap(o.x, o.y, o.w, o.h, pt.x, pt.y, pt.w + 8, pt.h + 8)) continue;
+          if (pt.kind === 'spatial_3d') {
+            o.zDepth = o.zDepth === 0 ? 1 : 0; o.phaseTimer = 4.0; o.cooldown = 0.55;
+            const th = Math.PI / 6;
+            const nvx = o.vx * Math.cos(th) - o.vy * Math.sin(th) * 0.5;
+            const nvy = o.vx * Math.sin(th) * 0.5 + o.vy * Math.cos(th);
+            o.vx = nvx * 1.15 + Math.cos(pt.dir) * 140; o.vy = nvy - 120;
+            return;
+          }
+          if (pt.kind === 'spatial_4d') {
+            o.wHyper = o.wHyper === 0 ? 1 : 0; o.phaseTimer = 4.5; o.cooldown = 0.6;
+            const nx = Math.cos(pt.dir), ny = Math.sin(pt.dir);
+            o.x = Math.max(48 + o.w / 2, Math.min(W - 48 - o.w / 2, o.x + nx * 64));
+            o.y = Math.max(48 + o.h / 2, Math.min(H - 48 - o.h / 2, o.y + ny * 64 - 24));
+            o.vx = o.vx * 1.35 + nx * 240; o.vy = Math.min(o.vy - 180, -240);
+            return;
+          }
+          if (pt.kind === 'time_lorentz') {
+            o.localMode = 'lorentz'; o.localTimer = 4.0; o.cooldown = 0.5;
+            o.vx = o.vx * 1.45 + Math.cos(pt.dir) * 280; return;
+          }
+          if (pt.kind === 'time_rewind') { o.localMode = 'rewind'; o.localTimer = 3.2; o.cooldown = 0.45; return; }
+          if (pt.kind === 'time_forward') { o.localMode = 'forward'; o.localTimer = 3.5; o.cooldown = 0.45; o.vx *= 1.4; return; }
+          if (pt.kind === 'time_stasis') { o.localMode = 'stasis'; o.localTimer = 3.0; o.cooldown = 0.6; return; }
+          if (pt.kind === 'time_antigrav') { o.localMode = 'antigrav'; o.localTimer = 3.8; o.cooldown = 0.5; o.vy = Math.min(o.vy, -140); return; }
+          const pk = pairOf(pt.kind);
+          const target = pk ? portals.find(t => t.kind === pk) : null;
+          if (target) {
+            const spd = Math.max(Math.hypot(o.vx, o.vy), 320);
+            const nx = Math.cos(target.dir), ny = Math.sin(target.dir);
+            o.x = target.x + nx * 42; o.y = target.y + ny * 42;
+            o.vx = nx * spd; o.vy = ny * spd; o.cooldown = 0.35; return;
+          }
+        }
+      }
+
+      function checkPlayerPortals() {
+        const p = player;
+        if (p.cooldown > 0) return;
+        for (const pt of portals) {
+          if (!overlap(p.x, p.y, p.w, p.h, pt.x, pt.y, pt.w + 8, pt.h + 8)) continue;
+          if (pt.kind === 'spatial_3d') {
+            p.zDepth = p.zDepth === 0 ? 1 : 0; p.phaseTimer = 4.0; p.cooldown = 0.55;
+            p.vx = p.vx * 1.15 + Math.cos(pt.dir) * 160; p.vy = Math.min(p.vy, -160); p.airJumps = 1;
+            return;
+          }
+          if (pt.kind === 'spatial_4d') {
+            p.wHyper = p.wHyper === 0 ? 1 : 0; p.phaseTimer = 4.5; p.cooldown = 0.6;
+            const nx = Math.cos(pt.dir), ny = Math.sin(pt.dir);
+            p.x = Math.max(48 + p.w / 2, Math.min(W - 48 - p.w / 2, p.x + nx * 72));
+            p.y = Math.max(48 + p.h / 2, Math.min(H - 48 - p.h / 2, p.y + ny * 72 - 20));
+            p.vx = p.vx * 1.25 + nx * 240; p.vy = -260; p.airJumps = 1;
+            return;
+          }
+          if (pt.kind === 'time_lorentz') {
+            p.localMode = 'lorentz'; p.localTimer = 4.0; p.cooldown = 0.5;
+            p.vx = p.vx * 1.5 + Math.cos(pt.dir) * 320; p.vy = Math.min(p.vy, -240);
+            return;
+          }
+          if (pt.kind === 'time_rewind' && !p.chronoWalk) { p.localMode = 'rewind'; p.localTimer = 2.6; p.cooldown = 0.5; return; }
+          if (pt.kind === 'time_forward') { p.localMode = 'forward'; p.localTimer = 3.5; p.cooldown = 0.45; p.vx *= 1.35; p.vy = Math.min(p.vy, -320); return; }
+          if (pt.kind === 'time_stasis') { p.cooldown = 0.5; p.vy = -420; return; }
+          if (pt.kind === 'time_antigrav') { p.localMode = 'antigrav'; p.localTimer = 3.8; p.cooldown = 0.5; p.vy = Math.min(p.vy, -180); p.airJumps = 1; return; }
+          const pk = pairOf(pt.kind);
+          const target = pk ? portals.find(t => t.kind === pk) : null;
+          if (target) {
+            const spd = Math.max(Math.hypot(p.vx, p.vy), 360);
+            const nx = Math.cos(target.dir), ny = Math.sin(target.dir);
+            p.x = target.x + nx * 40; p.y = target.y + ny * 42;
+            p.vx = nx * spd; p.vy = ny * spd; p.onGround = false; p.ridingId = null; p.airJumps = 1; p.cooldown = 0.35; return;
+          }
+        }
+      }
+
+      function draw() {
+        ctx.fillStyle = '#F7F8FA';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#E8EDF3';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 20; x < W; x += 20) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
+        for (let y = 20; y < H; y += 20) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#D5DEE9';
+        ctx.beginPath();
+        for (let x = 100; x < W; x += 100) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
+        for (let y = 100; y < H; y += 100) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
+        ctx.stroke();
+
+        const phased = player.zDepth !== 0 || player.wHyper !== 0;
+
+        for (const e of entities) {
+          ctx.save();
+          ctx.translate(e.x, e.y);
+          if (e.zDepth !== 0 || e.wHyper !== 0) {
+            ctx.strokeStyle = e.wHyper !== 0 ? 'rgba(109,40,217,0.4)' : 'rgba(15,118,110,0.4)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-e.w / 2 - 4, -e.h / 2 - 4, e.w + 8, e.h + 8);
+          }
+          if (e.kind === 'wall') {
+            const ghostWall = phased && !PERIMETER_IDS.has(e.id);
+            if (ghostWall) { ctx.globalAlpha = 0.35; ctx.setLineDash([6, 4]); }
+            ctx.fillStyle = '#E8EEF5'; ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
+            ctx.strokeStyle = ghostWall ? '#0F766E' : '#1E293B'; ctx.lineWidth = 1.5; ctx.strokeRect(-e.w / 2, -e.h / 2, e.w, e.h);
+          } else if (e.kind === 'conveyor') {
+            ctx.fillStyle = '#1E293B';
+            ctx.beginPath(); ctx.roundRect(-e.w / 2, -e.h / 2, e.w, e.h, 11); ctx.fill();
+            const dir = e.convSpeed >= 0 ? 1 : -1;
+            const ph = ((e.convPhase % 24) + 24) % 24;
+            ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2;
+            for (let cx = -e.w / 2 + ph; cx < e.w / 2 - 6; cx += 24) {
+              ctx.beginPath(); ctx.moveTo(cx - 4 * dir, -5); ctx.lineTo(cx + 3 * dir, 0); ctx.lineTo(cx - 4 * dir, 5); ctx.stroke();
+            }
+          } else if (e.kind === 'platform') {
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
+            ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 1.75; ctx.strokeRect(-e.w / 2, -e.h / 2, e.w, e.h);
+            ctx.fillStyle = '#2563EB'; ctx.fillRect(-e.w / 2 + 8, -2, e.w - 16, 4);
+          } else if (e.kind === 'spring') {
+            ctx.fillStyle = '#334155'; ctx.fillRect(-e.w / 2, 4, e.w, 6);
+            ctx.fillStyle = '#D97706'; ctx.fillRect(-e.w / 2 + 2, -10 + e.springAnim * 6, e.w - 4, 6);
+          } else if (e.kind === 'plate') {
+            ctx.fillStyle = '#CBD5E1'; ctx.fillRect(-e.w / 2, 2, e.w, 6);
+            ctx.fillStyle = e.triggered ? '#059669' : '#EA580C';
+            ctx.fillRect(-e.w / 2 + 4, e.triggered ? 0 : -6, e.w - 8, e.triggered ? 4 : 6);
+          } else if (e.kind === 'gate') {
+            ctx.fillStyle = '#DCE4EE'; ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
+            ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1.75; ctx.strokeRect(-e.w / 2, -e.h / 2, e.w, e.h);
+          } else if (e.kind === 'crate') {
+            const cMap = { normal: '#1E293B', rewind: '#7C3AED', forward: '#D97706', stasis: '#4F46E5', antigrav: '#0284C7', lorentz: '#BE123C' };
+            ctx.fillStyle = '#FFFDF7'; ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
+            ctx.strokeStyle = cMap[e.localMode]; ctx.lineWidth = 2; ctx.strokeRect(-e.w / 2, -e.h / 2, e.w, e.h);
+          } else if (e.kind === 'sphere') {
+            const cMap = { normal: '#1E293B', rewind: '#7C3AED', forward: '#D97706', stasis: '#4F46E5', antigrav: '#0284C7', lorentz: '#BE123C' };
+            ctx.rotate(e.angle);
+            ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = cMap[e.localMode]; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = '#2563EB'; ctx.beginPath(); ctx.moveTo(-e.r + 4, 0); ctx.lineTo(e.r - 4, 0); ctx.moveTo(0, -e.r + 4); ctx.lineTo(0, e.r - 4); ctx.stroke();
+          } else if (e.kind === 'iron') {
+            ctx.fillStyle = '#CBD5E1'; ctx.fillRect(-e.w / 2, -e.h / 2, e.w, e.h);
+            ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2; ctx.strokeRect(-e.w / 2, -e.h / 2, e.w, e.h);
+            ctx.fillStyle = '#334155'; ctx.font = '700 11px monospace'; ctx.textAlign = 'center'; ctx.fillText('5x', 0, 4);
+          } else if (e.kind === 'sphere_3d') {
+            const R = e.hyperRadius || 34, zPos = e.zPos || 0, active = e.crossActive !== false && e.r > 3;
+            ctx.strokeStyle = 'rgba(15,118,110,0.34)'; ctx.lineWidth = 1.25; ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(0, 0, R, Math.max(4, Math.abs(Math.sin(e.dimPhase || 0)) * R * 0.55), 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            if (active) {
+              ctx.save(); ctx.rotate(e.angle);
+              ctx.fillStyle = 'rgba(204,251,241,0.88)'; ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#0F766E'; ctx.lineWidth = 2.25; ctx.stroke();
+              ctx.restore();
+            } else { ctx.fillStyle = '#0F766E'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill(); }
+            ctx.fillStyle = active ? '#0F766E' : '#64748B'; ctx.font = '700 9px monospace'; ctx.textAlign = 'center';
+            ctx.fillText((active ? '3D z:' : 'OUT z:') + zPos.toFixed(0), 0, -R - 6);
+          } else if (e.kind === 'cube_3d') {
+            const s = e.hyperRadius || 26, zPos = e.zPos || 0, active = e.crossActive !== false && e.slicePoly && e.slicePoly.length >= 3;
+            const pts = CUBE_V.map(v => {
+              const rv = rotateSO3({ x: v.x * s, y: v.y * s, z: v.z * s + zPos }, e.rotX || 0.4, e.rotY || 0.5, e.angle);
+              return project3D({ x: rv.x / s, y: rv.y / s, z: rv.z / s }, s, 4.2);
+            });
+            ctx.strokeStyle = 'rgba(15,118,110,0.38)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.beginPath();
+            for (const [a, b] of CUBE_E) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
+            ctx.stroke(); ctx.setLineDash([]);
+            if (active) {
+              ctx.fillStyle = 'rgba(204,251,241,0.9)'; ctx.strokeStyle = '#0F766E'; ctx.lineWidth = 2.25;
+              ctx.beginPath(); ctx.moveTo(e.slicePoly[0].x, e.slicePoly[0].y);
+              for (let i = 1; i < e.slicePoly.length; i++) ctx.lineTo(e.slicePoly[i].x, e.slicePoly[i].y);
+              ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+            ctx.fillStyle = active ? '#0F766E' : '#64748B'; ctx.font = '700 9px monospace'; ctx.textAlign = 'center';
+            ctx.fillText((active ? 'SO(3) z:' : 'OUT z:') + zPos.toFixed(0), 0, -s - 10);
+          } else if (e.kind === 'glome_4d') {
+            const R = e.hyperRadius || 38, zPos = e.zPos || 0, wPos = e.wPos || 0, active = e.crossActive !== false && e.r > 3;
+            const r3d = Math.sqrt(Math.max(0, R * R - wPos * wPos));
+            ctx.strokeStyle = 'rgba(109,40,217,0.28)'; ctx.lineWidth = 1.25; ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+            if (r3d > 3) { ctx.strokeStyle = 'rgba(109,40,217,0.5)'; ctx.beginPath(); ctx.arc(0, 0, r3d, 0, Math.PI * 2); ctx.stroke(); }
+            ctx.setLineDash([]);
+            if (active) {
+              ctx.fillStyle = 'rgba(237,233,254,0.9)'; ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#6D28D9'; ctx.lineWidth = 2.4; ctx.stroke();
+            } else { ctx.fillStyle = '#6D28D9'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill(); }
+            ctx.fillStyle = active ? '#6D28D9' : '#64748B'; ctx.font = '700 9px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(active ? 'S³ z:' + zPos.toFixed(0) + ' w:' + wPos.toFixed(0) : 'OUT w:' + wPos.toFixed(0), 0, -R - 6);
+          } else if (e.kind === 'tesseract_4d') {
+            const s = e.hyperRadius || 25, zPos = e.zPos || 0, wPos = e.wPos || 0, active = e.crossActive !== false && e.slicePoly && e.slicePoly.length >= 3;
+            const pts = TESS_V.map(v => {
+              const rv = rotateSO4(v, e.rotW || 0.5, e.rotX || 0.4, e.rotY || 0.3);
+              return project4D({ x: rv.x, y: rv.y, z: rv.z + zPos / s, w: rv.w + wPos / s }, s, 3.6, 3.8);
+            });
+            ctx.strokeStyle = 'rgba(109,40,217,0.42)'; ctx.lineWidth = 1.15; ctx.setLineDash([3, 3]); ctx.beginPath();
+            for (const [a, b] of TESS_E) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
+            ctx.stroke(); ctx.setLineDash([]);
+            if (active) {
+              ctx.fillStyle = 'rgba(237,233,254,0.92)'; ctx.strokeStyle = '#6D28D9'; ctx.lineWidth = 2.4;
+              ctx.beginPath(); ctx.moveTo(e.slicePoly[0].x, e.slicePoly[0].y);
+              for (let i = 1; i < e.slicePoly.length; i++) ctx.lineTo(e.slicePoly[i].x, e.slicePoly[i].y);
+              ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+            ctx.fillStyle = active ? '#6D28D9' : '#64748B'; ctx.font = '700 9px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(active ? '4D z:' + zPos.toFixed(0) + ' w:' + wPos.toFixed(0) : 'OUT w:' + wPos.toFixed(0), 0, -s - 14);
+          }
+          ctx.restore();
+        }
+
+        if (timelineTheory) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(109, 40, 217, 0.22)'; ctx.lineWidth = 1.25; ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(player.x - 140, player.y - 140); ctx.lineTo(player.x + 140, player.y + 140);
+          ctx.moveTo(player.x - 140, player.y + 140); ctx.lineTo(player.x + 140, player.y - 140);
+          ctx.stroke(); ctx.setLineDash([]);
+          for (const b of branches) {
+            if (b.samples.length < 2) continue;
+            const cur = b.id === activeBranchId;
+            ctx.strokeStyle = b.color; ctx.globalAlpha = cur ? 0.28 : 0.45;
+            ctx.lineWidth = cur ? 1.5 : 2;
+            ctx.setLineDash(cur ? [] : [3, 4]);
+            ctx.beginPath();
+            const step = Math.max(1, Math.floor(b.samples.length / 200));
+            ctx.moveTo(b.samples[0].x, b.samples[0].y);
+            for (let i = step; i < b.samples.length; i += step) ctx.lineTo(b.samples[i].x, b.samples[i].y);
+            const last = b.samples[b.samples.length - 1];
+            ctx.lineTo(last.x, last.y);
+            ctx.stroke(); ctx.setLineDash([]);
+          }
+          for (const g of getBranchGhostsAt(worldTime)) {
+            ctx.save(); ctx.translate(g.x, g.y); ctx.globalAlpha = 0.75;
+            ctx.strokeStyle = g.color; ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.roundRect(-10, -7, 20, 17, 4); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(-9, -21, 18, 13, 5); ctx.fill(); ctx.stroke();
+            ctx.setLineDash([]); ctx.fillStyle = g.color; ctx.font = '700 10px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(g.label, 0, -28); ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        const pColors = {
+          spatial_a: ['#2563EB', 'A'], spatial_b: ['#EA580C', 'B'],
+          spatial_c: ['#0D9488', 'C'], spatial_d: ['#E11D48', 'D'],
+          spatial_3d: ['#0F766E', '3D'], spatial_4d: ['#6D28D9', '4D'],
+          time_rewind: ['#7C3AED', '⟲'], time_forward: ['#D97706', '⏩'],
+          time_stasis: ['#4F46E5', '⏸'], time_antigrav: ['#0284C7', '↑G'],
+          time_lorentz: ['#BE123C', 'γ']
+        };
+        for (const pt of portals) {
+          const [col, lbl] = pColors[pt.kind];
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          if (pt.kind === 'spatial_3d') {
+            const pts = OCT_V.map(v => project3D(rotateSO3(v, pt.pulse * 0.55, pt.pulse * 0.8), 26));
+            ctx.strokeStyle = 'rgba(15, 118, 110, 0.8)'; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (const [a, b] of OCT_E) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
+            ctx.stroke();
+          } else if (pt.kind === 'spatial_4d') {
+            const pts = TESS_V.map(v => project4D(rotateSO4(v, pt.pulse * 0.45, pt.pulse * 0.35, pt.pulse * 0.25), 24));
+            ctx.strokeStyle = 'rgba(109, 40, 217, 0.74)'; ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            for (const [a, b] of TESS_E) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
+            ctx.stroke();
+          }
+          const isHyper = pt.kind === 'spatial_3d' || pt.kind === 'spatial_4d';
+          ctx.fillStyle = isHyper ? 'rgba(255,255,255,0.72)' : col;
+          ctx.strokeStyle = isHyper ? col : '#FFFFFF';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.roundRect(-pt.w / 2, -pt.h / 2, pt.w, pt.h, 6); ctx.fill(); ctx.stroke();
+          const nx = Math.cos(pt.dir), ny = Math.sin(pt.dir);
+          ctx.strokeStyle = col; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(nx * 10, ny * 10); ctx.lineTo(nx * 24, ny * 24); ctx.stroke();
+          ctx.fillStyle = isHyper ? col : '#FFFFFF';
+          ctx.font = '700 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, 0, 0.5);
+          ctx.restore();
+        }
+
+        if (player.pulseAnim > 0) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(37, 99, 235, ' + (player.pulseAnim * 0.7) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(player.x, player.y, (1 - player.pulseAnim) * 130 + 18, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        if (player.zDepth !== 0 || player.wHyper !== 0) {
+          ctx.strokeStyle = player.wHyper !== 0 ? '#6D28D9' : '#0F766E';
+          ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(0, 0, 31, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        }
+        if (player.chronoWalk) {
+          ctx.strokeStyle = '#7C3AED'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        }
+        const stride = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.walk) * 6 : 0;
+        ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(-5 - stride, 20); ctx.moveTo(4, 8); ctx.lineTo(5 + stride, 20); ctx.stroke();
+        ctx.fillStyle = player.chronoWalk ? '#7C3AED' : player.slamming ? '#EA580C' : player.wHyper !== 0 ? '#6D28D9' : player.zDepth !== 0 ? '#0F766E' : '#2563EB';
+        ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 1.75;
+        ctx.beginPath(); ctx.roundRect(-10, -7, 20, 17, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.roundRect(-9, -21, 18, 13, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0F172A'; ctx.fillRect(player.facing > 0 ? 1 : -7, -17, 6, 4);
+        ctx.restore();
+
+        if (mode === 'ARCHITECT' && mouse.inside && dragStart) {
+          ctx.strokeStyle = '#EA580C'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(dragStart.x, dragStart.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+        }
+      }
+
+      function updateTelemetry() {
+        scrubber.max = Math.max(1, history.length - 1);
+        scrubber.value = historyIndex;
+        timeReadout.textContent = 'T+' + worldTime.toFixed(2).padStart(5, '0') + 's';
+        if (!timelineTheory) return;
+
+        const g = lorentzGamma(player.vx, player.vy);
+        const sM = 0.01, gSI = 9.81;
+        let lag = 0.5 * ((player.vx * sM) ** 2 + (player.vy * sM) ** 2) - gSI * Math.max(0, (560 - player.y) * sM);
+        for (const o of entities) {
+          if (!o.dyn) continue;
+          lag += 0.5 * o.mass * ((o.vx * sM) ** 2 + (o.vy * sM) ** 2) - o.mass * gSI * Math.max(0, (560 - o.y) * sM);
+        }
+        let div = 0;
+        const alpha = branches[0];
+        if (alpha && alpha.id !== activeBranchId && alpha.samples.length > 0) {
+          let best = alpha.samples[0], bestD = Math.abs(best.t - worldTime);
+          for (const s of alpha.samples) {
+            const d = Math.abs(s.t - worldTime);
+            if (d < bestD) { bestD = d; best = s; }
+          }
+          div = Math.hypot(player.x - best.x, player.y - best.y) * sM;
+        }
+        mTau.textContent = player.properTime.toFixed(2) + 's';
+        mGamma.textContent = g.toFixed(3);
+        mLag.textContent = (lag >= 0 ? '+' : '') + lag.toFixed(2) + 'J';
+        mDiv.textContent = div.toFixed(2) + 'm';
+        mDim.textContent = '(' + player.zDepth + ',' + player.wHyper + ')';
+      }
+
+      function updateUI() {
+        modeBtn.textContent = 'Mode: ' + (mode === 'CHARACTER' ? 'Character (Tab)' : 'Architect (Tab)');
+        modeBtn.className = mode === 'CHARACTER' ? 'active' : '';
+        theoryBtn.textContent = 'Theory (Y): ' + (timelineTheory ? 'On' : 'Off');
+        theoryBtn.className = timelineTheory ? 'active-teal' : '';
+        theoryBar.classList.toggle('open', timelineTheory);
+        chronoBtn.textContent = 'Chrono-Walk (T): ' + (player.chronoWalk ? 'On' : 'Off');
+        chronoBtn.className = player.chronoWalk ? 'active-indigo' : '';
+        palette.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tool === currentTool));
+        speedBtns.querySelectorAll('button').forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === timeScale));
+
+        branchBtns.innerHTML = '';
+        for (const b of branches) {
+          const btn = document.createElement('button');
+          btn.textContent = b.label;
+          if (b.id === activeBranchId) {
+            btn.style.background = b.color;
+            btn.style.color = '#fff';
+            btn.style.borderColor = b.color;
+          }
+          btn.addEventListener('click', () => switchBranch(b.id));
+          branchBtns.appendChild(btn);
+        }
+        updateTelemetry();
+      }
+
+      function canvasCoords(ev) {
+        const r = canvas.getBoundingClientRect();
+        return { x: ((ev.clientX - r.left) / r.width) * W, y: ((ev.clientY - r.top) / r.height) * H };
+      }
+
+      canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+      canvas.addEventListener('pointerdown', ev => {
+        const pt = canvasCoords(ev);
+        mouse.x = pt.x; mouse.y = pt.y;
+        if (mode === 'CHARACTER') {
+          if (ev.button === 2) keys.pulse = true;
+          else if (player.grabbedId) keys.thrw = true;
+          else keys.pulse = true;
+          return;
+        }
+        if (ev.button === 2 || currentTool === 'erase') {
+          portals = portals.filter(p => Math.abs(pt.x - p.x) > p.w / 2 + 10 || Math.abs(pt.y - p.y) > p.h / 2 + 10);
+          entities = entities.filter(e => e.locked || Math.abs(pt.x - e.x) > e.w / 2 + 8 || Math.abs(pt.y - e.y) > e.h / 2 + 8);
+          return;
+        }
+        if (currentTool === 'select') {
+          draggingItem = portals.find(p => Math.abs(pt.x - p.x) < p.w / 2 + 12 && Math.abs(pt.y - p.y) < p.h / 2 + 12)
+            || entities.find(e => !e.locked && Math.abs(pt.x - e.x) < e.w / 2 + 8 && Math.abs(pt.y - e.y) < e.h / 2 + 8);
+          return;
+        }
+        dragStart = pt;
+      });
+
+      canvas.addEventListener('pointermove', ev => {
+        const pt = canvasCoords(ev);
+        mouse.x = pt.x; mouse.y = pt.y; mouse.inside = true;
+        if (draggingItem) {
+          draggingItem.x = pt.x; draggingItem.y = pt.y;
+          if (draggingItem.ox !== undefined) { draggingItem.ox = pt.x; draggingItem.oy = pt.y; }
+          if (draggingItem.gateClosedY !== undefined) draggingItem.gateClosedY = pt.y;
+        }
+      });
+
+      window.addEventListener('pointerup', ev => {
+        if (draggingItem) { draggingItem = null; return; }
+        if (!dragStart) return;
+        const pt = canvasCoords(ev);
+        const vx = (pt.x - dragStart.x) * 3, vy = (pt.y - dragStart.y) * 3;
+        const sx = dragStart.x, sy = dragStart.y;
+        dragStart = null;
+        if (currentTool === 'crate') entities.push({ id: nextId('cr'), kind: 'crate', x: sx, y: sy, w: 40, h: 40, vx, vy, angle: 0, mass: 1.5, rest: 0.15, dyn: true, ...baseObj() });
+        else if (currentTool === 'sphere') entities.push({ id: nextId('sp'), kind: 'sphere', x: sx, y: sy, w: 36, h: 36, r: 18, vx, vy, angle: 0, mass: 1, rest: 0.8, dyn: true, ...baseObj() });
+        else if (currentTool === 'iron') entities.push({ id: nextId('ir'), kind: 'iron', x: sx, y: sy, w: 46, h: 46, vx, vy, angle: 0, mass: 4, rest: 0.05, dyn: true, ...baseObj() });
+        else if (currentTool === 'sphere_3d') { const o = { id: nextId('s3d'), kind: 'sphere_3d', x: sx, y: sy, w: 68, h: 68, r: 34, vx, vy, angle: 0, mass: 1.8, rest: 0.78, dyn: true, hyperRadius: 34, zAmp: 52, wAmp: 0, dimPhase: 0, dimSpeed: 1.35, rotX: 0, rotY: 0, rotW: 0, ...baseObj() }; updateHigherDim(o, 0); entities.push(o); }
+        else if (currentTool === 'cube_3d') { const o = { id: nextId('c3d'), kind: 'cube_3d', x: sx, y: sy, w: 52, h: 52, vx, vy, angle: 0, mass: 2.2, rest: 0.25, dyn: true, hyperRadius: 26, zAmp: 46, wAmp: 0, dimPhase: 0.4, dimSpeed: 1.15, rotX: 0.5, rotY: 0.4, rotW: 0, ...baseObj() }; updateHigherDim(o, 0); entities.push(o); }
+        else if (currentTool === 'glome_4d') { const o = { id: nextId('g4d'), kind: 'glome_4d', x: sx, y: sy, w: 76, h: 76, r: 38, vx, vy, angle: 0, mass: 2.4, rest: 0.82, dyn: true, hyperRadius: 38, zAmp: 34, wAmp: 36, dimPhase: 0.2, dimSpeed: 1.25, rotX: 0, rotY: 0, rotW: 0, ...baseObj() }; updateHigherDim(o, 0); entities.push(o); }
+        else if (currentTool === 'tesseract_4d') { const o = { id: nextId('t4d'), kind: 'tesseract_4d', x: sx, y: sy, w: 56, h: 56, vx, vy, angle: 0, mass: 2.8, rest: 0.3, dyn: true, hyperRadius: 25, zAmp: 28, wAmp: 32, dimPhase: 0, dimSpeed: 1.05, rotX: 0.45, rotY: 0.35, rotW: 0.55, ...baseObj() }; updateHigherDim(o, 0); entities.push(o); }
+        else if (currentTool === 'conveyor_r') entities.push({ id: nextId('cv'), kind: 'conveyor', x: sx, y: sy, w: 200, h: 22, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.1, dyn: false, convSpeed: 165, convPhase: 0, ...baseObj() });
+        else if (currentTool === 'conveyor_l') entities.push({ id: nextId('cv'), kind: 'conveyor', x: sx, y: sy, w: 200, h: 22, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.1, dyn: false, convSpeed: -165, convPhase: 0, ...baseObj() });
+        else if (currentTool === 'platform') entities.push({ id: nextId('pl'), kind: 'platform', x: sx, y: sy, w: 110, h: 22, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.1, dyn: false, ox: sx, oy: sy, rx: 110, ry: 0, pspeed: 1.8, pphase: 0, px: sx, py: sy, ...baseObj() });
+        else if (currentTool === 'spring') entities.push({ id: nextId('sr'), kind: 'spring', x: sx, y: sy, w: 70, h: 20, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, springPower: 840, springAnim: 0, ...baseObj() });
+        else if (currentTool === 'plate') entities.push({ id: nextId('pt'), kind: 'plate', x: sx, y: sy, w: 72, h: 16, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0, dyn: false, channel: 'A', triggered: false, ...baseObj() });
+        else if (currentTool === 'gate') entities.push({ id: nextId('gt'), kind: 'gate', x: sx, y: sy, w: 26, h: 140, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, channel: 'A', gateClosedY: sy, gateOpenOffset: -130, ...baseObj() });
+        else if (currentTool === 'wall') entities.push({ id: nextId('wl'), kind: 'wall', x: sx, y: sy, w: 120, h: 24, vx: 0, vy: 0, angle: 0, mass: 0, rest: 0.2, dyn: false, ...baseObj() });
+        else if (currentTool.startsWith('portal_')) {
+          const map = {
+            portal_a: 'spatial_a', portal_b: 'spatial_b', portal_c: 'spatial_c', portal_d: 'spatial_d',
+            portal_3d: 'spatial_3d', portal_4d: 'spatial_4d',
+            portal_rewind: 'time_rewind', portal_forward: 'time_forward', portal_stasis: 'time_stasis',
+            portal_antigrav: 'time_antigrav', portal_lorentz: 'time_lorentz'
+          };
+          const k = map[currentTool];
+          if (k === 'spatial_a' || k === 'spatial_b' || k === 'spatial_c' || k === 'spatial_d') portals = portals.filter(p => p.kind !== k);
+          const isHyper = k === 'spatial_3d' || k === 'spatial_4d';
+          const horiz = Math.abs(Math.sin(portalAngle)) > 0.7;
+          portals.push({ id: nextId('pt'), kind: k, x: sx, y: sy, w: isHyper ? 26 : horiz ? 76 : 18, h: isHyper ? 78 : horiz ? 18 : 76, dir: portalAngle, pulse: 0 });
+        }
+      });
+
+      window.addEventListener('keydown', ev => {
+        if (ev.key === 'Tab') { ev.preventDefault(); mode = mode === 'CHARACTER' ? 'ARCHITECT' : 'CHARACTER'; updateUI(); }
+        if (ev.key === 'a' || ev.key === 'A' || ev.key === 'ArrowLeft') keys.left = true;
+        if (ev.key === 'd' || ev.key === 'D' || ev.key === 'ArrowRight') keys.right = true;
+        if (ev.key === 's' || ev.key === 'S' || ev.key === 'ArrowDown') { if (ev.key === 'ArrowDown') ev.preventDefault(); keys.down = true; }
+        if (ev.key === 'w' || ev.key === 'W' || ev.key === 'ArrowUp' || ev.key === ' ') { ev.preventDefault(); if (!ev.repeat) keys.jump = true; }
+        if ((ev.key === 'e' || ev.key === 'E') && !ev.repeat) keys.grab = true;
+        if ((ev.key === 'f' || ev.key === 'F') && !ev.repeat) keys.thrw = true;
+        if (ev.key === 'Shift' && !ev.repeat) keys.dash = true;
+        if ((ev.key === 'x' || ev.key === 'X') && !ev.repeat) keys.pulse = true;
+        if (ev.key === 'r' || ev.key === 'R') keys.rewind = true;
+        if (ev.key === 't' || ev.key === 'T') { player.chronoWalk = !player.chronoWalk; updateUI(); }
+        if (ev.key === 'y' || ev.key === 'Y') { timelineTheory = !timelineTheory; updateUI(); }
+        if (ev.key === 'p' || ev.key === 'P') { timeScale = timeScale === 0 ? 1 : 0; updateUI(); }
+        if (ev.key === 'q' || ev.key === 'Q') { portalAngle = (portalAngle + Math.PI / 2) % (Math.PI * 2); }
+      });
+
+      window.addEventListener('keyup', ev => {
+        if (ev.key === 'a' || ev.key === 'A' || ev.key === 'ArrowLeft') keys.left = false;
+        if (ev.key === 'd' || ev.key === 'D' || ev.key === 'ArrowRight') keys.right = false;
+        if (ev.key === 's' || ev.key === 'S' || ev.key === 'ArrowDown') keys.down = false;
+        if (ev.key === 'r' || ev.key === 'R') keys.rewind = false;
+      });
+
+      modeBtn.addEventListener('click', () => { mode = mode === 'CHARACTER' ? 'ARCHITECT' : 'CHARACTER'; updateUI(); });
+      theoryBtn.addEventListener('click', () => { timelineTheory = !timelineTheory; updateUI(); });
+      forkBtn.addEventListener('click', forkBranchNow);
+      rotateBtn.addEventListener('click', () => { portalAngle = (portalAngle + Math.PI / 2) % (Math.PI * 2); });
+      resetBtn.addEventListener('click', () => initPreset(presetSelect.value));
+      presetSelect.addEventListener('change', () => initPreset(presetSelect.value));
+      chronoBtn.addEventListener('click', () => { player.chronoWalk = !player.chronoWalk; updateUI(); });
+      scrubber.addEventListener('input', () => {
+        timeScale = 0;
+        historyIndex = Math.max(0, Math.min(history.length - 1, Number(scrubber.value)));
+        if (history[historyIndex]) restoreSnapshot(history[historyIndex], false);
+        updateUI();
+      });
+      palette.addEventListener('click', ev => {
+        const btn = ev.target.closest('button[data-tool]');
+        if (!btn) return;
+        currentTool = btn.dataset.tool;
+        mode = 'ARCHITECT';
+        updateUI();
+      });
+      speedBtns.addEventListener('click', ev => {
+        const btn = ev.target.closest('button[data-speed]');
+        if (!btn) return;
+        timeScale = Number(btn.dataset.speed);
+        updateUI();
+      });
+
+      initPreset('sandbox');
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        stepPhysics(dt);
+        draw();
+        updateTelemetry();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

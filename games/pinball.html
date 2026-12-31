@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hyper-Velocity Pinball</title>
+    <style>
+        body {
+            background-color: #030307;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+        #gameContainer {
+            text-align: center;
+        }
+        canvas {
+            border: 4px solid #555;
+            background: #090911;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.4);
+            border-radius: 8px;
+        }
+        .controls {
+            margin-top: 15px;
+            font-size: 15px;
+            color: #aaa;
+            letter-spacing: 0.5px;
+        }
+        span {
+            color: #00ffff;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <h1 style="margin: 5px; color: #00ffff; text-shadow: 0 0 15px rgba(0,255,255,0.7);">OVERDRIVE PINBALL</h1>
+    <div style="font-size: 24px; margin-bottom: 10px; font-weight: bold;">SCORE: <span id="score">0</span></div>
+    <canvas id="pinballCanvas" width="450" height="600"></canvas>
+    <div class="controls">
+        <span>SPACEBAR</span> to Turbo Launch | <span>LEFT & RIGHT ARROWS</span> for Fast Flippers
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("pinballCanvas");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+
+let score = 0;
+const gravity = 0.35; 
+
+const keys = { ArrowLeft: false, ArrowRight: false, Space: false };
+
+// The Ball
+const ball = {
+    x: 425,
+    y: 560,
+    vx: 0,
+    vy: 0,
+    radius: 8, 
+    color: "#ffffff",
+    isLaunched: false,
+    reset() {
+        this.x = 425;
+        this.y = 560;
+        this.vx = 0;
+        this.vy = 0;
+        this.isLaunched = false;
+    }
+};
+
+// High-Speed Flippers 
+const leftFlipper = {
+    pivotX: 130, pivotY: 540,
+    length: 70, angle: 0.5,
+    targetUpAngle: -0.4, targetDownAngle: 0.5,
+    currentAngle: 0.5, speed: 0.45 
+};
+
+const rightFlipper = {
+    pivotX: 270, pivotY: 540,
+    length: 70, angle: Math.PI - 0.5,
+    targetUpAngle: Math.PI + 0.4, targetDownAngle: Math.PI - 0.5,
+    currentAngle: Math.PI - 0.5, speed: 0.45 
+};
+
+// Obstacles
+const bumpers = [
+    { x: 200, y: 120, radius: 18, color: "#ff0055", points: 500, moveX: 4, minX: 100, maxX: 300, flash: 0 },
+    { x: 150, y: 200, radius: 15, color: "#ff0055", points: 500, moveX: -5, minX: 80, maxX: 320, flash: 0 },
+    { x: 200, y: 280, radius: 22, color: "#00ffcc", points: 1000, moveX: 0, flash: 0 },
+    { x: 140, y: 330, radius: 14, color: "#ffff00", points: 250, moveX: 0, flash: 0 },
+    { x: 260, y: 330, radius: 14, color: "#ffff00", points: 250, moveX: 0, flash: 0 },
+    { x: 70, y: 150, radius: 10, color: "#ff00ff", points: 150, moveX: 0, flash: 0 },
+    { x: 330, y: 150, radius: 10, color: "#ff00ff", points: 150, moveX: 0, flash: 0 }
+];
+
+// Structural Layout
+const walls = [
+    { x1: 0, y1: 0, x2: 450, y2: 0, bouncy: false },       
+    { x1: 0, y1: 0, x2: 0, y2: 600, bouncy: false },       
+    { x1: 450, y1: 0, x2: 450, y2: 600, bouncy: false },   
+    { x1: 400, y1: 100, x2: 400, y2: 600, bouncy: false }, // Plunger Inner Wall
+    { x1: 400, y1: 100, x2: 350, y2: 30, bouncy: false },  // Inner Top Arch
+    
+    // **THE FIX**: Top-Right Deflector Wall! This smashes the ball left into the map.
+    { x1: 450, y1: 90, x2: 370, y2: 10, bouncy: true, color: "#ff00ff" },
+
+    // Hyper Slingshots 
+    { x1: 130, y1: 470, x2: 60, y2: 380, bouncy: true, color: "#00ffff" },
+    { x1: 270, y1: 470, x2: 340, y2: 380, bouncy: true, color: "#00ffff" },
+
+    // Out-lane Ramp Slides
+    { x1: 0, y1: 480, x2: 130, y2: 550, bouncy: false },
+    { x1: 400, y1: 480, x2: 270, y2: 550, bouncy: false }
+];
+
+// Listeners
+window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft") keys.ArrowLeft = true;
+    if (e.code === "ArrowRight") keys.ArrowRight = true;
+    if (e.code === "Space") keys.Space = true;
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault(); 
+});
+
+window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft") keys.ArrowLeft = false;
+    if (e.code === "ArrowRight") keys.ArrowRight = false;
+    if (e.code === "Space") keys.Space = false;
+});
+
+function distance(x1, y1, x2, y2) { return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2); }
+
+function checkWallCollision(w) {
+    const dx = w.x2 - w.x1;
+    const dy = w.y2 - w.y1;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const u = ((ball.x - w.x1) * dx + (ball.y - w.y1) * dy) / (len * len);
+
+    let cx, cy;
+    if (u < 0) { cx = w.x1; cy = w.y1; }
+    else if (u > 1) { cx = w.x2; cy = w.y2; }
+    else { cx = w.x1 + u * dx; cy = w.y1 + u * dy; }
+
+    const dist = distance(ball.x, ball.y, cx, cy);
+
+    if (dist < ball.radius) {
+        let nx = ball.x - cx;
+        let ny = ball.y - cy;
+        const nLen = Math.sqrt(nx * nx + ny * ny);
+        if (nLen === 0) return;
+        nx /= nLen;
+        ny /= nLen;
+
+        ball.x = cx + nx * ball.radius;
+
+        const dot = ball.vx * nx + ball.vy * ny;
+        
+        const bounceDampener = w.bouncy ? 2.2 : 0.75; 
+        
+        ball.vx = (ball.vx - 2 * dot * nx) * bounceDampener;
+        ball.vy = (ball.vy - 2 * dot * ny) * bounceDampener;
+        
+        // Raised speed limit so the plunger launch doesn't get nerfed
+        const maxSpeed = 35;
+        if (ball.vx > maxSpeed) ball.vx = maxSpeed;
+        if (ball.vx < -maxSpeed) ball.vx = -maxSpeed;
+        if (ball.vy > maxSpeed) ball.vy = maxSpeed;
+        if (ball.vy < -maxSpeed) ball.vy = -maxSpeed;
+    }
+}
+
+function checkFlipperCollision(f, isRight) {
+    const fx2 = f.pivotX + Math.cos(f.currentAngle) * f.length;
+    const fy2 = f.pivotY + Math.sin(f.currentAngle) * f.length;
+    
+    const dx = fx2 - f.pivotX;
+    const dy = fy2 - f.pivotY;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const u = ((ball.x - f.pivotX) * dx + (ball.y - f.pivotY) * dy) / (len * len);
+
+    if (u >= 0 && u <= 1) {
+        const cx = f.pivotX + u * dx;
+        const cy = f.pivotY + u * dy;
+        const dist = distance(ball.x, ball.y, cx, cy);
+
+        if (dist < ball.radius) {
+            let nx = ball.x - cx;
+            let ny = ball.y - cy;
+            const nLen = Math.sqrt(nx * nx + ny * ny);
+            nx /= nLen;
+            ny /= nLen;
+
+            ball.x = cx + nx * ball.radius;
+
+            const dot = ball.vx * nx + ball.vy * ny;
+            ball.vx = (ball.vx - 2 * dot * nx) * 0.6;
+            ball.vy = (ball.vy - 2 * dot * ny) * 0.6;
+
+            const isMovingUp = isRight ? keys.ArrowRight : keys.ArrowLeft;
+            if (isMovingUp) {
+                const linearVelocity = u * f.length * f.speed;
+                ball.vx += -ny * linearVelocity * (isRight ? -0.7 : 0.7);
+                ball.vy += -nx * linearVelocity * 0.7 - 14; 
+            }
+        }
+    }
+}
+
+function update() {
+    // **THE FIX**: Straight launch! No horizontal drift while in the tube.
+    if (!ball.isLaunched) {
+        if (keys.Space) {
+            ball.vy = -32; 
+            ball.vx = 0;   // Keeps the ball perfectly centered in the tube
+            ball.isLaunched = true;
+        }
+    } else {
+        ball.vy += gravity;
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+    }
+
+    if (keys.ArrowLeft) leftFlipper.currentAngle = Math.max(leftFlipper.targetUpAngle, leftFlipper.currentAngle - leftFlipper.speed);
+    else leftFlipper.currentAngle = Math.min(leftFlipper.targetDownAngle, leftFlipper.currentAngle + leftFlipper.speed);
+
+    if (keys.ArrowRight) rightFlipper.currentAngle = Math.min(rightFlipper.targetUpAngle, rightFlipper.currentAngle + rightFlipper.speed);
+    else rightFlipper.currentAngle = Math.max(rightFlipper.targetDownAngle, rightFlipper.currentAngle - rightFlipper.speed);
+
+    walls.forEach(checkWallCollision);
+    checkFlipperCollision(leftFlipper, false);
+    checkFlipperCollision(rightFlipper, true);
+
+    bumpers.forEach(b => {
+        if (b.moveX !== 0) {
+            b.x += b.moveX;
+            if (b.x > b.maxX || b.x < b.minX) b.moveX *= -1; 
+        }
+
+        if (b.flash > 0) b.flash--;
+
+        const dist = distance(ball.x, ball.y, b.x, b.y);
+        if (dist < ball.radius + b.radius) {
+            let nx = (ball.x - b.x) / dist;
+            let ny = (ball.y - b.y) / dist;
+            ball.x = b.x + nx * (ball.radius + b.radius);
+
+            const hyperBounceForce = 15; 
+            ball.vx = nx * hyperBounceForce;
+            ball.vy = ny * hyperBounceForce;
+
+            score += b.points;
+            scoreEl.textContent = score;
+            b.flash = 12; 
+        }
+    });
+
+    if (ball.y > canvas.height) ball.reset();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Walls
+    walls.forEach(w => {
+        ctx.strokeStyle = w.color || "#444";
+        ctx.lineWidth = w.bouncy ? 7 : 4;
+        ctx.beginPath();
+        ctx.moveTo(w.x1, w.y1);
+        ctx.lineTo(w.x2, w.y2);
+        ctx.stroke();
+        
+        if (w.bouncy) {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = w.color;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+    });
+
+    // Bumpers
+    bumpers.forEach(b => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius + (b.flash > 0 ? 4 : 0), 0, Math.PI * 2); 
+        ctx.fillStyle = b.flash > 0 ? "#ffffff" : b.color; 
+        ctx.shadowBlur = b.flash > 0 ? 30 : 12;
+        ctx.shadowColor = b.color;
+        ctx.fill();
+        ctx.shadowBlur = 0; 
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    });
+
+    // Flippers
+    ctx.strokeStyle = "#00ffff";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    
+    ctx.beginPath();
+    ctx.moveTo(leftFlipper.pivotX, leftFlipper.pivotY);
+    ctx.lineTo(leftFlipper.pivotX + Math.cos(leftFlipper.currentAngle) * leftFlipper.length, leftFlipper.pivotY + Math.sin(leftFlipper.currentAngle) * leftFlipper.length);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(rightFlipper.pivotX, rightFlipper.pivotY);
+    ctx.lineTo(rightFlipper.pivotX + Math.cos(rightFlipper.currentAngle) * rightFlipper.length, rightFlipper.pivotY + Math.sin(rightFlipper.currentAngle) * rightFlipper.length);
+    ctx.stroke();
+
+    // Launcher Spring
+    if (!ball.isLaunched) {
+        ctx.fillStyle = keys.Space ? "#ff0055" : "#00ffff";
+        ctx.fillRect(414, 575, 14, 15);
+    }
+
+    // Ball
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fillStyle = ball.color;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = "#fff";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>

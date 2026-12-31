@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Falling Blocks Dodge Game</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #111;
+      font-family: Arial;
+      color: white;
+    }
+    #game {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: #222;
+      overflow: hidden;
+    }
+    .player {
+      position: absolute;
+      bottom: 20px;
+      width: 60px;
+      height: 20px;
+      background: #4caf50;
+      border-radius: 4px;
+    }
+    .block {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      background: #e53935;
+    }
+    .power {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      background: #00e5ff;
+      border-radius: 50%;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game"></div>
+
+<script>
+const game = document.getElementById("game");
+const player = document.createElement("div");
+player.className = "player";
+game.appendChild(player);
+
+let playerX = window.innerWidth / 2;
+let speed = 6;
+let blocks = [];
+let powers = [];
+let fallSpeed = 4;
+let slowMode = false;
+let shrinkMode = false;
+let shrinkTimer = 0;
+let slowTimer = 0;
+
+function spawnBlock() {
+  const b = document.createElement("div");
+  b.className = "block";
+  b.style.left = Math.random() * (window.innerWidth - 40) + "px";
+  b.y = -40;
+  game.appendChild(b);
+  blocks.push(b);
+}
+
+function spawnPower() {
+  const p = document.createElement("div");
+  p.className = "power";
+  p.style.left = Math.random() * (window.innerWidth - 30) + "px";
+  p.y = -30;
+  game.appendChild(p);
+  powers.push(p);
+}
+
+function movePlayer() {
+  player.style.left = playerX + "px";
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") playerX -= speed;
+  if (e.key === "ArrowRight") playerX += speed;
+});
+
+function rect(el) {
+  return el.getBoundingClientRect();
+}
+
+function update() {
+  // Power-up timers
+  if (slowMode) {
+    slowTimer--;
+    if (slowTimer <= 0) {
+      fallSpeed = 4;
+      slowMode = false;
+    }
+  }
+
+  if (shrinkMode) {
+    shrinkTimer--;
+    if (shrinkTimer <= 0) {
+      player.style.width = "60px";
+      shrinkMode = false;
+    }
+  }
+
+  // Move blocks
+  blocks.forEach((b, i) => {
+    b.y += fallSpeed;
+    b.style.top = b.y + "px";
+
+    if (b.y > window.innerHeight) {
+      b.remove();
+      blocks.splice(i, 1);
+    }
+
+    if (rect(b).bottom > rect(player).top &&
+        rect(b).right > rect(player).left &&
+        rect(b).left < rect(player).right) {
+      alert("Game Over!");
+      location.reload();
+    }
+  });
+
+  // Move power-ups
+  powers.forEach((p, i) => {
+    p.y += fallSpeed * 0.8;
+    p.style.top = p.y + "px";
+
+    if (p.y > window.innerHeight) {
+      p.remove();
+      powers.splice(i, 1);
+    }
+
+    if (rect(p).bottom > rect(player).top &&
+        rect(p).right > rect(player).left &&
+        rect(p).left < rect(player).right) {
+
+      p.remove();
+      powers.splice(i, 1);
+
+      // Random power-up
+      if (Math.random() < 0.5) {
+        slowMode = true;
+        fallSpeed = 1.5;
+        slowTimer = 300;
+      } else {
+        shrinkMode = true;
+        player.style.width = "30px";
+        shrinkTimer = 300;
+      }
+    }
+  });
+
+  movePlayer();
+  requestAnimationFrame(update);
+}
+
+// Spawn loops
+setInterval(spawnBlock, 600);
+setInterval(spawnPower, 5000);
+
+update();
+</script>
+
+</body>
+</html>

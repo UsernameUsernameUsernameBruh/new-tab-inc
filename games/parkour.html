@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>2D Platformer Chaos (Fixed Jump)</title>
+  <style>
+    body {
+      margin: 0;
+      background: #111;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      background: #222;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 900;
+canvas.height = 500;
+
+const keys = {};
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// ⭐ FIXED JUMP PHYSICS ⭐
+const gravity = 0.45;
+
+const player = {
+  x: 100,
+  y: 0,
+  w: 30,
+  h: 40,
+  vx: 0,
+  vy: 0,
+  speed: 5,
+  onGround: false,
+  jumpsLeft: 1,
+  maxJumps: 1,
+  jumpPressed: false
+};
+
+const enemy = {
+  x: 700,
+  y: 0,
+  w: 30,
+  h: 40,
+  vx: 0,
+  vy: 0,
+  speed: 3,
+  onGround: false
+};
+
+const platforms = [
+  { x: 0,   y: 460, w: 900, h: 40, type: "solid", fallTimer: 0 },
+  { x: 150, y: 360, w: 120, h: 20, type: "fall",  fallTimer: 0 },
+  { x: 350, y: 300, w: 120, h: 20, type: "solid", fallTimer: 0 },
+  { x: 550, y: 260, w: 120, h: 20, type: "fall",  fallTimer: 0 },
+  { x: 750, y: 200, w: 120, h: 20, type: "solid", fallTimer: 0 }
+];
+
+const powerups = [
+  { x: 380, y: 260, w: 20, h: 20, type: "doubleJump", taken: false }
+];
+
+function rect(a, b) {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+function updatePlayer(obj) {
+  obj.vx = 0;
+  if (keys["ArrowLeft"] || keys["a"]) obj.vx = -obj.speed;
+  if (keys["ArrowRight"] || keys["d"]) obj.vx = obj.speed;
+
+  // ⭐ FIXED JUMP SYSTEM ⭐
+  if ((keys["ArrowUp"] || keys["w"] || keys[" "]) && obj.jumpsLeft > 0) {
+    if (!obj.jumpPressed) {
+      if (obj.jumpsLeft === obj.maxJumps) {
+        obj.vy = -16; // first jump
+      } else {
+        obj.vy = -14; // double jump
+      }
+      obj.jumpsLeft--;
+      obj.jumpPressed = true;
+    }
+  } else {
+    obj.jumpPressed = false;
+  }
+
+  obj.vy += gravity;
+  obj.x += obj.vx;
+  obj.y += obj.vy;
+
+  obj.onGround = false;
+
+  platforms.forEach(p => {
+    if (p.type === "fall" && p.fallTimer > 0) {
+      p.fallTimer++;
+      if (p.fallTimer > 40) p.y += 5;
+    }
+
+    const future = { x: obj.x, y: obj.y, w: obj.w, h: obj.h };
+
+    if (rect(future, p)) {
+      if (obj.vy > 0 && obj.y + obj.h - obj.vy <= p.y) {
+        obj.y = p.y - obj.h;
+        obj.vy = 0;
+        obj.onGround = true;
+        obj.jumpsLeft = obj.maxJumps;
+
+        if (p.type === "fall" && p.fallTimer === 0) {
+          p.fallTimer = 1;
+        }
+      }
+    }
+  });
+
+  if (obj.y > canvas.height + 200) {
+    obj.x = 100;
+    obj.y = 0;
+    obj.vx = obj.vy = 0;
+  }
+}
+
+function updateEnemy() {
+  enemy.vx = 0;
+  if (player.x < enemy.x - 5) enemy.vx = -enemy.speed;
+  if (player.x > enemy.x + 5) enemy.vx = enemy.speed;
+
+  enemy.vy += gravity;
+  enemy.x += enemy.vx;
+  enemy.y += enemy.vy;
+  enemy.onGround = false;
+
+  platforms.forEach(p => {
+    const future = { x: enemy.x, y: enemy.y, w: enemy.w, h: enemy.h };
+    if (rect(future, p)) {
+      if (enemy.vy > 0 && enemy.y + enemy.h - enemy.vy <= p.y) {
+        enemy.y = p.y - enemy.h;
+        enemy.vy = 0;
+        enemy.onGround = true;
+      }
+    }
+  });
+
+  if (enemy.y > canvas.height + 200) {
+    enemy.x = 700;
+    enemy.y = 0;
+    enemy.vx = enemy.vy = 0;
+  }
+
+  if (Math.abs(player.x - enemy.x) < 5 && enemy.onGround) {
+    enemy.vy = -16;
+  }
+
+  if (rect(player, enemy)) {
+    alert("Caught by the mimic! Restarting.");
+    location.reload();
+  }
+}
+
+function updatePowerups() {
+  powerups.forEach(p => {
+    if (!p.taken && rect(player, p)) {
+      p.taken = true;
+      if (p.type === "doubleJump") {
+        player.maxJumps = 2;
+        player.jumpsLeft = 2;
+      }
+    }
+  });
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  platforms.forEach(p => {
+    ctx.fillStyle = p.type === "fall" ? "#b71c1c" : "#444";
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+  });
+
+  powerups.forEach(p => {
+    if (!p.taken) {
+      ctx.fillStyle = "#00e5ff";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+    }
+  });
+
+  ctx.fillStyle = "#4caf50";
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+
+  ctx.fillStyle = "#e53935";
+  ctx.fillRect(enemy.x, enemy.y, enemy.w, enemy.h);
+
+  ctx.fillStyle = "#fff";
+  ctx.fillText("Double Jump Power-up → Cyan square", 20, 20);
+  ctx.fillText("Red platforms fall after stepping", 20, 40);
+  ctx.fillText("Enemy mimics your movement", 20, 60);
+}
+
+function loop() {
+  updatePlayer(player);
+  updateEnemy();
+  updatePowerups();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>

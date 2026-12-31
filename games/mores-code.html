@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morse Code Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* slate-900 */
+            color: #f8fafc; /* slate-50 */
+        }
+        .morse-font {
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 0.1em;
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom scrollbar for dictionary */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header / Navigation -->
+    <header class="bg-slate-800 border-b border-slate-700 shadow-md sticky top-0 z-10">
+        <div class="max-w-4xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center">
+            <h1 class="text-2xl font-bold text-blue-400 flex items-center gap-2 mb-4 sm:mb-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                MorseMaster
+            </h1>
+            <nav class="flex space-x-2 bg-slate-900 p-1 rounded-lg">
+                <button onclick="switchTab('translate')" id="tab-translate" class="px-4 py-2 rounded-md text-sm font-medium transition-colors bg-blue-600 text-white">Translate</button>
+                <button onclick="switchTab('learn')" id="tab-learn" class="px-4 py-2 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">Learn</button>
+                <button onclick="switchTab('dictionary')" id="tab-dictionary" class="px-4 py-2 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">Dictionary</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow w-full max-w-4xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        
+        <!-- Translate Tab -->
+        <section id="translate" class="tab-content active">
+            <div class="bg-slate-800 rounded-xl p-6 shadow-lg border border-slate-700">
+                <h2 class="text-xl font-semibold mb-6 flex items-center justify-between">
+                    <span>Text & Morse Translator</span>
+                    <button id="toggleDirectionBtn" class="text-sm bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-blue-300 transition flex items-center gap-2" onclick="toggleTranslationDirection()">
+                        <span id="directionLabel">Text to Morse</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                    </button>
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Input Area -->
+                    <div class="flex flex-col h-full">
+                        <label for="translatorInput" class="block text-sm font-medium text-slate-400 mb-2" id="inputLabel">Input Text</label>
+                        <textarea id="translatorInput" rows="6" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-4 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition resize-none font-mono" placeholder="Type here..."></textarea>
+                    </div>
+
+                    <!-- Output Area -->
+                    <div class="flex flex-col h-full relative">
+                        <label class="block text-sm font-medium text-slate-400 mb-2" id="outputLabel">Output Morse</label>
+                        <div class="w-full flex-grow bg-slate-900 border border-slate-700 rounded-lg p-4 text-blue-300 morse-font break-words overflow-y-auto min-h-[160px]" id="translatorOutput"></div>
+                        
+                        <!-- Action Buttons (Copy, Play) -->
+                        <div class="absolute bottom-4 right-4 flex space-x-2">
+                            <button onclick="playTranslatedAudio()" class="p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-full shadow-lg transition-transform hover:scale-105 focus:outline-none" title="Play Audio">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            </button>
+                            <button onclick="copyOutput()" class="p-2 bg-slate-700 hover:bg-slate-600 text-white rounded-full shadow-lg transition-transform hover:scale-105 focus:outline-none" title="Copy to Clipboard">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="copyToast" class="hidden mt-4 bg-green-900/50 border border-green-500 text-green-300 px-4 py-2 rounded-lg text-sm text-center">
+                    Copied to clipboard!
+                </div>
+            </div>
+        </section>
+
+        <!-- Learn Tab -->
+        <section id="learn" class="tab-content">
+            <div class="bg-slate-800 rounded-xl p-6 shadow-lg border border-slate-700 max-w-2xl mx-auto text-center">
+                <h2 class="text-2xl font-bold mb-2">Practice Mode</h2>
+                <p class="text-slate-400 mb-8 text-sm">Translate the character below. Use buttons or type.</p>
+
+                <div class="flex justify-between items-center mb-4 px-4">
+                    <span class="text-sm font-medium text-slate-400">Score: <span id="scoreDisplay" class="text-blue-400 font-bold text-lg">0</span></span>
+                    <button onclick="resetGame()" class="text-xs text-slate-500 hover:text-slate-300 underline">Reset</button>
+                </div>
+
+                <!-- Flashcard -->
+                <div class="bg-slate-900 rounded-2xl p-12 mb-8 shadow-inner border border-slate-700/50 flex flex-col items-center justify-center min-h-[250px] relative">
+                    <div id="feedbackIcon" class="absolute top-4 right-4 opacity-0 transition-opacity"></div>
+                    <span class="text-slate-400 text-sm mb-2 uppercase tracking-wider font-semibold" id="questionLabel">Translate to Morse</span>
+                    <span class="text-7xl font-bold text-white mb-4 morse-font" id="currentQuestion">A</span>
+                    <button onclick="playCurrentQuestionAudio()" class="text-blue-400 hover:text-blue-300 transition-colors p-2" title="Play Sound">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                    </button>
+                </div>
+
+                <!-- Controls -->
+                <div id="morseControls" class="flex justify-center gap-4 mb-6">
+                    <button onclick="appendLearnInput('.')" class="w-16 h-16 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded-full text-3xl font-bold shadow-md transition-transform active:scale-95 flex items-center justify-center text-white">.</button>
+                    <button onclick="appendLearnInput('-')" class="w-16 h-16 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded-full text-3xl font-bold shadow-md transition-transform active:scale-95 flex items-center justify-center text-white">-</button>
+                </div>
+                
+                <div class="flex items-center justify-center gap-4 max-w-sm mx-auto">
+                     <input type="text" id="learnInput" readonly class="w-full bg-slate-900 border-2 border-slate-600 rounded-lg p-3 text-center text-2xl text-blue-300 morse-font focus:outline-none" placeholder="Your Answer">
+                     <button onclick="clearLearnInput()" class="p-3 bg-red-900/50 hover:bg-red-800 text-red-300 rounded-lg transition-colors border border-red-700/50" title="Clear">
+                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                     </button>
+                </div>
+                
+                <button onclick="checkAnswer()" class="mt-6 w-full max-w-sm mx-auto bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition-transform hover:scale-105 active:scale-95">Submit Answer</button>
+
+            </div>
+        </section>
+
+        <!-- Dictionary Tab -->
+        <section id="dictionary" class="tab-content">
+            <div class="bg-slate-800 rounded-xl p-6 shadow-lg border border-slate-700">
+                <h2 class="text-xl font-semibold mb-6">Morse Code Reference</h2>
+                
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4" id="dictionaryGrid">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Scripts -->
+    <script>
+        // --- Data ---
+        const morseDict = {
+            'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
+            'G': '--.', 'H': '....', 'I': '..', 'J': '.---', 'K': '-.-', 'L': '.-..',
+            'M': '--', 'N': '-.', 'O': '---', 'P': '.--.', 'Q': '--.-', 'R': '.-.',
+            'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
+            'Y': '-.--', 'Z': '--..',
+            '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-',
+            '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.',
+            '.': '.-.-.-', ',': '--..--', '?': '..--..', "'": '.----.', '!': '-.-.--',
+            '/': '-..-.', '(': '-.--.', ')': '-.--.-', '&': '.-...', ':': '---...',
+            ';': '-.-.-.', '=': '-...-', '+': '.-.-.', '-': '-....-', '_': '..--.-',
+            '"': '.-..-.', '$': '...-..-', '@': '.--.-.'
+        };
+
+        const reverseDict = {};
+        for (const [key, value] of Object.entries(morseDict)) {
+            reverseDict[value] = key;
+        }
+
+        // --- App State ---
+        let isTextToMorse = true;
+        let synth = null;
+        let isPlaying = false;
+        let audioContextStarted = false;
+
+        // Learn Mode State
+        let score = 0;
+        let currentChallenge = { char: '', morse: '' };
+        let charKeys = Object.keys(morseDict).filter(k => /^[A-Z0-9]$/.test(k)); // Only letters and numbers for practice
+
+        // --- Initialization ---
+        function init() {
+            populateDictionary();
+            setupTranslator();
+            generateNewQuestion();
+            
+            // Listen for physical keyboard in learn mode
+            document.addEventListener('keydown', (e) => {
+                if (document.getElementById('learn').classList.contains('active')) {
+                    if (e.key === '.' || e.key === '-') {
+                        appendLearnInput(e.key);
+                    } else if (e.key === 'Backspace') {
+                        let input = document.getElementById('learnInput');
+                        input.value = input.value.slice(0, -1);
+                    } else if (e.key === 'Enter') {
+                        checkAnswer();
+                    }
+                }
+            });
+        }
+
+        // --- UI Navigation ---
+        function switchTab(tabId) {
+            // Hide all
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(btn => {
+                btn.className = "px-4 py-2 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-700 transition-colors";
+            });
+
+            // Show selected
+            document.getElementById(tabId).classList.add('active');
+            let activeBtn = document.getElementById('tab-' + tabId);
+            activeBtn.className = "px-4 py-2 rounded-md text-sm font-medium transition-colors bg-blue-600 text-white";
+        }
+
+        // --- Dictionary Tab ---
+        function populateDictionary() {
+            const grid = document.getElementById('dictionaryGrid');
+            for (const [char, morse] of Object.entries(morseDict)) {
+                const item = document.createElement('div');
+                item.className = "flex items-center justify-between p-3 bg-slate-900 rounded-lg border border-slate-700 hover:border-blue-500 transition-colors cursor-pointer";
+                item.innerHTML = `
+                    <span class="font-bold text-lg text-white w-6 text-center">${char}</span>
+                    <span class="text-blue-400 morse-font font-bold tracking-widest">${morse}</span>
+                `;
+                item.onclick = () => playMorseString(morse);
+                grid.appendChild(item);
+            }
+        }
+
+        // --- Translator Tab ---
+        function setupTranslator() {
+            const input = document.getElementById('translatorInput');
+            input.addEventListener('input', updateTranslation);
+        }
+
+        function toggleTranslationDirection() {
+            isTextToMorse = !isTextToMorse;
+            
+            const dirLabel = document.getElementById('directionLabel');
+            const inLabel = document.getElementById('inputLabel');
+            const outLabel = document.getElementById('outputLabel');
+            const input = document.getElementById('translatorInput');
+            const output = document.getElementById('translatorOutput');
+
+            if (isTextToMorse) {
+                dirLabel.innerText = "Text to Morse";
+                inLabel.innerText = "Input Text";
+                outLabel.innerText = "Output Morse";
+                input.placeholder = "Type text here...";
+                output.classList.add('morse-font');
+            } else {
+                dirLabel.innerText = "Morse to Text";
+                inLabel.innerText = "Input Morse";
+                outLabel.innerText = "Output Text";
+                input.placeholder = "Type morse here (use spaces between letters, / between words)...";
+                output.classList.remove('morse-font');
+            }
+
+            // Swap values
+            input.value = "";
+            output.innerText = "";
+        }
+
+        function updateTranslation() {
+            const input = document.getElementById('translatorInput').value.trim();
+            const output = document.getElementById('translatorOutput');
+            
+            if (!input) {
+                output.innerText = "";
+                return;
+            }
+
+            if (isTextToMorse) {
+                const words = input.toUpperCase().split(' ');
+                const translatedWords = words.map(word => {
+                    return word.split('').map(char => morseDict[char] || '').filter(Boolean).join(' ');
+                });
+                output.innerText = translatedWords.join(' / ');
+            } else {
+                // Morse to Text
+                // Words separated by / or | or double spaces, chars separated by spaces
+                const words = input.split(/[|/]|  +/);
+                const translatedWords = words.map(word => {
+                    return word.trim().split(' ').map(char => reverseDict[char] || '?').join('');
+                });
+                output.innerText = translatedWords.join(' ');
+            }
+        }
+
+        function copyOutput() {
+            const text = document.getElementById('translatorOutput').innerText;
+            if (!text) return;
+
+            navigator.clipboard.writeText(text).then(() => {
+                const toast = document.getElementById('copyToast');
+                toast.classList.remove('hidden');
+                setTimeout(() => toast.classList.add('hidden'), 2000);
+            }).catch(err => {
+                // Fallback for iframe restrictions
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    const toast = document.getElementById('copyToast');
+                    toast.classList.remove('hidden');
+                    setTimeout(() => toast.classList.add('hidden'), 2000);
+                } catch (err) {
+                    console.error("Copy failed", err);
+                }
+                document.body.removeChild(textArea);
+            });
+        }
+
+        // --- Audio System (Tone.js) ---
+        async function initAudio() {
+            if (!audioContextStarted) {
+                await Tone.start();
+                audioContextStarted = true;
+                synth = new Tone.Synth({
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.01, decay: 0.01, sustain: 1, release: 0.01 }
+                }).toDestination();
+                synth.volume.value = -10; // slightly quieter
+            }
+        }
+
+        async function playMorseString(morseStr) {
+            if (isPlaying) return;
+            await initAudio();
+            isPlaying = true;
+
+            const dotDuration = 0.08; // base unit in seconds (80ms)
+            const dashDuration = dotDuration * 3;
+            const elementSpace = dotDuration; // space between dots/dashes
+            const charSpace = dotDuration * 3; // space between letters
+            const wordSpace = dotDuration * 7; // space between words
+
+            const now = Tone.now();
+            let timeOffset = 0;
+
+            for (let i = 0; i < morseStr.length; i++) {
+                const char = morseStr[i];
+                if (char === '.') {
+                    synth.triggerAttackRelease("C6", dotDuration, now + timeOffset);
+                    timeOffset += dotDuration + elementSpace;
+                } else if (char === '-') {
+                    synth.triggerAttackRelease("C6", dashDuration, now + timeOffset);
+                    timeOffset += dashDuration + elementSpace;
+                } else if (char === ' ') {
+                    timeOffset += charSpace - elementSpace; // subtract element space added by prev char
+                } else if (char === '/') {
+                    timeOffset += wordSpace - elementSpace;
+                }
+            }
+
+            // Reset flag after sequence ends
+            setTimeout(() => {
+                isPlaying = false;
+            }, timeOffset * 1000);
+        }
+
+        function playTranslatedAudio() {
+            if (isTextToMorse) {
+                const morse = document.getElementById('translatorOutput').innerText;
+                if(morse) playMorseString(morse);
+            } else {
+                const morse = document.getElementById('translatorInput').value;
+                if(morse) playMorseString(morse);
+            }
+        }
+
+        function playCurrentQuestionAudio() {
+            playMorseString(currentChallenge.morse);
+        }
+
+        // --- Learn Mode ---
+        function generateNewQuestion() {
+            const randomChar = charKeys[Math.floor(Math.random() * charKeys.length)];
+            currentChallenge = {
+                char: randomChar,
+                morse: morseDict[randomChar]
+            };
+            
+            document.getElementById('currentQuestion').innerText = currentChallenge.char;
+            document.getElementById('learnInput').value = '';
+            
+            const icon = document.getElementById('feedbackIcon');
+            icon.className = "absolute top-4 right-4 opacity-0 transition-opacity";
+        }
+
+        function appendLearnInput(char) {
+            const input = document.getElementById('learnInput');
+            if (input.value.length < 10) {
+                input.value += char;
+            }
+        }
+
+        function clearLearnInput() {
+            document.getElementById('learnInput').value = '';
+        }
+
+        function checkAnswer() {
+            const input = document.getElementById('learnInput').value.trim();
+            if (!input) return;
+
+            const icon = document.getElementById('feedbackIcon');
+            icon.style.opacity = '1';
+
+            if (input === currentChallenge.morse) {
+                // Correct
+                score += 10;
+                document.getElementById('scoreDisplay').innerText = score;
+                icon.innerHTML = `<svg class="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                
+                // Slight delay before next question
+                setTimeout(() => {
+                    generateNewQuestion();
+                }, 800);
+            } else {
+                // Incorrect
+                score = Math.max(0, score - 5);
+                document.getElementById('scoreDisplay').innerText = score;
+                icon.innerHTML = `<svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                
+                // Shake effect on input
+                const inputEl = document.getElementById('learnInput');
+                inputEl.classList.add('border-red-500', 'text-red-400');
+                setTimeout(() => {
+                    inputEl.classList.remove('border-red-500', 'text-red-400');
+                    clearLearnInput();
+                    icon.style.opacity = '0';
+                }, 800);
+            }
+        }
+
+        function resetGame() {
+            score = 0;
+            document.getElementById('scoreDisplay').innerText = score;
+            generateNewQuestion();
+        }
+
+        // Run on load
+        window.onload = init;
+
+    </script>
+</body>
+</html>

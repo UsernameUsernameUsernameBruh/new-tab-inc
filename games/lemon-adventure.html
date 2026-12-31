@@ -1,0 +1,2696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Lemon Saucer 3D - UFO Cow Abduction</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b1120;
+    color: #f1f5f9;
+    font-family: 'Trebuchet MS', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body.pixel-ui {
+    font-family: 'Courier New', ui-monospace, monospace;
+  }
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #0b1120;
+  }
+  #hud {
+    height: 50px;
+    min-height: 50px;
+    background: #111827;
+    border-bottom: 1px solid #243247;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    gap: 10px;
+    z-index: 20;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .hud-metric {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 12.5px;
+    color: #94a3b8;
+  }
+  .hud-metric strong {
+    font-family: 'Courier New', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 14.5px;
+    color: #f8fafc;
+  }
+  .hud-metric.lemo strong { color: #facc15; }
+  .hud-metric.hp strong { color: #4ade80; }
+  .hud-metric.hp.low strong { color: #f87171; }
+  .hud-metric.shield strong { color: #38bdf8; }
+  .hud-metric.heat strong { color: #fb923c; }
+  .hud-sep { color: #334155; font-size: 12px; }
+
+  .btn {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    font-family: inherit;
+  }
+  .btn:hover { background: #273549; border-color: #475569; }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary {
+    background: #eab308;
+    color: #0f172a;
+    border-color: #facc15;
+  }
+  .btn.primary:hover { background: #facc15; }
+  .btn.danger {
+    background: #7f1d1d;
+    color: #fecaca;
+    border-color: #991b1b;
+  }
+  .btn.danger:hover { background: #991b1b; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .seg-group {
+    display: flex;
+    background: #0b1120;
+    border: 1px solid #243247;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .seg-btn {
+    background: transparent;
+    color: #94a3b8;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .seg-btn.active { background: #eab308; color: #0f172a; }
+
+  #stage-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #070b14;
+    overflow: hidden;
+  }
+  #glCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  body.pixel-ui #glCanvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* 3D Crosshair */
+  #crosshair {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 22px;
+    height: 22px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 8;
+  }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: rgba(250, 204, 21, 0.85);
+  }
+  #crosshair::before { left: 10px; top: 3px; width: 2px; height: 16px; }
+  #crosshair::after { top: 10px; left: 3px; width: 16px; height: 2px; }
+
+  /* 3D Radar Mini-Map */
+  #radar {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    width: 122px;
+    height: 122px;
+    border-radius: 8px;
+    background: rgba(11, 17, 32, 0.82);
+    border: 1px solid #334155;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  #bottom-strip {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 10;
+    flex-wrap: wrap;
+  }
+  .buff-chip {
+    pointer-events: auto;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .buff-chip strong { color: #facc15; font-family: 'Courier New', monospace; }
+
+  #quick-dock-prompt {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    background: rgba(17, 24, 39, 0.94);
+    border: 1px solid #eab308;
+    border-radius: 8px;
+    padding: 8px 14px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    z-index: 15;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  #quick-dock-prompt.visible { display: flex; }
+
+  #touch-controls {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: none;
+    gap: 6px;
+    z-index: 12;
+  }
+  @media (pointer: coarse) {
+    #touch-controls { display: flex; }
+  }
+
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 8, 17, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 40;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 820px;
+    max-height: 90%;
+    background: #111827;
+    border: 1px solid #2e3d54;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid #243247;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .modal-header h2 { font-size: 18px; font-weight: 700; color: #f8fafc; }
+  .modal-sub { font-size: 12px; color: #94a3b8; }
+  .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+
+  #title-screen {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 35%, rgba(23, 37, 84, 0.92), rgba(7, 11, 20, 0.97));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+  #title-screen.hidden { display: none; }
+  .title-box {
+    max-width: 650px;
+    width: 100%;
+    background: #111827;
+    border: 1px solid #2e3d54;
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .title-box h1 { font-size: 30px; font-weight: 800; color: #facc15; margin-bottom: 6px; }
+  .title-lead { font-size: 14px; color: #cbd5e1; line-height: 1.55; margin-bottom: 16px; }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    padding: 12px 14px;
+    background: #0b1120;
+    border: 1px solid #243247;
+    border-radius: 8px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+  .controls-grid span strong { color: #facc15; font-family: 'Courier New', monospace; }
+  .title-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .upgrade-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 10px;
+  }
+  .item-card {
+    background: #0b1120;
+    border: 1px solid #243247;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .item-title { font-size: 14px; font-weight: 700; color: #f8fafc; display: flex; justify-content: space-between; gap: 8px; }
+  .item-meta { font-size: 12px; color: #94a3b8; line-height: 1.4; }
+  .item-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+  .price-tag { font-family: 'Courier New', monospace; font-weight: 700; font-size: 13px; color: #facc15; }
+
+  .npc-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .npc-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 680px) {
+    .npc-layout { grid-template-columns: 1fr; }
+    .controls-grid { grid-template-columns: 1fr; }
+  }
+  .npc-panel {
+    background: #0b1120;
+    border: 1px solid #243247;
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .npc-portrait-row { display: flex; align-items: center; gap: 12px; }
+  .npc-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    background: #162032;
+    flex-shrink: 0;
+  }
+  .speech-box {
+    background: #162032;
+    border: 1px solid #2e3d54;
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 92px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #e2e8f0;
+  }
+  .topic-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .trade-list { display: flex; flex-direction: column; gap: 8px; }
+  .trade-row {
+    background: #162032;
+    border: 1px solid #273549;
+    border-radius: 7px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .trade-info strong { display: block; font-size: 13px; color: #f8fafc; }
+  .trade-info span { font-size: 12px; color: #94a3b8; }
+  .save-textarea {
+    width: 100%;
+    height: 76px;
+    background: #0b1120;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    color: #e2e8f0;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    padding: 8px;
+    resize: none;
+  }
+  .toast {
+    position: absolute;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111827;
+    border: 1px solid #eab308;
+    color: #fef08a;
+    padding: 8px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 60;
+    display: none;
+    pointer-events: none;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-group">
+      <div class="hud-metric lemo"><span>Lemodollars</span> <strong id="hud-lemo">0 $L</strong></div>
+      <span class="hud-sep">|</span>
+      <div class="hud-metric"><span>Cargo</span> <strong id="hud-cargo">0/4</strong></div>
+      <span class="hud-sep">|</span>
+      <div class="hud-metric hp" id="hud-hp-wrap"><span>Hull</span> <strong id="hud-hp">100/100</strong></div>
+      <span class="hud-sep" id="hud-shield-sep" style="display:none;">|</span>
+      <div class="hud-metric shield" id="hud-shield-wrap" style="display:none;"><span>Shield</span> <strong id="hud-shield">0%</strong></div>
+      <span class="hud-sep">|</span>
+      <div class="hud-metric"><span>Zapper</span> <strong id="hud-zap">Ready</strong></div>
+      <span class="hud-sep">|</span>
+      <div class="hud-metric heat"><span>Heat</span> <strong id="hud-heat">0/5</strong></div>
+      <span class="hud-sep">|</span>
+      <div class="hud-metric"><span>Sector</span> <strong id="hud-sector">1/10</strong></div>
+    </div>
+
+    <div class="hud-group">
+      <div class="seg-group" title="Visual Style">
+        <button class="seg-btn active" id="mode-basic-btn" type="button">Basic</button>
+        <button class="seg-btn" id="mode-pixel-btn" type="button">Pixelated</button>
+      </div>
+      <button class="btn" id="cam-view-btn" type="button">3rd Person (V)</button>
+      <button class="btn primary" id="open-npc-btn" type="button">NPCs &amp; Trade</button>
+      <button class="btn" id="open-upgrade-btn" type="button">Upgrades</button>
+      <button class="btn" id="open-sectors-btn" type="button">Sectors</button>
+      <button class="btn" id="open-save-btn" type="button">Save / Audio</button>
+    </div>
+  </header>
+
+  <div id="stage-wrap">
+    <canvas id="glCanvas"></canvas>
+    <div id="crosshair"></div>
+    <canvas id="radar" width="122" height="122"></canvas>
+
+    <div id="bottom-strip">
+      <div class="buff-chip" id="chip-turret" style="display:none;cursor:pointer;" title="Click or press T to toggle">Laser Turret: ON (T)</div>
+      <div class="buff-chip" id="chip-emp" style="display:none;">Disabler Ready (X)</div>
+      <div class="buff-chip" id="chip-loot">Scrap: <strong id="hud-scrap">0</strong> · Cells: <strong id="hud-cells">0</strong> · Bells: <strong id="hud-bells">0</strong></div>
+      <div class="buff-chip" id="chip-buffs" style="display:none;"></div>
+    </div>
+
+    <div id="quick-dock-prompt">
+      <span>Sky Bazaar Outpost Safe Zone</span>
+      <button class="btn primary" id="quick-sell-btn" type="button">Sell Cows (+10% Dock Bonus)</button>
+      <button class="btn" id="quick-talk-btn" type="button">Talk &amp; Trade (F)</button>
+    </div>
+
+    <div id="touch-controls">
+      <button class="btn primary" id="touch-beam" type="button">Beam</button>
+      <button class="btn" id="touch-zap" type="button">Zap</button>
+      <button class="btn" id="touch-turret" type="button" style="display:none;">Turret</button>
+      <button class="btn" id="touch-shield" type="button" style="display:none;">Shield</button>
+      <button class="btn" id="touch-emp" type="button" style="display:none;">Disabler</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Title Screen -->
+    <div id="title-screen">
+      <div class="title-box">
+        <h1>Lemon Saucer 3D</h1>
+        <p class="title-lead">
+          Fly your saucer through open 3D valleys across 10 escalating sectors. Look around with the Arrow Keys, abduct cows (including Rare Golden, Diamond, and Mythic Rainbow cows), upgrade your UFO with an Auto Laser Turret, dodge human fire, and talk or trade with Sky Bazaar NPCs.
+        </p>
+        <div class="controls-grid">
+          <span><strong>Arrow Keys</strong> Look Around (3D Yaw &amp; Pitch)</span>
+          <span><strong>W A S D</strong> Fly Forward / Back / Strafe</span>
+          <span><strong>Q / E</strong> Fly Up / Down</span>
+          <span><strong>Space / Right-Click</strong> Tractor Beam</span>
+          <span><strong>Left-Click / J</strong> Plasma Zapper (10s Base)</span>
+          <span><strong>T</strong> Laser Turret On/Off (Unlockable)</span>
+          <span><strong>V / P / F / U</strong> Cam / Pixel / NPCs / Upgrades</span>
+          <span><strong>Shift / X</strong> Shield &amp; Disabler (Unlockable)</span>
+        </div>
+        <div class="title-actions">
+          <div class="seg-group">
+            <button class="seg-btn active" id="title-basic-btn" type="button">Basic 3D</button>
+            <button class="seg-btn" id="title-pixel-btn" type="button">Pixelated 3D</button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span id="save-found-note" style="font-size:12px; color:#94a3b8;"></span>
+            <button class="btn primary" id="start-game-btn" type="button">Launch 3D Saucer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upgrades Modal -->
+    <div class="modal-backdrop" id="modal-upgrades">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>UFO Hangar &amp; Upgrades</h2>
+            <div class="modal-sub">Spend Lemodollars to upgrade your 3D saucer · Balance: <strong id="upg-balance" style="color:#facc15;">0 $L</strong></div>
+          </div>
+          <button class="btn" data-close="modal-upgrades" type="button">Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="upgrade-grid" id="upgrade-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NPCs & Trade Modal -->
+    <div class="modal-backdrop" id="modal-npcs">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>Sky Bazaar · Talking &amp; Trading Outpost</h2>
+            <div class="modal-sub">All NPCs speak only in normal dialogue (zero singing) · Cargo: <strong id="npc-cargo-text">0</strong> · Balance: <strong id="npc-lemo-text" style="color:#facc15;">0 $L</strong></div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button class="btn" id="toggle-speech-btn" type="button">Voice: Off</button>
+            <button class="btn" data-close="modal-npcs" type="button">Close</button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="npc-tabs" id="npc-tabs"></div>
+          <div class="npc-layout">
+            <div class="npc-panel">
+              <div class="npc-portrait-row">
+                <canvas id="npc-avatar-canvas" class="npc-avatar" width="54" height="54"></canvas>
+                <div>
+                  <div id="npc-name" style="font-weight:700; font-size:15px;">Zorblax</div>
+                  <div id="npc-role" style="font-size:12px; color:#94a3b8;">Galactic Cow Broker</div>
+                </div>
+              </div>
+              <div class="speech-box" id="npc-speech-box">Welcome, pilot.</div>
+              <div style="font-size:12px; color:#94a3b8;">Ask a question to talk:</div>
+              <div class="topic-list" id="npc-topics"></div>
+            </div>
+            <div class="npc-panel">
+              <div style="font-weight:700; font-size:14px;" id="npc-trade-heading">Trade Counter</div>
+              <div class="trade-list" id="npc-trades"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sectors Modal -->
+    <div class="modal-backdrop" id="modal-sectors">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>Sector Navigation</h2>
+            <div class="modal-sub">Travel between unlocked 3D Earth regions · Lifetime Earned: <strong id="sec-lifetime" style="color:#facc15;">0 $L</strong></div>
+          </div>
+          <button class="btn" data-close="modal-sectors" type="button">Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="upgrade-grid" id="sector-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Save & Audio Modal -->
+    <div class="modal-backdrop" id="modal-save">
+      <div class="modal-card" style="max-width:560px;">
+        <div class="modal-header">
+          <div>
+            <h2>Progress Save &amp; Audio Settings</h2>
+            <div class="modal-sub">Auto-saves locally in browser storage · Export backup codes anytime</div>
+          </div>
+          <button class="btn" data-close="modal-save" type="button">Close</button>
+        </div>
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="opt-sfx-btn" type="button">Sound Effects: On</button>
+            <button class="btn" id="opt-blips-btn" type="button">NPC Talk Blips: On</button>
+            <button class="btn" id="opt-voice-btn" type="button">NPC Spoken Voice: Off</button>
+            <button class="btn primary" id="manual-save-btn" type="button">Save Progress Now</button>
+          </div>
+          <div style="font-size:12px; color:#94a3b8;" id="save-stats-line"></div>
+          <div>
+            <div style="font-size:12px; color:#cbd5e1; margin-bottom:6px;">Code Entry:</div>
+            <div style="display:flex; gap:8px;">
+              <input id="access-code-input" type="text" placeholder="Enter code..." autocomplete="off" spellcheck="false" style="flex:1; background:#0b1120; border:1px solid #334155; border-radius:6px; color:#e2e8f0; padding:6px 10px; font-size:12px; font-family:'Courier New', monospace;" />
+              <button class="btn" id="apply-code-btn" type="button">Apply</button>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:12px; color:#cbd5e1; margin-bottom:6px;">Backup Save Code (Copy or Paste to Transfer Progress):</div>
+            <textarea class="save-textarea" id="save-code-box" spellcheck="false"></textarea>
+            <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+              <button class="btn" id="export-save-btn" type="button">Generate Code</button>
+              <button class="btn" id="import-save-btn" type="button">Load Code</button>
+              <button class="btn danger" id="reset-save-btn" type="button">Reset All Progress</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rescue Modal -->
+    <div class="modal-backdrop" id="modal-rescue">
+      <div class="modal-card" style="max-width:440px;">
+        <div class="modal-header">
+          <h2>Emergency Mothership Rescue</h2>
+        </div>
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+          <p style="font-size:14px; color:#cbd5e1; line-height:1.5;">
+            Your hull took critical damage from human defenses. An emergency warp towed your saucer back to the Sky Bazaar Safe Zone. You kept all Lemodollars, upgrades, and loot, though half your unbanked cargo escaped during warp.
+          </p>
+          <button class="btn primary" id="resume-rescue-btn" type="button">Resume Flight</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  var SAVE_KEY = 'lemon_saucer_save_v2';
+  var WORLD_LIMIT = 195;
+  var SAFE_ZONE_R = 36;
+
+  var COW_TYPES = [
+    { id: 'spotted', name: 'Spotted Dairy Cow', value: 25, weight: 1.0, body: [0.97,0.98,0.99], spots: [0.12,0.16,0.23], horn: [0.8,0.84,0.88], speed: 4.5, radar: '#f8fafc' },
+    { id: 'brown', name: 'Highland Brown Cow', value: 45, weight: 1.2, body: [0.57,0.25,0.06], spots: [0.27,0.1,0.02], horn: [0.99,0.9,0.54], speed: 5.5, radar: '#d97706' },
+    { id: 'bull', name: 'Armored Rodeo Bull', value: 115, weight: 1.75, body: [0.3,0.34,0.41], spots: [0.12,0.16,0.23], horn: [0.97,0.98,0.99], speed: 8.5, radar: '#94a3b8' },
+    { id: 'golden', name: 'Rare Golden Cow', value: 230, weight: 1.35, body: [0.99,0.82,0.1], spots: [0.85,0.58,0.02], horn: [1.0,0.96,0.65], speed: 6.8, radar: '#facc15' },
+    { id: 'cosmic', name: 'Starlight Cosmic Cow', value: 340, weight: 1.45, body: [0.22,0.74,0.97], spots: [0.66,0.33,0.97], horn: [0.99,0.94,0.54], speed: 7.0, radar: '#38bdf8' },
+    { id: 'diamond', name: 'Diamond Cow', value: 10000, weight: 1.55, body: [0.68,0.96,1.0], spots: [0.96,0.99,1.0], horn: [0.82,0.98,1.0], speed: 8.0, radar: '#67e8f9' },
+    { id: 'rainbow', name: 'Mythic Rainbow Cow', value: 2000000, weight: 1.65, body: [0.98,0.45,0.9], spots: [0.2,0.95,0.85], horn: [1.0,0.96,0.4], speed: 8.6, radar: '#f472b6' }
+  ];
+
+  var SECTORS = [
+    { id: 1, name: 'Clover Meadow', unlockAt: 0, sky: [0.08,0.14,0.28], grass: [0.12,0.48,0.22], hill: [0.09,0.34,0.16], cows: ['spotted','spotted','brown'], threats: ['farmer'], maxThreats: 5, desc: 'Quiet rolling green pastures guarded by grumpy farmers.' },
+    { id: 2, name: 'Suncrest Dairy', unlockAt: 220, sky: [0.11,0.19,0.35], grass: [0.13,0.43,0.2], hill: [0.11,0.3,0.14], cows: ['spotted','brown','brown'], threats: ['farmer','farmer'], maxThreats: 6, desc: 'Busy dairy barns with richer herds and quicker farmers.' },
+    { id: 3, name: 'Dusty Creek', unlockAt: 650, sky: [0.17,0.13,0.11], grass: [0.38,0.52,0.12], hill: [0.42,0.25,0.11], cows: ['spotted','brown','bull'], threats: ['farmer','sheriff'], maxThreats: 7, desc: 'County Sheriff cruisers now patrol the creek valley.' },
+    { id: 4, name: 'Harvest Highway', unlockAt: 1350, sky: [0.1,0.16,0.34], grass: [0.14,0.46,0.2], hill: [0.18,0.28,0.22], cows: ['brown','bull','brown'], threats: ['farmer','sheriff','chopper'], maxThreats: 8, desc: 'News choppers sweep spotlights across open highways.' },
+    { id: 5, name: 'Maple Suburbs', unlockAt: 2400, sky: [0.13,0.11,0.3], grass: [0.15,0.5,0.25], hill: [0.2,0.22,0.26], cows: ['brown','bull','cosmic'], threats: ['sheriff','chopper'], maxThreats: 9, desc: 'Suburban hills with rapid air spotlights.' },
+    { id: 6, name: 'County Fairgrounds', unlockAt: 4000, sky: [0.18,0.08,0.36], grass: [0.12,0.48,0.21], hill: [0.28,0.2,0.15], cows: ['brown','bull','cosmic'], threats: ['farmer','sheriff','chopper','flak'], maxThreats: 10, desc: 'Prize cattle everywhere, protected by military AA trucks.' },
+    { id: 7, name: 'Desert Outpost', unlockAt: 6500, sky: [0.24,0.12,0.06], grass: [0.58,0.4,0.14], hill: [0.44,0.25,0.1], cows: ['bull','cosmic','brown'], threats: ['sheriff','flak','chopper'], maxThreats: 11, desc: 'Arid proving grounds with heavy flak batteries.' },
+    { id: 8, name: 'Redwood Radar Ridge', unlockAt: 10000, sky: [0.05,0.2,0.22], grass: [0.09,0.34,0.18], hill: [0.18,0.12,0.07], cows: ['bull','cosmic','cosmic'], threats: ['chopper','flak','jet'], maxThreats: 12, desc: 'Jet interceptors scramble whenever Heat rises.' },
+    { id: 9, name: 'Area 52 Perimeter', unlockAt: 15500, sky: [0.06,0.08,0.14], grass: [0.24,0.33,0.11], hill: [0.22,0.24,0.26], cows: ['bull','cosmic','cosmic'], threats: ['flak','jet','chopper'], maxThreats: 13, desc: 'Restricted zone packed with Starlight Cosmic Cows.' },
+    { id: 10, name: 'Capital Defense Grid', unlockAt: 24000, sky: [0.04,0.04,0.12], grass: [0.12,0.38,0.2], hill: [0.14,0.16,0.24], cows: ['bull','cosmic','cosmic'], threats: ['flak','jet','chopper','gunship'], maxThreats: 15, desc: 'Maximum Earth resistance and massive Lemodollar payouts.' }
+  ];
+
+  var UPGRADE_DEFS = [
+    { key: 'thrusters', name: 'Anti-Gravity Thrusters', min: 1, max: 8, baseCost: 60, mult: 1.65, desc: 'Increases 3D saucer flight speed and agility.' },
+    { key: 'beam', name: 'Tractor Beam Emitter', min: 1, max: 8, baseCost: 70, mult: 1.68, desc: 'Widens 3D beam cone, increases range and lift power.' },
+    { key: 'cargo', name: 'Hyper-Hold Cargo Bay', min: 1, max: 8, baseCost: 85, mult: 1.72, desc: 'Expands cow capacity from 4 up to 60 cows.' },
+    { key: 'hull', name: 'Titan Hull Plating', min: 1, max: 8, baseCost: 75, mult: 1.65, desc: 'Boosts max Hull HP and passive self-repair rate.' },
+    { key: 'cannon', name: 'Plasma Zapper', min: 1, max: 8, baseCost: 90, mult: 1.72, desc: 'Reduces 10s recharge cooldown down to 0.5s and boosts damage.' },
+    { key: 'turret', name: 'Auto Laser Turret', min: 0, max: 6, baseCost: 520, mult: 1.72, desc: 'Mounts an automated 3D laser turret on your UFO that auto-zaps nearby humans (toggle T).' },
+    { key: 'negotiator', name: 'Lemo Market Charm', min: 1, max: 8, baseCost: 95, mult: 1.75, desc: 'Adds +15% Lemodollars per level whenever you sell cows.' },
+    { key: 'shield', name: 'Ion Deflector Shield (Late Unlock)', min: 0, max: 6, baseCost: 850, mult: 1.75, desc: 'Not available early! Unlock to activate energy shield (Shift / K).' },
+    { key: 'emp', name: 'EMP Disabler Core (Late Unlock)', min: 0, max: 6, baseCost: 1350, mult: 1.8, desc: 'Not available early! Unlock to pulse EMP Disabler (X).' }
+  ];
+
+  var NPCS = [
+    {
+      id: 'zorblax', name: 'Zorblax', role: 'Galactic Cow Broker', color: '#84cc16', accent: '#facc15', pitch: 0.92,
+      greeting: 'Good flight, captain. Ready to turn 3D Earth cattle into crisp Lemodollars?',
+      topics: [
+        { label: 'About Lemodollars', reply: 'Lemodollars are backed by pure cosmic citrus reserves. Never accept paper bills from humans—they tear in zero gravity.' },
+        { label: 'Diamond & Rainbow Cows', reply: 'Rare Golden Cows pay 230 LD. Crystal Diamond Cows (~1 in 455) pay 10,000 LD! And the Mythic Rainbow Cow (~1 in 100,000, up to ~1 in 35,700 in Sector 10) pays 2,000,000 LD!' },
+        { label: 'About Humans', reply: 'Your starter zapper needs ten full seconds to recharge between shots. Fly with Q and E, scan with the Arrow Keys, and unlock the Auto Laser Turret.' },
+        { label: 'Any Rumors?', reply: 'Armored Bulls try to resist weak tractor beams. Upgrade your emitter before hauling heavy stock.' }
+      ]
+    },
+    {
+      id: 'veeva', name: 'Veeva', role: 'Salvage Tinkerer', color: '#38bdf8', accent: '#f97316', pitch: 1.15,
+      greeting: 'Bring me busted human radar dishes, scrap metal, or cowbells. I will turn junk into armor.',
+      topics: [
+        { label: 'About Salvage', reply: 'Every sheriff cruiser, chopper, or flak truck you disable drops glowing crates. Scoop them up with your tractor beam.' },
+        { label: 'Laser Turret & Shield', reply: 'Unlock the Auto Laser Turret in Upgrades to bolt a tracking beam cannon onto your saucer roof. Press T anytime to toggle it on or off.' },
+        { label: 'About Humans', reply: 'Human flak trucks fire exploding orange shells into the sky. Climb with Q or dip with E to weave past them.' },
+        { label: 'About Your Ship', reply: 'Your saucer dome sparkles in full 3D now, though I bolted three spare spatulas inside the thruster manifold. Do not ask why.' }
+      ]
+    },
+    {
+      id: 'gloop', name: 'Chef Gloop', role: 'Intergalactic Dairy Alchemist', color: '#c084fc', accent: '#fde047', pitch: 0.82,
+      greeting: 'Ah, a pilot with fresh pasture cargo! Let us talk recipes, plasma sauces, and zero-G butter.',
+      topics: [
+        { label: 'About Dairy', reply: 'Cosmic milk shakes double your tractor beam lift speed! Strictly culinary science, of course.' },
+        { label: 'Do You Sing?', reply: 'Sing? Never. Singing curdles the cheese vats. We keep this galley strictly spoken-word and focused on cooking.' },
+        { label: 'Diamond Milk', reply: 'Diamond Cows produce sparkling crystalline cream worth 10,000 Lemodollars a head. Chill it gently before warping.' },
+        { label: 'Rainbow Milk', reply: 'A Mythic Rainbow Cow produces prism cream worth two million Lemodollars! Odds start at one in one hundred thousand.' }
+      ]
+    },
+    {
+      id: 'krax', name: 'Commander Krax', role: 'Recon Fleet Strategist', color: '#fb923c', accent: '#ef4444', pitch: 0.78,
+      greeting: 'Report, pilot. Sweep your Arrow Keys across every ridge—Earth airspace gets denser every sector.',
+      topics: [
+        { label: 'Sector Briefing', reply: 'Earn lifetime Lemodollars to clear travel permits for deeper sectors. Higher sectors slightly improve Diamond and Rainbow Cow odds.' },
+        { label: 'Tactical Advice', reply: 'Early on your zapper fires once every ten seconds, so unlock the Auto Laser Turret for automatic point defense while abducting.' },
+        { label: 'About Humans', reply: 'Interceptors arrive in Sector 8 and Gunships guard Sector 10. Upgrade your hull and laser turret before flying deep.' },
+        { label: 'Fleet Rules', reply: 'No chatter songs on fleet comms. Short spoken reports, clean abductions, and prompt cargo drops only.' }
+      ]
+    }
+  ];
+
+  // Persistent State
+  function defaultSave() {
+    return {
+      lemodollars: 50,
+      lifetimeLemo: 50,
+      totalCows: 0,
+      totalDisabled: 0,
+      sector: 1,
+      unlockedSector: 1,
+      visualMode: 'basic',
+      firstPerson: false,
+      sfxOn: true,
+      blipsOn: true,
+      voiceOn: false,
+      upgrades: { thrusters: 1, beam: 1, cargo: 1, hull: 1, cannon: 1, turret: 0, shield: 0, emp: 0, negotiator: 1 },
+      turretEnabled: true,
+      cargo: [],
+      loot: { scrap: 0, cells: 0, bells: 0 },
+      empCharges: 0,
+      contract: { cowId: 'spotted', needed: 4, progress: 0, bonus: 160 }
+    };
+  }
+
+  var state = defaultSave();
+  var hasExistingSave = false;
+
+  function loadSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          var def = defaultSave();
+          state = Object.assign({}, def, parsed);
+          state.upgrades = Object.assign({}, def.upgrades, parsed.upgrades || {});
+          state.loot = Object.assign({}, def.loot, parsed.loot || {});
+          state.contract = Object.assign({}, def.contract, parsed.contract || {});
+          if (!Array.isArray(state.cargo)) state.cargo = [];
+          hasExistingSave = true;
+        }
+      }
+    } catch (e) {}
+  }
+
+  function persistSave() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  loadSave();
+
+  // Upgrade Stats
+  function maxCargo() { return [4, 6, 9, 13, 18, 25, 34, 46, 60][Math.min(8, state.upgrades.cargo - 1)] || 4; }
+  function maxHp() { return 100 + (state.upgrades.hull - 1) * 55; }
+  function hullRegen() { return (state.upgrades.hull - 1) * 0.9; }
+  function ufoSpeed() { return 28 + (state.upgrades.thrusters - 1) * 4.5; }
+  function beamRadius() { return 6.2 + (state.upgrades.beam - 1) * 1.1; }
+  function beamPower() { return 1.0 + (state.upgrades.beam - 1) * 0.35; }
+  function zapDamage() { return 28 + (state.upgrades.cannon - 1) * 10; }
+  function zapCooldown() { return [10.0, 7.6, 5.6, 4.0, 2.7, 1.7, 1.0, 0.5][Math.min(7, Math.max(0, state.upgrades.cannon - 1))] || 10.0; }
+  function turretRange() { return state.upgrades.turret > 0 ? (58 + (state.upgrades.turret - 1) * 8) : 0; }
+  function turretCooldown() { return Math.max(0.38, 1.75 - Math.max(0, state.upgrades.turret - 1) * 0.27); }
+  function turretDamage() { return 20 + Math.max(0, state.upgrades.turret - 1) * 9; }
+  function maxShield() { return state.upgrades.shield > 0 ? (80 + (state.upgrades.shield - 1) * 30) : 0; }
+  function shieldRegen() { return state.upgrades.shield > 0 ? (10 + (state.upgrades.shield - 1) * 4.5) : 0; }
+  function empRadius() { return state.upgrades.emp > 0 ? (38 + (state.upgrades.emp - 1) * 7) : 0; }
+  function empCooldownMax() { return Math.max(5.5, 13 - Math.max(0, state.upgrades.emp - 1) * 1.1); }
+  function sellMultiplier() { return 1 + (state.upgrades.negotiator - 1) * 0.15; }
+  function upgradeCost(def) {
+    var lv = state.upgrades[def.key] || 0;
+    if (def.min === 0 && lv === 0) return def.baseCost;
+    var stepIdx = def.min === 0 ? lv : Math.max(0, lv - 1);
+    return Math.round(def.baseCost * Math.pow(def.mult, stepIdx));
+  }
+
+  // Audio System (Web Audio SFX + Spoken-Cadence Talk Blips — NO singing!)
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(function(){});
+    return audioCtx;
+  }
+
+  function playSfx(type) {
+    if (!state.sfxOn) return;
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    if (type === 'zap') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(640, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.09);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now); osc.stop(now + 0.095);
+    } else if (type === 'abduct') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.16);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.start(now); osc.stop(now + 0.18);
+    } else if (type === 'moo') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.linearRampToValueAtTime(118, now + 0.24);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.26);
+    } else if (type === 'cash') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587, now);
+      osc.frequency.setValueAtTime(880, now + 0.06);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.start(now); osc.stop(now + 0.2);
+    } else if (type === 'hit') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(130, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.12);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.start(now); osc.stop(now + 0.14);
+    } else if (type === 'emp') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 0.35);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.start(now); osc.stop(now + 0.37);
+    } else if (type === 'laser') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1180, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.start(now); osc.stop(now + 0.09);
+    }
+  }
+
+  function playTalkBlip(pitchFactor) {
+    if (!state.blipsOn) return;
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = 'triangle';
+    var f = (165 + Math.random() * 55) * (pitchFactor || 1);
+    osc.frequency.setValueAtTime(f, now);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.032);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.04);
+  }
+
+  function speakSpokenText(text, pitch) {
+    if (!state.voiceOn || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      var utt = new SpeechSynthesisUtterance(text);
+      utt.rate = 1.05;
+      utt.pitch = pitch || 0.95;
+      utt.volume = 0.85;
+      window.speechSynthesis.speak(utt);
+    } catch (e) {}
+  }
+
+  // ==================== 3D WEBGL ENGINE ====================
+  var glCanvas = document.getElementById('glCanvas');
+  var gl = glCanvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) {
+    gl = glCanvas.getContext('experimental-webgl');
+  }
+  if (!gl) {
+    document.getElementById('stage-wrap').innerHTML = '<div style="padding:30px;color:#f87171;">WebGL 3D is unavailable in this browser context.</div>';
+    return;
+  }
+
+  var VS_SRC = [
+    'attribute vec3 aPos;',
+    'attribute vec3 aNorm;',
+    'attribute vec3 aCol;',
+    'uniform mat4 uProj;',
+    'uniform mat4 uView;',
+    'uniform mat4 uModel;',
+    'varying vec3 vNorm;',
+    'varying vec3 vCol;',
+    'varying float vDist;',
+    'varying vec3 vWorldPos;',
+    'void main() {',
+    '  vec4 world = uModel * vec4(aPos, 1.0);',
+    '  vec4 viewPos = uView * world;',
+    '  gl_Position = uProj * viewPos;',
+    '  vWorldPos = world.xyz;',
+    '  vNorm = normalize(mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNorm);',
+    '  vCol = aCol;',
+    '  vDist = length(viewPos.xyz);',
+    '}'
+  ].join('\n');
+
+  var FS_SRC = [
+    'precision mediump float;',
+    'uniform vec4 uColor;',
+    'uniform float uEmissive;',
+    'uniform vec3 uLightDir;',
+    'uniform vec3 uSkyColor;',
+    'uniform vec3 uFogColor;',
+    'uniform float uFogNear;',
+    'uniform float uFogFar;',
+    'varying vec3 vNorm;',
+    'varying vec3 vCol;',
+    'varying float vDist;',
+    'varying vec3 vWorldPos;',
+    'void main() {',
+    '  vec3 n = normalize(vNorm);',
+    '  float diff = max(dot(n, uLightDir), 0.0);',
+    '  float hemi = 0.5 + 0.5 * n.y;',
+    '  vec3 ambient = mix(vec3(0.18, 0.2, 0.24), uSkyColor * 0.75 + vec3(0.28), hemi);',
+    '  vec3 lit = (ambient + vec3(1.0, 0.96, 0.86) * diff * 0.85) * vCol * uColor.rgb;',
+    '  vec3 finalRgb = mix(lit, vCol * uColor.rgb, uEmissive);',
+    '  float fogFactor = clamp((vDist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);',
+    '  finalRgb = mix(finalRgb, uFogColor, fogFactor);',
+    '  gl_FragColor = vec4(finalRgb, uColor.a);',
+    '}'
+  ].join('\n');
+
+  function compileShader(type, src) {
+    var sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    return sh;
+  }
+  var prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  var loc = {
+    aPos: gl.getAttribLocation(prog, 'aPos'),
+    aNorm: gl.getAttribLocation(prog, 'aNorm'),
+    aCol: gl.getAttribLocation(prog, 'aCol'),
+    uProj: gl.getUniformLocation(prog, 'uProj'),
+    uView: gl.getUniformLocation(prog, 'uView'),
+    uModel: gl.getUniformLocation(prog, 'uModel'),
+    uColor: gl.getUniformLocation(prog, 'uColor'),
+    uEmissive: gl.getUniformLocation(prog, 'uEmissive'),
+    uLightDir: gl.getUniformLocation(prog, 'uLightDir'),
+    uSkyColor: gl.getUniformLocation(prog, 'uSkyColor'),
+    uFogColor: gl.getUniformLocation(prog, 'uFogColor'),
+    uFogNear: gl.getUniformLocation(prog, 'uFogNear'),
+    uFogFar: gl.getUniformLocation(prog, 'uFogFar')
+  };
+  gl.enableVertexAttribArray(loc.aPos);
+  gl.enableVertexAttribArray(loc.aNorm);
+  gl.enableVertexAttribArray(loc.aCol);
+
+  // Matrix Helpers
+  function mat4Identity(m) {
+    m[0]=1;m[1]=0;m[2]=0;m[3]=0;
+    m[4]=0;m[5]=1;m[6]=0;m[7]=0;
+    m[8]=0;m[9]=0;m[10]=1;m[11]=0;
+    m[12]=0;m[13]=0;m[14]=0;m[15]=1;
+    return m;
+  }
+  function mat4Perspective(out, fovy, aspect, near, far) {
+    var f = 1.0 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    out[0]=f/aspect; out[1]=0; out[2]=0; out[3]=0;
+    out[4]=0; out[5]=f; out[6]=0; out[7]=0;
+    out[8]=0; out[9]=0; out[10]=(far+near)*nf; out[11]=-1;
+    out[12]=0; out[13]=0; out[14]=(2*far*near)*nf; out[15]=0;
+  }
+  function mat4LookAt(out, ex, ey, ez, cx, cy, cz) {
+    var zx = ex - cx, zy = ey - cy, zz = ez - cz;
+    var zl = Math.hypot(zx, zy, zz) || 1;
+    zx /= zl; zy /= zl; zz /= zl;
+    var xx = zz, xy = 0, xz = -zx; // cross(up(0,1,0), z)
+    var xl = Math.hypot(xx, xy, xz) || 1;
+    xx /= xl; xy /= xl; xz /= xl;
+    var yx = zy * xz - zz * xy;
+    var yy = zz * xx - zx * xz;
+    var yz = zx * xy - zy * xx;
+    out[0]=xx; out[1]=yx; out[2]=zx; out[3]=0;
+    out[4]=xy; out[5]=yy; out[6]=zy; out[7]=0;
+    out[8]=xz; out[9]=yz; out[10]=zz; out[11]=0;
+    out[12]=-(xx*ex + xy*ey + xz*ez);
+    out[13]=-(yx*ex + yy*ey + yz*ez);
+    out[14]=-(zx*ex + zy*ey + zz*ez);
+    out[15]=1;
+  }
+  function mat4TRS(out, tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+    var cx = Math.cos(rx), sxr = Math.sin(rx);
+    var cy = Math.cos(ry), syr = Math.sin(ry);
+    var cz = Math.cos(rz), szr = Math.sin(rz);
+    // R = Ry * Rx * Rz * S
+    var m00 = cy * cz + syr * sxr * szr;
+    var m01 = cx * szr;
+    var m02 = -syr * cz + cy * sxr * szr;
+    var m10 = -cy * szr + syr * sxr * cz;
+    var m11 = cx * cz;
+    var m12 = syr * szr + cy * sxr * cz;
+    var m20 = syr * cx;
+    var m21 = -sxr;
+    var m22 = cy * cx;
+    out[0]=m00*sx; out[1]=m01*sx; out[2]=m02*sx; out[3]=0;
+    out[4]=m10*sy; out[5]=m11*sy; out[6]=m12*sy; out[7]=0;
+    out[8]=m20*sz; out[9]=m21*sz; out[10]=m22*sz; out[11]=0;
+    out[12]=tx; out[13]=ty; out[14]=tz; out[15]=1;
+  }
+
+  // Procedural 3D Geometry Builder (Composite Multi-Part Models)
+  function MeshBuilder() {
+    this.pos = [];
+    this.norm = [];
+    this.col = [];
+  }
+  MeshBuilder.prototype.tri = function(ax,ay,az, bx,by,bz, cx,cy,cz, r,g,b) {
+    var ux = bx-ax, uy = by-ay, uz = bz-az;
+    var vx = cx-ax, vy = cy-ay, vz = cz-az;
+    var nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+    var nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    this.pos.push(ax,ay,az, bx,by,bz, cx,cy,cz);
+    this.norm.push(nx,ny,nz, nx,ny,nz, nx,ny,nz);
+    this.col.push(r,g,b, r,g,b, r,g,b);
+  };
+  MeshBuilder.prototype.quad = function(ax,ay,az, bx,by,bz, cx,cy,cz, dx,dy,dz, r,g,b) {
+    this.tri(ax,ay,az, bx,by,bz, cx,cy,cz, r,g,b);
+    this.tri(ax,ay,az, cx,cy,cz, dx,dy,dz, r,g,b);
+  };
+  MeshBuilder.prototype.box = function(cx,cy,cz, w,h,d, r,g,b) {
+    var hw = w*0.5, hh = h*0.5, hd = d*0.5;
+    var x0=cx-hw, x1=cx+hw, y0=cy-hh, y1=cy+hh, z0=cz-hd, z1=cz+hd;
+    this.quad(x0,y0,z1, x1,y0,z1, x1,y1,z1, x0,y1,z1, r,g,b); // front
+    this.quad(x1,y0,z0, x0,y0,z0, x0,y1,z0, x1,y1,z0, r,g,b); // back
+    this.quad(x0,y1,z1, x1,y1,z1, x1,y1,z0, x0,y1,z0, r,g,b); // top
+    this.quad(x0,y0,z0, x1,y0,z0, x1,y0,z1, x0,y0,z1, r,g,b); // bottom
+    this.quad(x1,y0,z1, x1,y0,z0, x1,y1,z0, x1,y1,z1, r,g,b); // right
+    this.quad(x0,y0,z0, x0,y0,z1, x0,y1,z1, x0,y1,z0, r,g,b); // left
+  };
+  MeshBuilder.prototype.frustum = function(cx,cy,cz, rBot,rTop,h, segs, r,g,b, cap) {
+    var y0 = cy - h*0.5, y1 = cy + h*0.5;
+    for (var i = 0; i < segs; i++) {
+      var a0 = (i / segs) * Math.PI * 2;
+      var a1 = ((i + 1) / segs) * Math.PI * 2;
+      var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      var bx0 = cx + c0*rBot, bz0 = cz + s0*rBot;
+      var bx1 = cx + c1*rBot, bz1 = cz + s1*rBot;
+      var tx0 = cx + c0*rTop, tz0 = cz + s0*rTop;
+      var tx1 = cx + c1*rTop, tz1 = cz + s1*rTop;
+      if (rTop > 0.001) {
+        this.quad(bx0,y0,bz0, tx0,y1,tz0, tx1,y1,tz1, bx1,y0,bz1, r,g,b);
+      } else {
+        this.tri(bx0,y0,bz0, cx,y1,cz, bx1,y0,bz1, r,g,b);
+      }
+      if (cap) {
+        this.tri(cx,y0,cz, bx0,y0,bz0, bx1,y0,bz1, r,g,b);
+        if (rTop > 0.001) this.tri(cx,y1,cz, tx1,y1,tz1, tx0,y1,tz0, r,g,b);
+      }
+    }
+  };
+  MeshBuilder.prototype.dome = function(cx,cy,cz, rad, rings, segs, r,g,b, full) {
+    var maxPhi = full ? Math.PI : Math.PI * 0.5;
+    for (var i = 0; i < rings; i++) {
+      var p0 = (i / rings) * maxPhi;
+      var p1 = ((i + 1) / rings) * maxPhi;
+      var y0 = cy + Math.cos(p0) * rad, r0 = Math.sin(p0) * rad;
+      var y1 = cy + Math.cos(p1) * rad, r1 = Math.sin(p1) * rad;
+      for (var j = 0; j < segs; j++) {
+        var t0 = (j / segs) * Math.PI * 2;
+        var t1 = ((j + 1) / segs) * Math.PI * 2;
+        var ax = cx + Math.cos(t0)*r0, az = cz + Math.sin(t0)*r0;
+        var bx = cx + Math.cos(t1)*r0, bz = cz + Math.sin(t1)*r0;
+        var cxp = cx + Math.cos(t1)*r1, czp = cz + Math.sin(t1)*r1;
+        var dx = cx + Math.cos(t0)*r1, dz = cz + Math.sin(t0)*r1;
+        if (i === 0) this.tri(ax,y0,az, dx,y1,dz, cxp,y1,czp, r,g,b);
+        else this.quad(ax,y0,az, dx,y1,dz, cxp,y1,czp, bx,y0,bz, r,g,b);
+      }
+    }
+  };
+  MeshBuilder.prototype.build = function() {
+    var posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.pos), gl.STATIC_DRAW);
+    var normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.norm), gl.STATIC_DRAW);
+    var colBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.col), gl.STATIC_DRAW);
+    return { pos: posBuf, norm: normBuf, col: colBuf, count: this.pos.length / 3 };
+  };
+
+  function drawMesh(mesh, modelMat, rgba, emissive) {
+    gl.uniformMatrix4fv(loc.uModel, false, modelMat);
+    gl.uniform4f(loc.uColor, rgba[0], rgba[1], rgba[2], rgba[3]);
+    gl.uniform1f(loc.uEmissive, emissive || 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
+    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm);
+    gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.col);
+    gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  }
+
+  // Terrain Height Function (flat around Sky Bazaar Outpost (0,0), rolling hills beyond)
+  function groundHeight(x, z) {
+    var dist = Math.hypot(x, z);
+    var blend = Math.max(0, Math.min(1, (dist - 28) / 28));
+    var hills = Math.sin(x * 0.032) * 3.1 + Math.cos(z * 0.028) * 2.8 + Math.sin((x - z) * 0.017) * 2.2;
+    return hills * blend;
+  }
+
+  // Build Terrain Mesh per Sector
+  var terrainMesh = null;
+  function rebuildTerrain() {
+    var sec = currentSectorDef();
+    var mb = new MeshBuilder();
+    var span = 275;
+    var steps = 82;
+    var step = (span * 2) / steps;
+
+    function vertCol(x, z, h) {
+      var d = Math.hypot(x, z);
+      // Safe Outpost Golden Landing Pad Ring
+      if (d < SAFE_ZONE_R && d > SAFE_ZONE_R - 2.2) return [0.96, 0.78, 0.12];
+      if (d < 14) return [0.22, 0.28, 0.36];
+      // Cross roads
+      if ((Math.abs(x) < 4.5 || Math.abs(z) < 4.5) && d > 14 && d < WORLD_LIMIT) return [0.34, 0.31, 0.28];
+      if (h > 3.0) return sec.hill;
+      return sec.grass;
+    }
+
+    for (var ix = 0; ix < steps; ix++) {
+      for (var iz = 0; iz < steps; iz++) {
+        var x0 = -span + ix * step, x1 = x0 + step;
+        var z0 = -span + iz * step, z1 = z0 + step;
+        var h00 = groundHeight(x0, z0), h10 = groundHeight(x1, z0);
+        var h11 = groundHeight(x1, z1), h01 = groundHeight(x0, z1);
+        var c = vertCol((x0+x1)*0.5, (z0+z1)*0.5, (h00+h10+h11+h01)*0.25);
+        mb.quad(x0,h00,z0, x0,h01,z1, x1,h11,z1, x1,h10,z0, c[0], c[1], c[2]);
+      }
+    }
+    terrainMesh = mb.build();
+  }
+
+  // Pre-build Composite 3D Models (3-12 parts each, bottom-center grounded!)
+  var MESHES = {};
+  function initMeshes() {
+    // 1. Player UFO (Metallic saucer, cyan dome, yellow thruster ring, rim pods)
+    var ufoMb = new MeshBuilder();
+    ufoMb.frustum(0, 0.15, 0, 2.7, 3.3, 0.55, 16, 0.78, 0.84, 0.9, true); // lower rim
+    ufoMb.frustum(0, 0.6, 0, 3.3, 1.8, 0.45, 16, 0.62, 0.7, 0.78, true); // upper saucer deck
+    ufoMb.dome(0, 0.8, 0, 1.45, 6, 14, 0.22, 0.76, 0.97, false); // cyan canopy
+    ufoMb.frustum(0, -0.22, 0, 1.4, 2.0, 0.3, 12, 0.94, 0.76, 0.1, true); // golden core
+    for (var i = 0; i < 6; i++) {
+      var a = (i / 6) * Math.PI * 2;
+      ufoMb.box(Math.cos(a)*2.7, 0.38, Math.sin(a)*2.7, 0.35, 0.25, 0.35, 0.99, 0.92, 0.25);
+    }
+    MESHES.ufo = ufoMb.build();
+
+    // 1b. UFO Roof Auto Laser Turret Mesh (points toward +Z)
+    var turMb = new MeshBuilder();
+    turMb.frustum(0, 0.15, 0, 0.72, 0.58, 0.32, 10, 0.25, 0.3, 0.38, true); // swivel mount
+    turMb.box(0, 0.48, -0.08, 0.74, 0.44, 0.85, 0.88, 0.24, 0.24); // turret housing
+    turMb.box(-0.2, 0.5, 0.72, 0.12, 0.12, 1.15, 0.85, 0.9, 0.96); // left barrel
+    turMb.box( 0.2, 0.5, 0.72, 0.12, 0.12, 1.15, 0.85, 0.9, 0.96); // right barrel
+    turMb.box(0, 0.74, 0.02, 0.26, 0.18, 0.32, 0.22, 0.92, 0.98); // targeting lens
+    MESHES.turret = turMb.build();
+
+    // 2. Tractor Beam Cone (transparent)
+    var beamMb = new MeshBuilder();
+    beamMb.frustum(0, -0.5, 0, 1.0, 0.22, 1.0, 14, 0.98, 0.85, 0.18, false);
+    MESHES.beam = beamMb.build();
+
+    // 3. Shield Sphere
+    var shMb = new MeshBuilder();
+    shMb.dome(0, 0, 0, 4.1, 8, 16, 0.25, 0.78, 0.98, true);
+    MESHES.shield = shMb.build();
+
+    // 4. EMP Shockwave Ring
+    var empMb = new MeshBuilder();
+    empMb.frustum(0, 0, 0, 1.0, 0.94, 0.14, 24, 0.3, 0.85, 1.0, false);
+    MESHES.emp = empMb.build();
+
+    // 5. Cow Meshes (8-part composite, grounded at y=0)
+    MESHES.cows = {};
+    COW_TYPES.forEach(function(ct) {
+      var cb = new MeshBuilder();
+      var b = ct.body, sp = ct.spots, hn = ct.horn;
+      cb.box(-0.6, 0.45, -0.42, 0.24, 0.9, 0.24, b[0], b[1], b[2]); // 4 legs
+      cb.box( 0.6, 0.45, -0.42, 0.24, 0.9, 0.24, b[0], b[1], b[2]);
+      cb.box(-0.6, 0.45,  0.42, 0.24, 0.9, 0.24, b[0], b[1], b[2]);
+      cb.box( 0.6, 0.45,  0.42, 0.24, 0.9, 0.24, b[0], b[1], b[2]);
+      cb.box(0, 1.28, 0, 1.8, 0.92, 1.04, b[0], b[1], b[2]); // torso
+      cb.box(-0.25, 1.38, 0.54, 0.65, 0.52, 0.06, sp[0], sp[1], sp[2]); // spots
+      cb.box( 0.32, 1.32,-0.54, 0.58, 0.48, 0.06, sp[0], sp[1], sp[2]);
+      if (ct.id === 'diamond') {
+        cb.frustum(-0.2, 1.86, 0, 0.26, 0.01, 0.48, 4, 0.88, 0.99, 1.0, true); // crystal ridge
+        cb.frustum( 0.35, 1.82, 0, 0.2, 0.01, 0.38, 4, 0.72, 0.96, 1.0, true);
+      }
+      cb.box(1.18, 1.48, 0, 0.7, 0.64, 0.7, b[0], b[1], b[2]); // head
+      cb.box(1.56, 1.36, 0, 0.14, 0.34, 0.48, 0.95, 0.72, 0.72); // snout
+      cb.box(1.12, 1.9, -0.26, 0.14, 0.26, 0.14, hn[0], hn[1], hn[2]); // horns
+      cb.box(1.12, 1.9,  0.26, 0.14, 0.26, 0.14, hn[0], hn[1], hn[2]);
+      MESHES.cows[ct.id] = cb.build();
+    });
+
+    // 6. Scenery (Barn, Silo, Pine Tree, Outpost Station)
+    var barnMb = new MeshBuilder();
+    barnMb.box(0, 3.2, 0, 9.5, 6.4, 12.0, 0.68, 0.14, 0.14);
+    barnMb.frustum(0, 8.1, 0, 7.2, 0.1, 3.6, 4, 0.45, 0.09, 0.09, true); // roof
+    barnMb.box(0, 2.2, 6.08, 3.4, 4.4, 0.2, 0.94, 0.95, 0.97); // white doors
+    MESHES.barn = barnMb.build();
+
+    var siloMb = new MeshBuilder();
+    siloMb.frustum(0, 5.2, 0, 2.3, 2.3, 10.4, 12, 0.78, 0.82, 0.86, true);
+    siloMb.dome(0, 10.4, 0, 2.3, 5, 12, 0.56, 0.62, 0.68, false);
+    MESHES.silo = siloMb.build();
+
+    var treeMb = new MeshBuilder();
+    treeMb.frustum(0, 1.8, 0, 0.5, 0.35, 3.6, 7, 0.42, 0.24, 0.1, true);
+    treeMb.frustum(0, 4.8, 0, 2.9, 0.2, 4.2, 8, 0.09, 0.38, 0.15, true);
+    treeMb.frustum(0, 7.4, 0, 2.1, 0.1, 3.4, 8, 0.12, 0.46, 0.19, true);
+    MESHES.tree = treeMb.build();
+
+    var outpostMb = new MeshBuilder();
+    outpostMb.frustum(0, 0, 0, 14, 16, 2.2, 16, 0.22, 0.28, 0.36, true);
+    outpostMb.frustum(0, 1.3, 0, 12, 12, 0.6, 16, 0.92, 0.72, 0.1, true);
+    outpostMb.dome(0, 1.6, 0, 7.5, 6, 14, 0.18, 0.55, 0.78, false);
+    outpostMb.box(0, -2.5, 0, 2.2, 3.2, 2.2, 0.96, 0.8, 0.15);
+    MESHES.outpost = outpostMb.build();
+
+    // 7. Human Enemies
+    var farmerMb = new MeshBuilder();
+    farmerMb.box(0, 0.9, 0, 0.9, 1.8, 0.7, 0.15, 0.32, 0.78); // overalls
+    farmerMb.box(0, 2.15, 0, 0.72, 0.72, 0.72, 0.96, 0.8, 0.66); // head
+    farmerMb.frustum(0, 2.6, 0, 1.0, 0.55, 0.35, 8, 0.9, 0.72, 0.12, true); // hat
+    MESHES.farmer = farmerMb.build();
+
+    var sheriffMb = new MeshBuilder();
+    sheriffMb.box(0, 0.85, 0, 2.4, 1.1, 4.8, 0.1, 0.14, 0.22); // chassis
+    sheriffMb.box(0, 1.7, -0.2, 2.0, 0.8, 2.4, 0.95, 0.97, 0.99); // cabin
+    sheriffMb.box(-0.4, 2.2, -0.2, 0.7, 0.26, 0.45, 0.95, 0.22, 0.22); // red light
+    sheriffMb.box( 0.4, 2.2, -0.2, 0.7, 0.26, 0.45, 0.22, 0.48, 0.98); // blue light
+    MESHES.sheriff = sheriffMb.build();
+
+    var chopperMb = new MeshBuilder();
+    chopperMb.box(0, 0, 0, 1.9, 1.5, 4.2, 0.86, 0.16, 0.16);
+    chopperMb.box(0, 0.2, -3.4, 0.55, 0.55, 3.2, 0.75, 0.14, 0.14);
+    chopperMb.box(0, 0.95, 0, 6.2, 0.12, 0.35, 0.7, 0.75, 0.82); // rotor
+    chopperMb.box(0, 0.2, 1.6, 1.5, 0.75, 1.1, 0.3, 0.75, 0.95); // cockpit glass
+    MESHES.chopper = chopperMb.build();
+
+    var flakMb = new MeshBuilder();
+    flakMb.box(0, 1.0, 0, 2.8, 1.4, 5.2, 0.26, 0.38, 0.12);
+    flakMb.box(0, 2.0, -0.5, 1.6, 1.0, 1.8, 0.2, 0.3, 0.1);
+    flakMb.frustum(0, 2.8, -0.2, 0.24, 0.18, 2.2, 8, 0.4, 0.44, 0.48, true);
+    MESHES.flak = flakMb.build();
+
+    var jetMb = new MeshBuilder();
+    jetMb.box(0, 0, 0, 1.3, 0.75, 5.2, 0.45, 0.52, 0.6);
+    jetMb.box(0, -0.05, -0.3, 5.6, 0.16, 1.7, 0.36, 0.42, 0.5);
+    jetMb.box(0, 0.65, -2.0, 0.2, 1.1, 1.1, 0.75, 0.2, 0.2);
+    MESHES.jet = jetMb.build();
+
+    // 8. Generic Cube (Projectiles, Loot, Particles, Stars)
+    var cubeMb = new MeshBuilder();
+    cubeMb.box(0, 0, 0, 1, 1, 1, 1, 1, 1);
+    MESHES.cube = cubeMb.build();
+  }
+
+  initMeshes();
+
+  // Simulation State
+  var running = false;
+  var paused = false;
+  var dayTime = 0.18;
+
+  var ufo = {
+    x: 0,
+    y: 16,
+    z: 0,
+    vx: 0, vy: 0, vz: 0,
+    camYaw: 0,      // controlled by ArrowLeft / ArrowRight
+    camPitch: -0.28, // controlled by ArrowUp / ArrowDown
+    hp: maxHp(),
+    shield: maxShield(),
+    shieldActive: false,
+    beamActive: false,
+    zapTimer: 0,
+    turretTimer: 0,
+    turretYaw: 0,
+    empTimer: 0,
+    empWave: 0,
+    invuln: 0,
+    heat: 0,
+    heatMeter: 0
+  };
+
+  var buffs = { turboBeam: 0, spicyZap: 0, stealth: 0 };
+  var cows = [];
+  var enemies = [];
+  var projectiles = [];
+  var laserBeams = [];
+  var lootDrops = [];
+  var particles = [];
+  var scenery = [];
+  var stars = [];
+
+  for (var s = 0; s < 140; s++) {
+    var ang = Math.random() * Math.PI * 2;
+    var r = 140 + Math.random() * 140;
+    stars.push({ x: Math.cos(ang)*r, y: 45 + Math.random() * 125, z: Math.sin(ang)*r, size: 0.7 + Math.random()*0.9 });
+  }
+
+  function currentSectorDef() {
+    return SECTORS[Math.min(SECTORS.length - 1, Math.max(0, state.sector - 1))];
+  }
+
+  function buildScenery() {
+    scenery = [];
+    for (var i = 0; i < 65; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var dist = 46 + Math.random() * (WORLD_LIMIT - 52);
+      var x = Math.cos(ang) * dist;
+      var z = Math.sin(ang) * dist;
+      var roll = Math.random();
+      var kind = roll < 0.16 ? 'barn' : (roll < 0.28 ? 'silo' : 'tree');
+      scenery.push({ kind: kind, x: x, z: z, y: groundHeight(x, z), rot: Math.random() * Math.PI * 2 });
+    }
+    // Natural outer forest perimeter
+    for (var j = 0; j < 44; j++) {
+      var a2 = (j / 44) * Math.PI * 2;
+      var d2 = WORLD_LIMIT + 10 + Math.random() * 25;
+      var tx = Math.cos(a2)*d2, tz = Math.sin(a2)*d2;
+      scenery.push({ kind: 'tree', x: tx, z: tz, y: groundHeight(tx, tz), rot: a2 });
+    }
+  }
+
+  function spawnCow(xOv, zOv, typeOv) {
+    var sec = currentSectorDef();
+    var typeId = typeOv;
+    if (!typeId) {
+      var r = Math.random();
+      // Calculated rarity ladder:
+      // Rainbow Cow (2,000,000 LD): 0.00001 (1 in 100,000) at Sector 1 up to 0.000028 (~1 in 35,700) at Sector 10
+      // Diamond Cow (10,000 LD): 0.0022 (1 in ~455) at Sector 1 up to 0.0040 (1 in 250) at Sector 10
+      // Golden Cow (230 LD): 5.5% at Sector 1 up to 9.1% at Sector 10
+      var rainbowChance = 0.00001 + (state.sector - 1) * 0.000002;
+      var diamondChance = 0.0022 + (state.sector - 1) * 0.0002;
+      var goldenChance = 0.055 + (state.sector - 1) * 0.004;
+      if (r < rainbowChance) typeId = 'rainbow';
+      else if (r < rainbowChance + diamondChance) typeId = 'diamond';
+      else if (r < rainbowChance + diamondChance + goldenChance) typeId = 'golden';
+      else typeId = sec.cows[Math.floor(Math.random() * sec.cows.length)];
+    }
+    var def = COW_TYPES.find(function(c) { return c.id === typeId; }) || COW_TYPES[0];
+    var ang = Math.random() * Math.PI * 2;
+    var dist = 42 + Math.random() * (WORLD_LIMIT - 54);
+    var x = typeof xOv === 'number' ? xOv : Math.cos(ang) * dist;
+    var z = typeof zOv === 'number' ? zOv : Math.sin(ang) * dist;
+    var dir = Math.random() * Math.PI * 2;
+    if (typeId === 'rainbow' && running) {
+      showToast('MYTHIC RAINBOW COW spotted! Worth 2,000,000 $L!');
+    } else if (typeId === 'diamond' && running) {
+      showToast('Diamond Cow spotted! Worth 10,000 $L!');
+    }
+    cows.push({
+      def: def,
+      x: x, z: z, y: groundHeight(x, z),
+      vx: Math.cos(dir) * def.speed,
+      vz: Math.sin(dir) * def.speed,
+      rot: dir,
+      beingBeamed: false,
+      wiggle: 0
+    });
+  }
+
+  function spawnEnemy(kindOv, xOv, zOv) {
+    var sec = currentSectorDef();
+    var kind = kindOv || sec.threats[Math.floor(Math.random() * sec.threats.length)];
+    var ang = Math.random() * Math.PI * 2;
+    var dist = 52 + Math.random() * (WORLD_LIMIT - 65);
+    var x = typeof xOv === 'number' ? xOv : Math.cos(ang) * dist;
+    var z = typeof zOv === 'number' ? zOv : Math.sin(ang) * dist;
+    if (typeof xOv !== 'number' && Math.hypot(x - ufo.x, z - ufo.z) < 35) { x += 45; z += 45; }
+    var rSafe = Math.hypot(x, z);
+    if (rSafe < SAFE_ZONE_R + 6) {
+      var pushAng = Math.atan2(z || 1, x || 1);
+      x = Math.cos(pushAng) * (SAFE_ZONE_R + 10);
+      z = Math.sin(pushAng) * (SAFE_ZONE_R + 10);
+    }
+    x = Math.max(-WORLD_LIMIT + 8, Math.min(WORLD_LIMIT - 8, x));
+    z = Math.max(-WORLD_LIMIT + 8, Math.min(WORLD_LIMIT - 8, z));
+
+    var map = {
+      farmer:  { hp: 35, speed: 6.5, air: false, alt: 0, fireRate: 2.2, range: 46, dmg: 9 },
+      sheriff: { hp: 70, speed: 15, air: false, alt: 0, fireRate: 1.7, range: 60, dmg: 13 },
+      chopper: { hp: 95, speed: 17, air: true, alt: 22, fireRate: 1.5, range: 72, dmg: 15 },
+      flak:    { hp: 130, speed: 10, air: false, alt: 0, fireRate: 1.85, range: 82, dmg: 20 },
+      jet:     { hp: 115, speed: 34, air: true, alt: 28, fireRate: 1.15, range: 88, dmg: 18 },
+      gunship: { hp: 260, speed: 20, air: true, alt: 25, fireRate: 0.95, range: 92, dmg: 22 }
+    };
+    var cfg = map[kind] || map.farmer;
+    var scale = 1 + (state.sector - 1) * 0.08;
+    var dir = Math.random() * Math.PI * 2;
+    enemies.push({
+      kind: kind,
+      x: x, z: z,
+      y: groundHeight(x, z) + cfg.alt,
+      vx: Math.cos(dir) * cfg.speed,
+      vz: Math.sin(dir) * cfg.speed,
+      speed: cfg.speed,
+      rot: dir,
+      hp: Math.round(cfg.hp * scale),
+      maxHp: Math.round(cfg.hp * scale),
+      fireTimer: 0.9 + Math.random() * cfg.fireRate,
+      fireRate: cfg.fireRate,
+      range: cfg.range,
+      dmg: Math.round(cfg.dmg * scale),
+      stunTimer: 0,
+      air: cfg.air,
+      alt: cfg.alt
+    });
+  }
+
+  function populateSector() {
+    cows = []; enemies = []; projectiles = []; laserBeams = []; lootDrops = []; particles = [];
+    buildScenery();
+    rebuildTerrain();
+    for (var i = 0; i < 28; i++) spawnCow();
+    var sec = currentSectorDef();
+    for (var j = 0; j < Math.max(3, Math.floor(sec.maxThreats * 0.65)); j++) spawnEnemy();
+  }
+
+  function addBurst(x, y, z, col, count) {
+    for (var i = 0; i < count; i++) {
+      particles.push({
+        x: x, y: y, z: z,
+        vx: (Math.random() - 0.5) * 22,
+        vy: (Math.random() - 0.3) * 18,
+        vz: (Math.random() - 0.5) * 22,
+        col: col,
+        life: 0.4 + Math.random() * 0.35
+      });
+    }
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { el.classList.remove('show'); }, 2600);
+  }
+
+  function checkSectorUnlocks() {
+    var newly = null;
+    for (var i = 0; i < SECTORS.length; i++) {
+      if (state.lifetimeLemo >= SECTORS[i].unlockAt && SECTORS[i].id > state.unlockedSector) {
+        state.unlockedSector = SECTORS[i].id;
+        newly = SECTORS[i];
+      }
+    }
+    if (newly) {
+      showToast('Sector ' + newly.id + ' Unlocked: ' + newly.name + '!');
+      persistSave();
+    }
+  }
+
+  function sellCargo(dockBonus) {
+    if (state.cargo.length === 0) {
+      showToast('Cargo bay is empty. Abduct cows first!');
+      return 0;
+    }
+    var mult = sellMultiplier() * (1 + ufo.heat * 0.10) * (dockBonus ? 1.10 : 1.0);
+    var total = 0, contractBonus = 0;
+    for (var i = 0; i < state.cargo.length; i++) {
+      var cid = state.cargo[i];
+      var def = COW_TYPES.find(function(c) { return c.id === cid; }) || COW_TYPES[0];
+      total += Math.round(def.value * mult);
+      if (state.contract && (state.contract.cowId === 'any' || state.contract.cowId === cid)) state.contract.progress++;
+    }
+    if (state.contract && state.contract.progress >= state.contract.needed) {
+      contractBonus = state.contract.bonus;
+      total += contractBonus;
+      var poolCount = Math.min(5, 1 + Math.floor(state.sector / 2));
+      var nextCow = COW_TYPES[Math.floor(Math.random() * poolCount)];
+      state.contract = {
+        cowId: Math.random() < 0.35 ? 'any' : nextCow.id,
+        needed: 3 + Math.floor(Math.random() * 4),
+        progress: 0,
+        bonus: Math.round((nextCow.value * 2.5) + state.sector * 60)
+      };
+    }
+    var count = state.cargo.length;
+    state.cargo = [];
+    state.lemodollars += total;
+    state.lifetimeLemo += total;
+    playSfx('cash');
+    checkSectorUnlocks();
+    persistSave();
+    updateHud();
+    showToast(contractBonus > 0 ? ('Sold ' + count + ' cows + Contract Bonus for ' + total.toLocaleString() + ' $L!') : ('Sold ' + count + ' cows for +' + total.toLocaleString() + ' $L!'));
+    return total;
+  }
+
+  // Input Handling (Arrow Keys = Look Around in 3D!)
+  var keys = {};
+  var cheatBuf = '';
+  var mouse = { left: false, right: false, dragging: false, lastX: 0, lastY: 0 };
+  var touchState = { beam: false, zap: false, shield: false };
+
+  function applySecretCode(raw) {
+    var code = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!code) return false;
+    if (code === 'xtra2014') {
+      state.lemodollars += 1000;
+      state.lifetimeLemo += 1000;
+      checkSectorUnlocks();
+      persistSave();
+      updateHud();
+      if (document.getElementById('modal-upgrades').classList.contains('open')) renderUpgrades();
+      if (document.getElementById('modal-save').classList.contains('open')) renderSaveModal();
+      playSfx('cash');
+      showToast('+1,000 $L added!');
+      return true;
+    }
+    if (code === 'maxdaxwwwnti') {
+      UPGRADE_DEFS.forEach(function(def) {
+        state.upgrades[def.key] = def.max;
+      });
+      state.turretEnabled = true;
+      state.empCharges = Math.max(state.empCharges, 5);
+      ufo.hp = maxHp();
+      ufo.shield = maxShield();
+      persistSave();
+      updateHud();
+      if (document.getElementById('modal-upgrades').classList.contains('open')) renderUpgrades();
+      if (document.getElementById('modal-save').classList.contains('open')) renderSaveModal();
+      playSfx('cash');
+      showToast('All UFO upgrades maxed!');
+      return true;
+    }
+    if (code === 'ssmax111') {
+      COW_TYPES.forEach(function(ct) {
+        spawnCow(undefined, undefined, ct.id);
+      });
+      if (document.getElementById('modal-save').classList.contains('open')) closeAllModals();
+      playSfx('moo');
+      showToast('Spawned 1 of each cow on the map!');
+      return true;
+    }
+    if (code === 'pepmax') {
+      var humanTypes = ['farmer', 'sheriff', 'chopper', 'flak', 'jet', 'gunship'];
+      for (var ht = 0; ht < humanTypes.length; ht++) {
+        var hk = humanTypes[ht];
+        for (var n = 0; n < 10; n++) {
+          var sAng = ((ht * 10 + n) / 60) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+          var sRad = 44 + (n % 5) * 18 + Math.random() * 10;
+          spawnEnemy(hk, ufo.x + Math.cos(sAng) * sRad, ufo.z + Math.sin(sAng) * sRad);
+        }
+      }
+      if (document.getElementById('modal-save').classList.contains('open')) closeAllModals();
+      playSfx('hit');
+      showToast('Spawned 10 of each human unit (' + (humanTypes.length * 10) + ' total) on the map!');
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('keydown', function(e) {
+    var activeTag = document.activeElement ? document.activeElement.tagName : '';
+    if (activeTag === 'TEXTAREA' || activeTag === 'INPUT') {
+      if (e.key === 'Escape') closeAllModals();
+      return;
+    }
+    var k = e.key.toLowerCase();
+    var ch = k;
+    if (!/^[a-z0-9]$/.test(ch) && e.code && /^Digit[0-9]$/.test(e.code)) {
+      ch = e.code.slice(5);
+    }
+    keys[k] = true;
+    var justTriggeredSecret = false;
+    if (/^[a-z0-9]$/.test(ch)) {
+      cheatBuf = (cheatBuf + ch).slice(-24);
+      var matched = ['xtra2014', 'maxdaxwwwnti', 'ssmax111', 'pepmax'].find(function(c) {
+        return cheatBuf.length >= c.length && cheatBuf.slice(-c.length) === c;
+      });
+      if (matched) {
+        cheatBuf = '';
+        justTriggeredSecret = true;
+        applySecretCode(matched);
+      }
+    }
+    if (!running || justTriggeredSecret) return;
+    if (['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(k) !== -1) {
+      e.preventDefault();
+    }
+    if (k === 'x' && !paused && state.upgrades.emp >= 1) triggerEmp();
+    if (k === 't' && !paused && state.upgrades.turret >= 1) toggleLaserTurret();
+    if (k === 'p') toggleVisualMode(state.visualMode === 'basic' ? 'pixel' : 'basic');
+    if (k === 'v') toggleCamView();
+    if (k === 'u' && cheatBuf.slice(-3) !== 'sku') toggleModal('modal-upgrades');
+    if (k === 'f') openNpcModal();
+    if (k === 'escape') closeAllModals();
+  });
+  window.addEventListener('keyup', function(e) { keys[e.key.toLowerCase()] = false; });
+
+  glCanvas.addEventListener('mousedown', function(e) {
+    window.focus();
+    ensureAudio();
+    if (e.button === 0) mouse.left = true;
+    if (e.button === 2) { mouse.right = true; mouse.dragging = true; mouse.lastX = e.clientX; mouse.lastY = e.clientY; }
+  });
+  window.addEventListener('mousemove', function(e) {
+    if (mouse.dragging) {
+      var dx = e.clientX - mouse.lastX;
+      var dy = e.clientY - mouse.lastY;
+      mouse.lastX = e.clientX; mouse.lastY = e.clientY;
+      ufo.camYaw -= dx * 0.005;
+      ufo.camPitch = Math.max(-1.15, Math.min(0.75, ufo.camPitch - dy * 0.004));
+    }
+  });
+  window.addEventListener('mouseup', function(e) {
+    if (e.button === 0) mouse.left = false;
+    if (e.button === 2) { mouse.right = false; mouse.dragging = false; }
+  });
+  glCanvas.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+  function bindHold(id, prop) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', function(e) { e.preventDefault(); ensureAudio(); touchState[prop] = true; });
+    el.addEventListener('touchend', function(e) { e.preventDefault(); touchState[prop] = false; });
+    el.addEventListener('mousedown', function() { touchState[prop] = true; });
+    el.addEventListener('mouseup', function() { touchState[prop] = false; });
+  }
+  bindHold('touch-beam', 'beam');
+  bindHold('touch-zap', 'zap');
+  bindHold('touch-shield', 'shield');
+  document.getElementById('touch-emp').addEventListener('click', function() { triggerEmp(); });
+  document.getElementById('touch-turret').addEventListener('click', function() { toggleLaserTurret(); });
+  document.getElementById('chip-turret').addEventListener('click', function() { toggleLaserTurret(); });
+
+  function isNearOutpost() {
+    return Math.hypot(ufo.x, ufo.z) < SAFE_ZONE_R;
+  }
+
+  function toggleLaserTurret() {
+    if (state.upgrades.turret < 1) return;
+    state.turretEnabled = !state.turretEnabled;
+    persistSave();
+    updateHud();
+    showToast('Auto Laser Turret: ' + (state.turretEnabled ? 'ONLINE' : 'STANDBY'));
+  }
+
+  function toggleCamView() {
+    state.firstPerson = !state.firstPerson;
+    document.getElementById('cam-view-btn').textContent = state.firstPerson ? '1st Person (V)' : '3rd Person (V)';
+    persistSave();
+  }
+
+  function triggerEmp() {
+    if (ufo.empTimer > 0 && state.empCharges <= 0) { showToast('EMP recharging...'); return; }
+    if (ufo.empTimer > 0 && state.empCharges > 0) { state.empCharges--; persistSave(); }
+    else ufo.empTimer = empCooldownMax();
+    ufo.empWave = 1.0;
+    playSfx('emp');
+    var rad = empRadius();
+    for (var i = projectiles.length - 1; i >= 0; i--) {
+      var p = projectiles[i];
+      if (!p.friendly && Math.hypot(p.x - ufo.x, p.y - ufo.y, p.z - ufo.z) <= rad) projectiles.splice(i, 1);
+    }
+    var stunned = 0;
+    for (var j = 0; j < enemies.length; j++) {
+      var en = enemies[j];
+      if (Math.hypot(en.x - ufo.x, en.y - ufo.y, en.z - ufo.z) <= rad) {
+        en.stunTimer = 4.5;
+        stunned++;
+        addBurst(en.x, en.y + 1, en.z, [0.22,0.74,0.97], 8);
+      }
+    }
+    showToast('EMP Pulse! ' + stunned + ' human units disabled');
+  }
+
+  function fireZap() {
+    // Fire along the 3D look direction (with slight smart-assist toward enemy near crosshair)
+    var cy = Math.cos(ufo.camPitch);
+    var dx = -Math.sin(ufo.camYaw) * cy;
+    var dy = Math.sin(ufo.camPitch);
+    var dz = -Math.cos(ufo.camYaw) * cy;
+
+    var bestDot = 0.92;
+    for (var i = 0; i < enemies.length; i++) {
+      var en = enemies[i];
+      var ex = en.x - ufo.x, ey = (en.y + 1.2) - ufo.y, ez = en.z - ufo.z;
+      var d = Math.hypot(ex, ey, ez);
+      if (d > 2 && d < 120) {
+        var dot = (ex*dx + ey*dy + ez*dz) / d;
+        if (dot > bestDot) {
+          bestDot = dot;
+          dx = ex / d; dy = ey / d; dz = ez / d;
+        }
+      }
+    }
+
+    var spd = 115 + (state.upgrades.cannon - 1) * 10;
+    var dmg = zapDamage() * (buffs.spicyZap > 0 ? 2 : 1);
+    projectiles.push({
+      friendly: true,
+      x: ufo.x + dx * 2.5,
+      y: ufo.y - 0.2 + dy * 2.5,
+      z: ufo.z + dz * 2.5,
+      vx: dx * spd, vy: dy * spd, vz: dz * spd,
+      dmg: dmg,
+      life: 1.5
+    });
+    ufo.zapTimer = zapCooldown() * (buffs.spicyZap > 0 ? 0.6 : 1);
+    playSfx('zap');
+  }
+
+  // Simulation Step
+  var cowSpawnTimer = 2.0, enemySpawnTimer = 3.0, saveTicker = 0, cargoFullHintTimer = 0;
+
+  function step(dt) {
+    if (!running || paused) return;
+    if (cargoFullHintTimer > 0) cargoFullHintTimer -= dt;
+    dayTime = (dayTime + dt * 0.007) % 1;
+    if (buffs.turboBeam > 0) buffs.turboBeam = Math.max(0, buffs.turboBeam - dt);
+    if (buffs.spicyZap > 0) buffs.spicyZap = Math.max(0, buffs.spicyZap - dt);
+    if (buffs.stealth > 0) buffs.stealth = Math.max(0, buffs.stealth - dt);
+
+    if (ufo.hp < maxHp()) ufo.hp = Math.min(maxHp(), ufo.hp + hullRegen() * dt);
+    if (ufo.invuln > 0) ufo.invuln = Math.max(0, ufo.invuln - dt);
+    if (ufo.zapTimer > 0) ufo.zapTimer = Math.max(0, ufo.zapTimer - dt);
+    if (ufo.turretTimer > 0) ufo.turretTimer = Math.max(0, ufo.turretTimer - dt);
+    if (ufo.empTimer > 0) ufo.empTimer = Math.max(0, ufo.empTimer - dt);
+    if (ufo.empWave > 0) ufo.empWave = Math.max(0, ufo.empWave - dt * 2.2);
+
+    // Arrow Keys: Look around in 3D!
+    var lookSpeed = 2.15;
+    if (keys['arrowleft']) ufo.camYaw += lookSpeed * dt;
+    if (keys['arrowright']) ufo.camYaw -= lookSpeed * dt;
+    if (keys['arrowup']) ufo.camPitch = Math.min(0.75, ufo.camPitch + 1.55 * dt);
+    if (keys['arrowdown']) ufo.camPitch = Math.max(-1.15, ufo.camPitch - 1.55 * dt);
+
+    // WASD Movement relative to look yaw + Q/E Up/Down altitude (R/C also supported)
+    var fwdX = -Math.sin(ufo.camYaw), fwdZ = -Math.cos(ufo.camYaw);
+    var rightX = Math.cos(ufo.camYaw), rightZ = -Math.sin(ufo.camYaw);
+    var moveF = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);
+    var moveR = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
+    var moveY = (keys['q'] || keys['r'] ? 1 : 0) - (keys['e'] || keys['c'] ? 1 : 0);
+
+    var spd = ufoSpeed();
+    var targetVx = (fwdX * moveF + rightX * moveR) * spd;
+    var targetVz = (fwdZ * moveF + rightZ * moveR) * spd;
+    if (moveF !== 0 && moveR !== 0) { targetVx *= 0.7071; targetVz *= 0.7071; }
+
+    ufo.vx += (targetVx - ufo.vx) * Math.min(1, dt * 7);
+    ufo.vz += (targetVz - ufo.vz) * Math.min(1, dt * 7);
+    ufo.x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, ufo.x + ufo.vx * dt));
+    ufo.z = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, ufo.z + ufo.vz * dt));
+
+    var minAlt = groundHeight(ufo.x, ufo.z) + 5.5;
+    var maxAlt = 52;
+    ufo.vy += (moveY * 22 - ufo.vy) * Math.min(1, dt * 7);
+    ufo.y = Math.max(minAlt, Math.min(maxAlt, ufo.y + ufo.vy * dt));
+
+    // Shield (only active once unlocked via Upgrades)
+    var wantShield = state.upgrades.shield >= 1 && !!(keys['shift'] || keys['k'] || touchState.shield);
+    if (wantShield && ufo.shield > 4) {
+      ufo.shieldActive = true;
+      ufo.shield = Math.max(0, ufo.shield - 24 * dt);
+      if (ufo.shield <= 1) ufo.shieldActive = false;
+    } else {
+      ufo.shieldActive = false;
+      ufo.shield = Math.min(maxShield(), ufo.shield + shieldRegen() * dt);
+    }
+
+    // Beam & Zapper
+    ufo.beamActive = !!(keys[' '] || mouse.right || touchState.beam);
+    if (mouse.left || keys['j'] || touchState.zap) {
+      if (ufo.zapTimer <= 0) fireZap();
+    }
+
+    // Auto Laser Turret (tracks & fires automatically when unlocked & enabled)
+    if (state.upgrades.turret >= 1 && state.turretEnabled && !isNearOutpost() && enemies.length > 0) {
+      var tRange = turretRange();
+      var nearest = null, nearestIdx = -1, nearestDist = tRange;
+      for (var ei = 0; ei < enemies.length; ei++) {
+        var cand = enemies[ei];
+        var cd = Math.hypot(cand.x - ufo.x, (cand.y + 1.2) - (ufo.y + 2.1), cand.z - ufo.z);
+        if (cd < nearestDist) { nearestDist = cd; nearest = cand; nearestIdx = ei; }
+      }
+      if (nearest) {
+        ufo.turretYaw = Math.atan2(nearest.x - ufo.x, nearest.z - ufo.z);
+        if (ufo.turretTimer <= 0) {
+          ufo.turretTimer = turretCooldown();
+          var tDmg = turretDamage();
+          laserBeams.push({
+            x0: ufo.x, y0: ufo.y + 2.35, z0: ufo.z,
+            x1: nearest.x, y1: nearest.y + 1.2, z1: nearest.z,
+            life: 0.16
+          });
+          playSfx('laser');
+          addBurst(nearest.x, nearest.y + 1.2, nearest.z, [1.0, 0.25, 0.35], 6);
+          nearest.hp -= tDmg;
+          if (nearest.hp <= 0) {
+            state.totalDisabled++;
+            ufo.heatMeter = Math.min(100, ufo.heatMeter + 5);
+            addBurst(nearest.x, nearest.y + 1.5, nearest.z, [0.98, 0.55, 0.18], 14);
+            playSfx('hit');
+            var tRoll = Math.random();
+            var tLoot = tRoll < 0.56 ? 'scrap' : (tRoll < 0.88 ? 'cell' : 'bell');
+            lootDrops.push({ kind: tLoot, x: nearest.x, y: nearest.y + 1.5, z: nearest.z, life: 32 });
+            if (nearest.kind === 'gunship') lootDrops.push({ kind: 'bell', x: nearest.x + 2, y: nearest.y + 2, z: nearest.z, life: 32 });
+            enemies.splice(nearestIdx, 1);
+          }
+        }
+      }
+    }
+    for (var lb = laserBeams.length - 1; lb >= 0; lb--) {
+      laserBeams[lb].life -= dt;
+      if (laserBeams[lb].life <= 0) laserBeams.splice(lb, 1);
+    }
+
+    // Safe Zone & Heat
+    var nearDock = isNearOutpost();
+    var dockPrompt = document.getElementById('quick-dock-prompt');
+    if (nearDock) {
+      dockPrompt.classList.add('visible');
+      ufo.heatMeter = Math.max(0, ufo.heatMeter - dt * 18);
+    } else {
+      dockPrompt.classList.remove('visible');
+      ufo.heatMeter = Math.max(0, ufo.heatMeter - dt * 2.2);
+    }
+    if (buffs.stealth > 0) ufo.heatMeter = Math.max(0, ufo.heatMeter - dt * 10);
+    ufo.heat = Math.min(5, Math.floor(ufo.heatMeter / 20));
+
+    // Cows Update & 3D Tractor Beam Abduction
+    var bR = beamRadius();
+    var liftStr = beamPower() * (buffs.turboBeam > 0 ? 2 : 1);
+    for (var i = cows.length - 1; i >= 0; i--) {
+      var c = cows[i];
+      var horizDist = Math.hypot(c.x - ufo.x, c.z - ufo.z);
+      var inBeam = false;
+      if (ufo.beamActive && c.y < ufo.y && (ufo.y - c.y) < 38 && horizDist <= bR) {
+        if (state.cargo.length < maxCargo()) inBeam = true;
+        else if (cargoFullHintTimer <= 0) {
+          cargoFullHintTimer = 1.6;
+          showToast('Cargo full! Return to Sky Bazaar Outpost to sell cows.');
+        }
+      }
+      c.beingBeamed = inBeam;
+      if (inBeam) {
+        c.wiggle += dt * 10;
+        c.x += (ufo.x - c.x) * Math.min(1, dt * 4.5);
+        c.z += (ufo.z - c.z) * Math.min(1, dt * 4.5);
+        c.y += Math.max(6, (16 * liftStr) / c.def.weight) * dt;
+        c.rot += dt * 3.5;
+        if (Math.random() < dt * 0.8) playSfx('moo');
+        if (c.y >= ufo.y - 1.2) {
+          state.cargo.push(c.def.id);
+          state.totalCows++;
+          ufo.heatMeter = Math.min(100, ufo.heatMeter + 7);
+          playSfx('abduct');
+          addBurst(ufo.x, ufo.y - 1, ufo.z, [0.98,0.85,0.2], 10);
+          showToast('+1 ' + c.def.name + ' (' + state.cargo.length + '/' + maxCargo() + ')');
+          cows.splice(i, 1);
+          persistSave();
+          continue;
+        }
+      } else {
+        var gY = groundHeight(c.x, c.z);
+        if (c.y > gY) c.y = Math.max(gY, c.y - 24 * dt);
+        else {
+          c.x += c.vx * dt;
+          c.z += c.vz * dt;
+          if (Math.hypot(c.x, c.z) < SAFE_ZONE_R + 6 || Math.hypot(c.x, c.z) > WORLD_LIMIT - 8) {
+            c.vx = -c.vx; c.vz = -c.vz;
+            c.x += c.vx * dt * 2; c.z += c.vz * dt * 2;
+          }
+          if (Math.random() < dt * 0.25) {
+            var nd = Math.random() * Math.PI * 2;
+            c.vx = Math.cos(nd) * c.def.speed;
+            c.vz = Math.sin(nd) * c.def.speed;
+          }
+          c.rot = Math.atan2(-c.vz, c.vx);
+          c.y = groundHeight(c.x, c.z);
+        }
+      }
+    }
+
+    // Loot Drops
+    for (var l = lootDrops.length - 1; l >= 0; l--) {
+      var ld = lootDrops[l];
+      ld.life -= dt;
+      var gyL = groundHeight(ld.x, ld.z) + 0.8;
+      if (ld.y > gyL) ld.y = Math.max(gyL, ld.y - 14 * dt);
+      if (ufo.beamActive && Math.hypot(ld.x - ufo.x, ld.z - ufo.z) < bR * 1.25 && ld.y < ufo.y) {
+        ld.x += (ufo.x - ld.x) * dt * 5;
+        ld.z += (ufo.z - ld.z) * dt * 5;
+        ld.y += 18 * dt;
+      }
+      if (Math.hypot(ld.x - ufo.x, ld.y - ufo.y, ld.z - ufo.z) < 5.5) {
+        if (ld.kind === 'scrap') { state.loot.scrap++; showToast('+1 Human Scrap'); }
+        else if (ld.kind === 'cell') { state.loot.cells++; ufo.shield = Math.min(maxShield(), ufo.shield + 25); showToast('+1 Energy Cell'); }
+        else { state.loot.bells++; showToast('+1 Golden Cowbell'); }
+        playSfx('cash');
+        lootDrops.splice(l, 1);
+        persistSave();
+      } else if (ld.life <= 0) lootDrops.splice(l, 1);
+    }
+
+    // Spawners
+    cowSpawnTimer -= dt;
+    if (cowSpawnTimer <= 0 && cows.length < 30) { spawnCow(); cowSpawnTimer = 2.4; }
+    var sec = currentSectorDef();
+    var targetEnemies = Math.min(18, sec.maxThreats + ufo.heat);
+    enemySpawnTimer -= dt;
+    if (enemySpawnTimer <= 0 && enemies.length < targetEnemies) { spawnEnemy(); enemySpawnTimer = Math.max(1.5, 4.0 - ufo.heat * 0.4); }
+
+    // Enemies AI
+    for (var e = enemies.length - 1; e >= 0; e--) {
+      var en = enemies[e];
+      if (en.stunTimer > 0) { en.stunTimer -= dt; continue; }
+      var dToUfo = Math.hypot(ufo.x - en.x, ufo.z - en.z);
+      if (!nearDock && buffs.stealth <= 0 && dToUfo < 95) {
+        var angToU = Math.atan2(ufo.z - en.z, ufo.x - en.x);
+        var desiredDist = en.air ? 22 : 12;
+        var sign = dToUfo > desiredDist ? 1 : -0.3;
+        en.vx += (Math.cos(angToU) * en.speed * sign - en.vx) * dt * 2.2;
+        en.vz += (Math.sin(angToU) * en.speed * sign - en.vz) * dt * 2.2;
+      }
+      en.x += en.vx * dt;
+      en.z += en.vz * dt;
+      if (Math.hypot(en.x, en.z) < SAFE_ZONE_R + 4 || Math.hypot(en.x, en.z) > WORLD_LIMIT - 6) {
+        en.vx = -en.vx; en.vz = -en.vz;
+        en.x += en.vx * dt * 2; en.z += en.vz * dt * 2;
+      }
+      en.rot = Math.atan2(en.vx, en.vz);
+      en.y = groundHeight(en.x, en.z) + en.alt;
+
+      en.fireTimer -= dt;
+      var dist3D = Math.hypot(ufo.x - en.x, ufo.y - en.y, ufo.z - en.z);
+      if (!nearDock && buffs.stealth <= 0 && dist3D < en.range && en.fireTimer <= 0) {
+        en.fireTimer = en.fireRate;
+        var pSpd = en.kind === 'flak' ? 44 : (en.kind === 'jet' ? 58 : 40);
+        projectiles.push({
+          friendly: false,
+          flak: en.kind === 'flak',
+          x: en.x, y: en.y + 1.5, z: en.z,
+          vx: ((ufo.x - en.x) / dist3D) * pSpd,
+          vy: ((ufo.y - (en.y + 1.5)) / dist3D) * pSpd,
+          vz: ((ufo.z - en.z) / dist3D) * pSpd,
+          dmg: en.dmg,
+          life: 2.6
+        });
+        if (en.kind === 'chopper') ufo.heatMeter = Math.min(100, ufo.heatMeter + 3);
+      }
+    }
+
+    // Projectiles
+    for (var p = projectiles.length - 1; p >= 0; p--) {
+      var pr = projectiles[p];
+      pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.z += pr.vz * dt;
+      pr.life -= dt;
+      if (pr.life <= 0 || pr.y < groundHeight(pr.x, pr.z)) {
+        projectiles.splice(p, 1);
+        continue;
+      }
+      if (pr.friendly) {
+        var hit = false;
+        for (var k = enemies.length - 1; k >= 0; k--) {
+          var trg = enemies[k];
+          if (Math.hypot(pr.x - trg.x, pr.y - (trg.y + 1.2), pr.z - trg.z) < 4.2) {
+            trg.hp -= pr.dmg;
+            addBurst(pr.x, pr.y, pr.z, [0.64,0.9,0.2], 6);
+            hit = true;
+            if (trg.hp <= 0) {
+              state.totalDisabled++;
+              ufo.heatMeter = Math.min(100, ufo.heatMeter + 6);
+              addBurst(trg.x, trg.y + 1.5, trg.z, [0.98,0.55,0.18], 14);
+              playSfx('hit');
+              var roll = Math.random();
+              var lKind = roll < 0.56 ? 'scrap' : (roll < 0.88 ? 'cell' : 'bell');
+              lootDrops.push({ kind: lKind, x: trg.x, y: trg.y + 1.5, z: trg.z, life: 32 });
+              if (trg.kind === 'gunship') lootDrops.push({ kind: 'bell', x: trg.x + 2, y: trg.y + 2, z: trg.z, life: 32 });
+              enemies.splice(k, 1);
+            }
+            break;
+          }
+        }
+        if (hit) projectiles.splice(p, 1);
+      } else {
+        if (Math.hypot(pr.x - ufo.x, pr.y - ufo.y, pr.z - ufo.z) < (ufo.shieldActive ? 4.4 : 3.2)) {
+          if (ufo.shieldActive) {
+            addBurst(pr.x, pr.y, pr.z, [0.22,0.74,0.97], 6);
+            ufo.shield = Math.max(0, ufo.shield - pr.dmg * 0.55);
+          } else if (ufo.invuln <= 0) {
+            ufo.hp = Math.max(0, ufo.hp - pr.dmg);
+            ufo.invuln = 0.25;
+            addBurst(ufo.x, ufo.y, ufo.z, [0.95,0.26,0.26], 8);
+            playSfx('hit');
+            if (ufo.hp <= 0) handleRescue();
+          }
+          projectiles.splice(p, 1);
+        }
+      }
+    }
+
+    for (var pt = particles.length - 1; pt >= 0; pt--) {
+      var par = particles[pt];
+      par.x += par.vx * dt; par.y += par.vy * dt; par.z += par.vz * dt;
+      par.life -= dt;
+      if (par.life <= 0) particles.splice(pt, 1);
+    }
+
+    saveTicker += dt;
+    if (saveTicker >= 5) { saveTicker = 0; persistSave(); }
+    updateHud();
+  }
+
+  function handleRescue() {
+    paused = true;
+    state.cargo.splice(0, Math.floor(state.cargo.length / 2));
+    ufo.hp = Math.round(maxHp() * 0.6);
+    ufo.shield = maxShield();
+    ufo.x = 0; ufo.z = 0; ufo.y = 16;
+    ufo.vx = 0; ufo.vy = 0; ufo.vz = 0;
+    ufo.heatMeter = 0; ufo.heat = 0;
+    projectiles = [];
+    persistSave();
+    updateHud();
+    document.getElementById('modal-rescue').classList.add('open');
+  }
+
+  // ==================== 3D RENDER & RADAR ====================
+  var mProj = new Float32Array(16);
+  var mView = new Float32Array(16);
+  var mModel = new Float32Array(16);
+  var radarCtx = document.getElementById('radar').getContext('2d');
+
+  function renderRadar() {
+    var rc = radarCtx;
+    rc.clearRect(0, 0, 122, 122);
+    rc.save();
+    rc.translate(61, 61);
+    // Rotate radar so UP = player's look direction!
+    rc.rotate(ufo.camYaw);
+    var scale = 0.42;
+
+    // Outpost beacon
+    var ox = (0 - ufo.x) * scale, oz = (0 - ufo.z) * scale;
+    if (Math.hypot(ox, oz) < 55) {
+      rc.strokeStyle = 'rgba(250,204,21,0.55)';
+      rc.beginPath(); rc.arc(ox, oz, SAFE_ZONE_R * scale, 0, Math.PI * 2); rc.stroke();
+      rc.fillStyle = '#facc15';
+      rc.fillRect(ox - 3, oz - 3, 6, 6);
+    } else {
+      var oa = Math.atan2(oz, ox);
+      rc.fillStyle = '#facc15';
+      rc.fillRect(Math.cos(oa)*52 - 3, Math.sin(oa)*52 - 3, 6, 6);
+    }
+
+    // Cows
+    for (var i = 0; i < cows.length; i++) {
+      var cx = (cows[i].x - ufo.x) * scale, cz = (cows[i].z - ufo.z) * scale;
+      if (Math.hypot(cx, cz) < 55) {
+        rc.fillStyle = cows[i].def.radar;
+        var isUltra = cows[i].def.id === 'diamond' || cows[i].def.id === 'rainbow';
+        if (isUltra) rc.fillRect(cx - 2.5, cz - 2.5, 5, 5);
+        else rc.fillRect(cx - 1.5, cz - 1.5, 3, 3);
+      }
+    }
+
+    // Enemies
+    rc.fillStyle = '#ef4444';
+    for (var j = 0; j < enemies.length; j++) {
+      var ex = (enemies[j].x - ufo.x) * scale, ez = (enemies[j].z - ufo.z) * scale;
+      if (Math.hypot(ex, ez) < 55) {
+        rc.fillRect(ex - 2, ez - 2, 4, 4);
+      }
+    }
+
+    rc.restore();
+    // Center UFO triangle pointing up
+    rc.fillStyle = '#38bdf8';
+    rc.beginPath();
+    rc.moveTo(61, 55); rc.lineTo(57, 65); rc.lineTo(65, 65);
+    rc.closePath();
+    rc.fill();
+  }
+
+  function render() {
+    var wrap = document.getElementById('stage-wrap');
+    var w = wrap.clientWidth || 960;
+    var h = wrap.clientHeight || 540;
+    var isPixel = state.visualMode === 'pixel';
+    var resScale = isPixel ? 0.27 : Math.min(window.devicePixelRatio || 1, 1.5);
+    var rw = Math.max(220, Math.round(w * resScale));
+    var rh = Math.max(130, Math.round(h * resScale));
+    if (glCanvas.width !== rw || glCanvas.height !== rh) {
+      glCanvas.width = rw; glCanvas.height = rh;
+    }
+    gl.viewport(0, 0, rw, rh);
+
+    var sec = currentSectorDef();
+    var night = 0.5 + 0.5 * Math.sin(dayTime * Math.PI * 2);
+    var skyR = sec.sky[0] * (1 - night * 0.55) + 0.02 * night;
+    var skyG = sec.sky[1] * (1 - night * 0.55) + 0.03 * night;
+    var skyB = sec.sky[2] * (1 - night * 0.55) + 0.08 * night;
+
+    gl.clearColor(skyR, skyG, skyB, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    mat4Perspective(mProj, 1.05, rw / rh, 0.4, 340);
+    gl.uniformMatrix4fv(loc.uProj, false, mProj);
+
+    // Camera (3rd person chase vs 1st person cockpit)
+    var cy = Math.cos(ufo.camPitch);
+    var lookX = -Math.sin(ufo.camYaw) * cy;
+    var lookY = Math.sin(ufo.camPitch);
+    var lookZ = -Math.cos(ufo.camYaw) * cy;
+
+    if (state.firstPerson) {
+      mat4LookAt(mView, ufo.x, ufo.y + 0.9, ufo.z, ufo.x + lookX * 20, ufo.y + 0.9 + lookY * 20, ufo.z + lookZ * 20);
+    } else {
+      var camDist = 14.5;
+      var camX = ufo.x - lookX * camDist;
+      var camY = Math.max(groundHeight(ufo.x - lookX*camDist, ufo.z - lookZ*camDist) + 2.2, ufo.y + 4.2 - lookY * camDist * 0.65);
+      var camZ = ufo.z - lookZ * camDist;
+      mat4LookAt(mView, camX, camY, camZ, ufo.x + lookX * 14, ufo.y + lookY * 10, ufo.z + lookZ * 14);
+    }
+    gl.uniformMatrix4fv(loc.uView, false, mView);
+
+    gl.uniform3f(loc.uLightDir, 0.45, 0.82, 0.35);
+    gl.uniform3f(loc.uSkyColor, skyR, skyG, skyB);
+    gl.uniform3f(loc.uFogColor, skyR, skyG, skyB);
+    gl.uniform1f(loc.uFogNear, 95);
+    gl.uniform1f(loc.uFogFar, 255);
+
+    // Terrain
+    mat4Identity(mModel);
+    drawMesh(terrainMesh, mModel, [1, 1, 1, 1], 0);
+
+    // Stars
+    for (var s = 0; s < stars.length; s++) {
+      var st = stars[s];
+      mat4TRS(mModel, st.x, st.y, st.z, 0, 0, 0, st.size, st.size, st.size);
+      drawMesh(MESHES.cube, mModel, [0.98, 0.98, 0.9, 1], 1);
+    }
+
+    // Sky Bazaar Outpost Dock
+    var bob = Math.sin(performance.now() * 0.0022) * 0.7;
+    mat4TRS(mModel, 0, 22 + bob, 0, 0, performance.now() * 0.0002, 0, 1, 1, 1);
+    drawMesh(MESHES.outpost, mModel, [1, 1, 1, 1], 0.15);
+
+    // Scenery
+    for (var sc = 0; sc < scenery.length; sc++) {
+      var item = scenery[sc];
+      if (Math.hypot(item.x - ufo.x, item.z - ufo.z) > 220) continue;
+      mat4TRS(mModel, item.x, item.y, item.z, 0, item.rot, 0, 1, 1, 1);
+      drawMesh(MESHES[item.kind], mModel, [1, 1, 1, 1], 0);
+    }
+
+    // Cows
+    var nowSec = performance.now() * 0.004;
+    for (var i = 0; i < cows.length; i++) {
+      var cw = cows[i];
+      if (Math.hypot(cw.x - ufo.x, cw.z - ufo.z) > 200) continue;
+      var tilt = cw.beingBeamed ? Math.sin(cw.wiggle) * 0.25 : 0;
+      mat4TRS(mModel, cw.x, cw.y, cw.z, tilt, cw.rot, 0, 1, 1, 1);
+      var cwTint = [1, 1, 1, 1];
+      var cwEmis = 0;
+      if (cw.def.id === 'rainbow') {
+        cwTint = [0.6 + 0.4 * Math.sin(nowSec), 0.6 + 0.4 * Math.sin(nowSec + 2.09), 0.6 + 0.4 * Math.sin(nowSec + 4.18), 1];
+        cwEmis = 0.55;
+      } else if (cw.def.id === 'diamond') {
+        var sparkle = 0.8 + 0.2 * Math.sin(nowSec * 2.2);
+        cwTint = [sparkle * 0.85, sparkle, 1.0, 1];
+        cwEmis = 0.5;
+      } else if (cw.def.id === 'golden') {
+        cwEmis = 0.25;
+      } else if (cw.def.id === 'cosmic') {
+        cwEmis = 0.35;
+      }
+      drawMesh(MESHES.cows[cw.def.id] || MESHES.cows.spotted, mModel, cwTint, cwEmis);
+    }
+
+    // Loot Drops
+    var spin = performance.now() * 0.003;
+    for (var l = 0; l < lootDrops.length; l++) {
+      var ld = lootDrops[l];
+      var lCol = ld.kind === 'scrap' ? [0.65,0.72,0.8,1] : (ld.kind === 'cell' ? [0.22,0.74,0.97,1] : [0.98,0.8,0.08,1]);
+      mat4TRS(mModel, ld.x, ld.y, ld.z, spin * 0.5, spin, 0, 1.3, 1.3, 1.3);
+      drawMesh(MESHES.cube, mModel, lCol, 0.5);
+    }
+
+    // Enemies
+    for (var e = 0; e < enemies.length; e++) {
+      var en = enemies[e];
+      if (Math.hypot(en.x - ufo.x, en.z - ufo.z) > 205) continue;
+      mat4TRS(mModel, en.x, en.y, en.z, 0, en.rot, 0, en.kind === 'gunship' ? 1.45 : 1, en.kind === 'gunship' ? 1.45 : 1, en.kind === 'gunship' ? 1.45 : 1);
+      var mKey = en.kind === 'gunship' ? 'chopper' : en.kind;
+      drawMesh(MESHES[mKey] || MESHES.farmer, mModel, en.stunTimer > 0 ? [0.4, 0.85, 1, 1] : [1, 1, 1, 1], en.stunTimer > 0 ? 0.3 : 0);
+    }
+
+    // Player UFO & Optional Auto Laser Turret (hidden in 1st person view so it never blocks camera)
+    if (!state.firstPerson) {
+      var bankZ = -ufo.vx * 0.006 * Math.cos(ufo.camYaw) + ufo.vz * 0.006 * Math.sin(ufo.camYaw);
+      var bankX = ufo.vz * 0.006 * Math.cos(ufo.camYaw) + ufo.vx * 0.006 * Math.sin(ufo.camYaw);
+      mat4TRS(mModel, ufo.x, ufo.y, ufo.z, Math.max(-0.25, Math.min(0.25, bankX)), performance.now() * 0.0012, Math.max(-0.25, Math.min(0.25, bankZ)), 1, 1, 1);
+      drawMesh(MESHES.ufo, mModel, buffs.stealth > 0 ? [0.6, 0.7, 0.9, 1] : [1, 1, 1, 1], 0.12);
+      if (state.upgrades.turret >= 1) {
+        mat4TRS(mModel, ufo.x, ufo.y + 1.9, ufo.z, 0, ufo.turretYaw, 0, 1, 1, 1);
+        drawMesh(MESHES.turret, mModel, state.turretEnabled ? [1, 1, 1, 1] : [0.55, 0.6, 0.68, 1], state.turretEnabled ? 0.25 : 0);
+      }
+    }
+
+    // Auto Laser Turret 3D Beams
+    for (var lb = 0; lb < laserBeams.length; lb++) {
+      var beam = laserBeams[lb];
+      var bdx = beam.x1 - beam.x0, bdy = beam.y1 - beam.y0, bdz = beam.z1 - beam.z0;
+      var blen = Math.hypot(bdx, bdy, bdz) || 1;
+      var byaw = Math.atan2(bdx, bdz);
+      var bpitch = -Math.asin(Math.max(-1, Math.min(1, bdy / blen)));
+      mat4TRS(mModel, (beam.x0 + beam.x1) * 0.5, (beam.y0 + beam.y1) * 0.5, (beam.z0 + beam.z1) * 0.5, bpitch, byaw, 0, 0.24, 0.24, blen);
+      drawMesh(MESHES.cube, mModel, [1.0, 0.22, 0.35, 1], 1.0);
+    }
+
+    // Projectiles & Particles
+    for (var pr = 0; pr < projectiles.length; pr++) {
+      var proj = projectiles[pr];
+      mat4TRS(mModel, proj.x, proj.y, proj.z, 0, 0, 0, proj.flak ? 0.9 : 0.6, proj.flak ? 0.9 : 0.6, proj.flak ? 0.9 : 0.6);
+      drawMesh(MESHES.cube, mModel, proj.friendly ? [0.64,0.95,0.2,1] : (proj.flak ? [0.98,0.45,0.1,1] : [0.97,0.28,0.28,1]), 1);
+    }
+    for (var pt = 0; pt < particles.length; pt++) {
+      var par = particles[pt];
+      mat4TRS(mModel, par.x, par.y, par.z, 0, 0, 0, 0.65, 0.65, 0.65);
+      drawMesh(MESHES.cube, mModel, [par.col[0], par.col[1], par.col[2], 1], 0.8);
+    }
+
+    // Transparent 3D Effects (Tractor Beam, Deflector Shield, EMP Ring)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+
+    if (ufo.beamActive) {
+      var gH = groundHeight(ufo.x, ufo.z);
+      var bLen = Math.max(4, ufo.y - gH);
+      var bRad = beamRadius();
+      mat4TRS(mModel, ufo.x, ufo.y - 0.3, ufo.z, 0, performance.now() * 0.004, 0, bRad, bLen, bRad);
+      drawMesh(MESHES.beam, mModel, buffs.turboBeam > 0 ? [0.64, 0.95, 0.25, 0.32] : [0.98, 0.85, 0.2, 0.28], 0.9);
+    }
+
+    if (ufo.shieldActive) {
+      mat4TRS(mModel, ufo.x, ufo.y, ufo.z, 0, performance.now() * 0.002, 0, 1, 1, 1);
+      drawMesh(MESHES.shield, mModel, [0.22, 0.74, 0.97, 0.32], 0.85);
+    }
+
+    if (ufo.empWave > 0) {
+      var er = empRadius() * (1 - ufo.empWave);
+      mat4TRS(mModel, ufo.x, ufo.y, ufo.z, 0, 0, 0, er, 4, er);
+      drawMesh(MESHES.emp, mModel, [0.22, 0.78, 0.98, ufo.empWave * 0.75], 1.0);
+    }
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    renderRadar();
+  }
+
+  var lastTime = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    step(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // HUD & Modal Wiring
+  function updateHud() {
+    document.getElementById('hud-lemo').textContent = state.lemodollars.toLocaleString() + ' $L';
+    document.getElementById('hud-cargo').textContent = state.cargo.length + '/' + maxCargo();
+    var hpEl = document.getElementById('hud-hp');
+    hpEl.textContent = Math.ceil(ufo.hp) + '/' + maxHp();
+    document.getElementById('hud-hp-wrap').classList.toggle('low', ufo.hp < maxHp() * 0.35);
+
+    var hasShield = state.upgrades.shield >= 1;
+    document.getElementById('hud-shield-sep').style.display = hasShield ? 'inline' : 'none';
+    document.getElementById('hud-shield-wrap').style.display = hasShield ? 'flex' : 'none';
+    document.getElementById('touch-shield').style.display = hasShield ? 'inline-block' : 'none';
+    if (hasShield) {
+      document.getElementById('hud-shield').textContent = Math.round((ufo.shield / Math.max(1, maxShield())) * 100) + '%';
+    }
+
+    var zapEl = document.getElementById('hud-zap');
+    zapEl.textContent = ufo.zapTimer > 0 ? (Math.ceil(ufo.zapTimer) + 's') : 'Ready';
+    zapEl.style.color = ufo.zapTimer > 0 ? '#fb923c' : '#a3e635';
+
+    document.getElementById('hud-heat').textContent = ufo.heat + '/5';
+    document.getElementById('hud-sector').textContent = state.sector + '/10';
+    document.getElementById('hud-scrap').textContent = state.loot.scrap;
+    document.getElementById('hud-cells').textContent = state.loot.cells;
+    document.getElementById('hud-bells').textContent = state.loot.bells;
+
+    var hasTurret = state.upgrades.turret >= 1;
+    var turretChip = document.getElementById('chip-turret');
+    turretChip.style.display = hasTurret ? 'flex' : 'none';
+    document.getElementById('touch-turret').style.display = hasTurret ? 'inline-block' : 'none';
+    if (hasTurret) {
+      turretChip.textContent = state.turretEnabled ? 'Laser Turret: ON (T)' : 'Laser Turret: OFF (T)';
+      turretChip.style.borderColor = state.turretEnabled ? '#f43f5e' : '#334155';
+    }
+
+    var hasEmp = state.upgrades.emp >= 1;
+    var empChip = document.getElementById('chip-emp');
+    empChip.style.display = hasEmp ? 'flex' : 'none';
+    document.getElementById('touch-emp').style.display = hasEmp ? 'inline-block' : 'none';
+    if (hasEmp) {
+      empChip.textContent = ufo.empTimer > 0
+        ? ('Disabler ' + Math.ceil(ufo.empTimer) + 's · Charges: ' + state.empCharges)
+        : ('Disabler Ready (X) · Charges: ' + state.empCharges);
+    }
+
+    var activeBuffs = [];
+    if (buffs.turboBeam > 0) activeBuffs.push('2x Beam ' + Math.ceil(buffs.turboBeam) + 's');
+    if (buffs.spicyZap > 0) activeBuffs.push('2x Zapper ' + Math.ceil(buffs.spicyZap) + 's');
+    if (buffs.stealth > 0) activeBuffs.push('Stealth ' + Math.ceil(buffs.stealth) + 's');
+    var buffChip = document.getElementById('chip-buffs');
+    if (activeBuffs.length > 0) { buffChip.style.display = 'flex'; buffChip.textContent = activeBuffs.join(' · '); }
+    else buffChip.style.display = 'none';
+  }
+
+  function toggleVisualMode(mode) {
+    state.visualMode = mode;
+    document.body.classList.toggle('pixel-ui', mode === 'pixel');
+    document.getElementById('mode-basic-btn').classList.toggle('active', mode === 'basic');
+    document.getElementById('mode-pixel-btn').classList.toggle('active', mode === 'pixel');
+    document.getElementById('title-basic-btn').classList.toggle('active', mode === 'basic');
+    document.getElementById('title-pixel-btn').classList.toggle('active', mode === 'pixel');
+    persistSave();
+  }
+
+  function closeAllModals() {
+    var modals = document.querySelectorAll('.modal-backdrop');
+    for (var i = 0; i < modals.length; i++) {
+      if (modals[i].id !== 'modal-rescue') modals[i].classList.remove('open');
+    }
+    paused = false;
+  }
+
+  function toggleModal(id) {
+    var el = document.getElementById(id);
+    var wasOpen = el.classList.contains('open');
+    closeAllModals();
+    if (!wasOpen) {
+      el.classList.add('open');
+      paused = true;
+      if (id === 'modal-upgrades') renderUpgrades();
+      if (id === 'modal-sectors') renderSectors();
+      if (id === 'modal-save') renderSaveModal();
+    }
+  }
+
+  function renderUpgrades() {
+    document.getElementById('upg-balance').textContent = state.lemodollars.toLocaleString() + ' $L';
+    var grid = document.getElementById('upgrade-grid');
+    grid.innerHTML = '';
+    UPGRADE_DEFS.forEach(function(def) {
+      var lv = state.upgrades[def.key] || 0;
+      var isMax = lv >= def.max;
+      var cost = upgradeCost(def);
+      var lvLabel = lv === 0 ? 'Locked' : ('Lv ' + lv + '/' + def.max);
+      var btnLabel = isMax ? 'Max Level' : (lv === 0 ? 'Unlock' : 'Upgrade');
+      var card = document.createElement('div');
+      card.className = 'item-card';
+      card.innerHTML =
+        '<div><div class="item-title"><span>' + def.name + '</span><span style="color:#94a3b8;">' + lvLabel + '</span></div>' +
+        '<div class="item-meta" style="margin-top:4px;">' + def.desc + '</div></div>' +
+        '<div class="item-footer"><span class="price-tag">' + (isMax ? 'MAXED' : cost.toLocaleString() + ' $L') + '</span>' +
+        '<button class="btn primary" ' + (isMax || state.lemodollars < cost ? 'disabled' : '') + '>' + btnLabel + '</button></div>';
+      card.querySelector('button').addEventListener('click', function() {
+        if (isMax || state.lemodollars < cost) return;
+        state.lemodollars -= cost;
+        state.upgrades[def.key] = lv + 1;
+        if (def.key === 'hull') ufo.hp = maxHp();
+        if (def.key === 'shield') ufo.shield = maxShield();
+        if (def.key === 'turret' && lv === 0) state.turretEnabled = true;
+        if (def.key === 'emp' && lv === 0) state.empCharges += 1;
+        playSfx('cash'); persistSave(); updateHud(); renderUpgrades();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function renderSectors() {
+    document.getElementById('sec-lifetime').textContent = state.lifetimeLemo.toLocaleString() + ' $L';
+    var grid = document.getElementById('sector-grid');
+    grid.innerHTML = '';
+    SECTORS.forEach(function(sec) {
+      var unlocked = sec.id <= state.unlockedSector;
+      var isCur = sec.id === state.sector;
+      var card = document.createElement('div');
+      card.className = 'item-card';
+      card.innerHTML =
+        '<div><div class="item-title"><span>' + sec.id + '. ' + sec.name + '</span></div>' +
+        '<div class="item-meta" style="margin-top:4px;">' + sec.desc + '</div></div>' +
+        '<div class="item-footer"><span class="price-tag">' + (unlocked ? 'Unlocked' : 'Needs ' + sec.unlockAt.toLocaleString() + ' $L') + '</span>' +
+        '<button class="btn ' + (isCur ? '' : 'primary') + '" ' + (!unlocked || isCur ? 'disabled' : '') + '>' + (isCur ? 'Current' : (unlocked ? 'Fly Here' : 'Locked')) + '</button></div>';
+      card.querySelector('button').addEventListener('click', function() {
+        if (!unlocked || isCur) return;
+        state.sector = sec.id;
+        ufo.x = 0; ufo.z = 0; ufo.y = 16; ufo.heatMeter = 0; ufo.heat = 0;
+        populateSector(); persistSave(); updateHud(); closeAllModals();
+        showToast('Warped to Sector ' + sec.id + ': ' + sec.name);
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  var activeNpcId = 'zorblax';
+  var typewriterTimer = null;
+
+  function drawNpcPortrait(npc) {
+    var ac = document.getElementById('npc-avatar-canvas').getContext('2d');
+    ac.clearRect(0, 0, 54, 54);
+    ac.fillStyle = '#0b1120'; ac.fillRect(0, 0, 54, 54);
+    ac.fillStyle = '#1e293b'; ac.fillRect(10, 36, 34, 18);
+    ac.fillStyle = npc.color; ac.beginPath(); ac.arc(27, 24, 14, 0, Math.PI * 2); ac.fill();
+    ac.fillStyle = '#0f172a'; ac.fillRect(19, 20, 6, 5); ac.fillRect(29, 20, 6, 5);
+    ac.fillStyle = npc.accent; ac.fillRect(21, 22, 2, 2); ac.fillRect(31, 22, 2, 2);
+    ac.fillStyle = '#0f172a'; ac.fillRect(23, 30, 8, 2);
+  }
+
+  function sayNpcLine(text, npc) {
+    var box = document.getElementById('npc-speech-box');
+    clearInterval(typewriterTimer);
+    box.textContent = '';
+    var idx = 0;
+    speakSpokenText(text, npc.pitch);
+    typewriterTimer = setInterval(function() {
+      idx += 2;
+      box.textContent = text.slice(0, idx);
+      if (idx % 4 === 0) playTalkBlip(npc.pitch);
+      if (idx >= text.length) { clearInterval(typewriterTimer); box.textContent = text; }
+    }, 24);
+  }
+
+  function openNpcModal() {
+    closeAllModals();
+    paused = true;
+    document.getElementById('modal-npcs').classList.add('open');
+    renderNpcModal(true);
+  }
+
+  function renderNpcModal(speakGreeting) {
+    document.getElementById('npc-cargo-text').textContent = state.cargo.length + '/' + maxCargo();
+    document.getElementById('npc-lemo-text').textContent = state.lemodollars.toLocaleString() + ' $L';
+    document.getElementById('toggle-speech-btn').textContent = 'Voice: ' + (state.voiceOn ? 'On (Spoken)' : 'Off');
+
+    var tabs = document.getElementById('npc-tabs');
+    tabs.innerHTML = '';
+    var npc = NPCS[0];
+    NPCS.forEach(function(n) {
+      if (n.id === activeNpcId) npc = n;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + (n.id === activeNpcId ? 'primary' : '');
+      b.textContent = n.name + ' (' + n.role.split(' ')[0] + ')';
+      b.addEventListener('click', function() { activeNpcId = n.id; renderNpcModal(true); });
+      tabs.appendChild(b);
+    });
+
+    document.getElementById('npc-name').textContent = npc.name;
+    document.getElementById('npc-role').textContent = npc.role;
+    drawNpcPortrait(npc);
+    if (speakGreeting) sayNpcLine(npc.greeting, npc);
+
+    var topicsEl = document.getElementById('npc-topics');
+    topicsEl.innerHTML = '';
+    npc.topics.forEach(function(tp) {
+      var tb = document.createElement('button');
+      tb.type = 'button'; tb.className = 'btn'; tb.textContent = tp.label;
+      tb.addEventListener('click', function() { sayNpcLine(tp.reply, npc); });
+      topicsEl.appendChild(tb);
+    });
+
+    var tradesEl = document.getElementById('npc-trades');
+    tradesEl.innerHTML = '';
+    function addTradeRow(title, sub, btnLabel, disabled, handler) {
+      var row = document.createElement('div');
+      row.className = 'trade-row';
+      row.innerHTML = '<div class="trade-info"><strong>' + title + '</strong><span>' + sub + '</span></div>';
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn primary'; btn.textContent = btnLabel; btn.disabled = !!disabled;
+      btn.addEventListener('click', handler);
+      row.appendChild(btn);
+      tradesEl.appendChild(row);
+    }
+
+    if (npc.id === 'zorblax') {
+      document.getElementById('npc-trade-heading').textContent = 'Cattle Market & Contracts';
+      var dockMul = isNearOutpost();
+      addTradeRow(
+        'Sell All Abducted Cows (' + state.cargo.length + ')',
+        'Negotiator bonus: +' + Math.round((sellMultiplier() - 1) * 100) + '%' + (dockMul ? ' · +10% Safe Dock Bonus' : ''),
+        'Sell Cargo', state.cargo.length === 0,
+        function() {
+          var earned = sellCargo(dockMul);
+          if (earned > 0) sayNpcLine('Pleasure doing business! Transferred ' + earned + ' Lemodollars to your vault.', npc);
+          renderNpcModal(false);
+        }
+      );
+      var cLabel = state.contract.cowId === 'any' ? 'Any Cows' : (COW_TYPES.find(function(c){return c.id === state.contract.cowId;}) || COW_TYPES[0]).name;
+      addTradeRow('Active Contract: ' + state.contract.progress + '/' + state.contract.needed + ' ' + cLabel, 'Automatic bonus +' + state.contract.bonus + ' $L paid when selling.', 'Info', true, function(){});
+      addTradeRow('Rare Cow Lure', 'Spawns 2 Rare Golden Cows + 1 Cosmic (small chance for Diamond!).', '240 $L', state.lemodollars < 240, function() {
+        state.lemodollars -= 240;
+        spawnCow(ufo.x + 28, ufo.z + 18, 'golden');
+        spawnCow(ufo.x - 24, ufo.z + 22, 'golden');
+        var lureRoll = Math.random();
+        var bonusType = lureRoll < 0.00008 ? 'rainbow' : (lureRoll < 0.012 ? 'diamond' : 'cosmic');
+        spawnCow(ufo.x + 15, ufo.z - 28, bonusType);
+        playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Lure deployed! Rare cattle just appeared in the valley.', npc);
+        renderNpcModal(false);
+      });
+    } else if (npc.id === 'veeva') {
+      document.getElementById('npc-trade-heading').textContent = 'Salvage Workbench';
+      addTradeRow('Hull Patch Kit (+60 HP)', 'Trade 2 Scrap for instant hull welding.', '2 Scrap', state.loot.scrap < 2 || ufo.hp >= maxHp(), function() {
+        state.loot.scrap -= 2; ufo.hp = Math.min(maxHp(), ufo.hp + 60);
+        playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Good as new. Welded two titanium plates over those bullet dents.', npc); renderNpcModal(false);
+      });
+      addTradeRow('Shield Overcharger', state.upgrades.shield < 1 ? 'Locked until you unlock Ion Deflector Shield in Upgrades.' : 'Trade 1 Energy Cell to refill 100% Shield.', '1 Cell', state.upgrades.shield < 1 || state.loot.cells < 1, function() {
+        state.loot.cells -= 1; ufo.shield = maxShield();
+        playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Ion capacitor topped up to one hundred percent.', npc); renderNpcModal(false);
+      });
+      addTradeRow('Trade Golden Cowbell', 'Rare relic -> +220 $L' + (state.upgrades.emp >= 1 ? ' & +1 Disabler Charge.' : '.'), '1 Bell', state.loot.bells < 1, function() {
+        state.loot.bells -= 1; state.lemodollars += 220; state.lifetimeLemo += 220;
+        if (state.upgrades.emp >= 1) state.empCharges++;
+        checkSectorUnlocks(); playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Solid brass relic! Here is 220 Lemodollars.', npc); renderNpcModal(false);
+      });
+      addTradeRow('Heat Scrambler', 'Resets your Human Heat level to 0 immediately.', '1 Scrap + 60 $L', state.loot.scrap < 1 || state.lemodollars < 60, function() {
+        state.loot.scrap -= 1; state.lemodollars -= 60; ufo.heatMeter = 0; ufo.heat = 0;
+        playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Broadcast spoofed. Human radar thinks you are a weather balloon.', npc); renderNpcModal(false);
+      });
+    } else if (npc.id === 'gloop') {
+      document.getElementById('npc-trade-heading').textContent = 'Dairy Alchemist Galley';
+      addTradeRow('Turbo Milkshake (45s)', 'Doubles tractor beam pull speed for 45 seconds.', '140 $L', state.lemodollars < 140, function() {
+        state.lemodollars -= 140; buffs.turboBeam = 45; playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Chilled to perfection. Your tractor beam will lift cattle effortlessly.', npc); renderNpcModal(false);
+      });
+      addTradeRow('Spicy Plasma Sauce (45s)', 'Doubles zapper damage & speeds recharge for 45s.', '180 $L', state.lemodollars < 180, function() {
+        state.lemodollars -= 180; buffs.spicyZap = 45; playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Extra pepper nebula flakes! Watch those human choppers scatter.', npc); renderNpcModal(false);
+      });
+      addTradeRow('Stealth Cream Tart (35s)', 'Humans cannot detect your saucer for 35 seconds.', '210 $L', state.lemodollars < 210, function() {
+        state.lemodollars -= 210; buffs.stealth = 35; playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Light, flaky, and radar-absorbent. Enjoy thirty-five seconds of peace.', npc); renderNpcModal(false);
+      });
+    } else {
+      document.getElementById('npc-trade-heading').textContent = 'Fleet Armory & Intel';
+      addTradeRow('Disabler Capacitor Pack (+2 Charges)', state.upgrades.emp < 1 ? 'Locked until you unlock EMP Disabler Core in Upgrades.' : 'Allows firing Disabler (X) even while cooling down.', '130 $L', state.upgrades.emp < 1 || state.lemodollars < 130, function() {
+        state.lemodollars -= 130; state.empCharges += 2; playSfx('cash'); persistSave(); updateHud();
+        sayNpcLine('Loaded two Disabler capacitors into your reserve rack.', npc); renderNpcModal(false);
+      });
+      var nextSec = SECTORS[state.unlockedSector];
+      if (nextSec) {
+        var needed = Math.max(0, nextSec.unlockAt - state.lifetimeLemo);
+        addTradeRow('Next Permit: Sector ' + nextSec.id + ' (' + nextSec.name + ')', needed === 0 ? 'Permit ready!' : 'Earn ' + needed.toLocaleString() + ' more lifetime $L to unlock.', 'Open Map', false, function() { toggleModal('modal-sectors'); });
+      } else {
+        addTradeRow('All 10 Sectors Unlocked', 'You hold full Earth airspace clearance, commander.', 'Cleared', true, function(){});
+      }
+    }
+  }
+
+  function renderSaveModal() {
+    document.getElementById('opt-sfx-btn').textContent = 'Sound Effects: ' + (state.sfxOn ? 'On' : 'Off');
+    document.getElementById('opt-blips-btn').textContent = 'NPC Talk Blips: ' + (state.blipsOn ? 'On' : 'Off');
+    document.getElementById('opt-voice-btn').textContent = 'NPC Spoken Voice: ' + (state.voiceOn ? 'On' : 'Off');
+    document.getElementById('save-stats-line').textContent =
+      'Cows Abducted: ' + state.totalCows + ' · Human Units Disabled: ' + state.totalDisabled + ' · Lifetime: ' + state.lifetimeLemo.toLocaleString() + ' $L';
+  }
+
+  document.getElementById('mode-basic-btn').addEventListener('click', function() { toggleVisualMode('basic'); });
+  document.getElementById('mode-pixel-btn').addEventListener('click', function() { toggleVisualMode('pixel'); });
+  document.getElementById('title-basic-btn').addEventListener('click', function() { toggleVisualMode('basic'); });
+  document.getElementById('title-pixel-btn').addEventListener('click', function() { toggleVisualMode('pixel'); });
+  document.getElementById('cam-view-btn').addEventListener('click', toggleCamView);
+
+  document.getElementById('open-upgrade-btn').addEventListener('click', function() { toggleModal('modal-upgrades'); });
+  document.getElementById('open-npc-btn').addEventListener('click', openNpcModal);
+  document.getElementById('open-sectors-btn').addEventListener('click', function() { toggleModal('modal-sectors'); });
+  document.getElementById('open-save-btn').addEventListener('click', function() { toggleModal('modal-save'); });
+
+  document.getElementById('quick-sell-btn').addEventListener('click', function() { sellCargo(true); });
+  document.getElementById('quick-talk-btn').addEventListener('click', openNpcModal);
+  document.getElementById('resume-rescue-btn').addEventListener('click', function() { document.getElementById('modal-rescue').classList.remove('open'); paused = false; });
+
+  document.getElementById('toggle-speech-btn').addEventListener('click', function() { state.voiceOn = !state.voiceOn; persistSave(); renderNpcModal(false); });
+  document.getElementById('opt-sfx-btn').addEventListener('click', function() { state.sfxOn = !state.sfxOn; persistSave(); renderSaveModal(); });
+  document.getElementById('opt-blips-btn').addEventListener('click', function() { state.blipsOn = !state.blipsOn; persistSave(); renderSaveModal(); });
+  document.getElementById('opt-voice-btn').addEventListener('click', function() { state.voiceOn = !state.voiceOn; persistSave(); renderSaveModal(); });
+  document.getElementById('manual-save-btn').addEventListener('click', function() { persistSave(); showToast('Progress saved!'); });
+
+  function submitAccessCode() {
+    var inp = document.getElementById('access-code-input');
+    var ok = applySecretCode(inp.value);
+    if (ok) inp.value = '';
+    else showToast('Invalid code.');
+  }
+  document.getElementById('apply-code-btn').addEventListener('click', submitAccessCode);
+  document.getElementById('access-code-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); submitAccessCode(); }
+  });
+
+  document.getElementById('export-save-btn').addEventListener('click', function() {
+    document.getElementById('save-code-box').value = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    showToast('Backup code generated.');
+  });
+  document.getElementById('import-save-btn').addEventListener('click', function() {
+    try {
+      var parsed = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('save-code-box').value.trim()))));
+      if (parsed && typeof parsed.lemodollars === 'number') {
+        state = Object.assign({}, defaultSave(), parsed);
+        ufo.hp = maxHp(); ufo.shield = maxShield();
+        persistSave(); populateSector(); toggleVisualMode(state.visualMode || 'basic'); updateHud(); renderSaveModal();
+        showToast('Save loaded successfully!');
+      }
+    } catch (err) { showToast('Invalid save code.'); }
+  });
+
+  var resetArmed = false;
+  document.getElementById('reset-save-btn').addEventListener('click', function(e) {
+    if (!resetArmed) {
+      resetArmed = true; e.target.textContent = 'Click Again to Confirm Reset';
+      setTimeout(function() { resetArmed = false; e.target.textContent = 'Reset All Progress'; }, 3500);
+      return;
+    }
+    state = defaultSave(); persistSave();
+    ufo.hp = maxHp(); ufo.shield = maxShield(); ufo.x = 0; ufo.z = 0; ufo.y = 16; ufo.heat = 0; ufo.heatMeter = 0;
+    populateSector(); updateHud(); renderSaveModal();
+    resetArmed = false; e.target.textContent = 'Reset All Progress';
+    showToast('Progress reset.');
+  });
+
+  var closeBtns = document.querySelectorAll('[data-close]');
+  for (var cb = 0; cb < closeBtns.length; cb++) closeBtns[cb].addEventListener('click', closeAllModals);
+
+  document.getElementById('start-game-btn').addEventListener('click', function() {
+    ensureAudio();
+    document.getElementById('title-screen').classList.add('hidden');
+    running = true; paused = false;
+    ufo.hp = maxHp(); ufo.shield = maxShield();
+    if (cows.length === 0) populateSector();
+    updateHud();
+  });
+
+  if (hasExistingSave) {
+    document.getElementById('save-found-note').textContent = 'Saved progress found (' + state.lemodollars.toLocaleString() + ' $L · Sector ' + state.sector + ')';
+    document.getElementById('start-game-btn').textContent = 'Continue 3D Flight';
+  }
+
+  document.getElementById('cam-view-btn').textContent = state.firstPerson ? '1st Person (V)' : '3rd Person (V)';
+  toggleVisualMode(state.visualMode || 'basic');
+  populateSector();
+  updateHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

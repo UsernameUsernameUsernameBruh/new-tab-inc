@@ -1,0 +1,2513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Baldi's Basics in Education and Learning</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&family=VT323&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #111;
+      overflow: hidden;
+      font-family: 'Comic Neue', 'Comic Sans MS', cursive, sans-serif;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #000;
+    }
+
+    canvas#gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      cursor: crosshair;
+    }
+
+    /* Retro 90s MS-Paint / Win95 Borders */
+    .win95-box {
+      background: #c0c0c0;
+      border-top: 4px solid #ffffff;
+      border-left: 4px solid #ffffff;
+      border-right: 4px solid #404040;
+      border-bottom: 4px solid #404040;
+      box-shadow: 4px 4px 0px #000;
+    }
+
+    .win95-btn {
+      background: #00e600;
+      color: #000;
+      font-family: 'Comic Neue', 'Comic Sans MS', cursive, sans-serif;
+      font-weight: 700;
+      border-top: 4px solid #80ff80;
+      border-left: 4px solid #80ff80;
+      border-right: 4px solid #006600;
+      border-bottom: 4px solid #006600;
+      cursor: pointer;
+      transition: transform 0.05s;
+    }
+
+    .win95-btn:active {
+      border-top: 4px solid #006600;
+      border-left: 4px solid #006600;
+      border-right: 4px solid #80ff80;
+      border-bottom: 4px solid #80ff80;
+      transform: translate(2px, 2px);
+    }
+
+    /* TITLE SCREEN */
+    #title-screen {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, #5ce1e6 0%, #8cff66 65%, #38b000 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px;
+      z-index: 50;
+      text-align: center;
+    }
+
+    .title-banner {
+      background: #fff200;
+      border: 6px solid #000;
+      padding: 10px 26px;
+      box-shadow: 8px 8px 0px #ff0055;
+      transform: rotate(-1.5deg);
+      max-width: 95%;
+    }
+
+    .title-banner h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 4.5vw, 3.6rem);
+      color: #009900;
+      text-shadow: 3px 3px 0px #000, -1px -1px 0 #fff;
+      letter-spacing: 1px;
+    }
+
+    .title-banner p {
+      margin: 4px 0 0;
+      font-size: clamp(1rem, 2.2vw, 1.5rem);
+      color: #d90429;
+      font-weight: bold;
+    }
+
+    .title-middle {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: center;
+      justify-content: center;
+      max-width: 1000px;
+      width: 100%;
+    }
+
+    #baldi-portrait {
+      width: 180px;
+      height: 210px;
+      background: #fff;
+      border: 5px solid #000;
+      box-shadow: 6px 6px 0 #000;
+      image-rendering: pixelated;
+    }
+
+    .how-to-play {
+      background: #fff;
+      border: 5px solid #000;
+      padding: 14px 18px;
+      max-width: 540px;
+      text-align: left;
+      box-shadow: 6px 6px 0 #000;
+      font-size: clamp(0.85rem, 1.5vw, 1.05rem);
+      line-height: 1.35;
+    }
+
+    .how-to-play h2 {
+      margin: 0 0 6px;
+      color: #0055ff;
+      text-decoration: underline;
+      font-size: 1.3rem;
+    }
+
+    .how-to-play ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .how-to-play li {
+      margin-bottom: 4px;
+    }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+
+    #hud-top-left {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 4px solid #000;
+      padding: 8px 14px;
+      font-size: 1.35rem;
+      font-weight: bold;
+      color: #000;
+      box-shadow: 4px 4px 0 #000;
+    }
+
+    #hud-top-right {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .inv-slot {
+      width: 64px;
+      height: 64px;
+      background: rgba(230, 230, 230, 0.92);
+      border: 4px solid #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: bold;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 3px 3px 0 #000;
+    }
+
+    .inv-slot.active {
+      background: #ffff66;
+      border-color: #ff0000;
+      transform: scale(1.06);
+    }
+
+    .inv-slot span.key-hint {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.7rem;
+      color: #444;
+    }
+
+    #stamina-container {
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      width: 240px;
+      background: #fff;
+      border: 4px solid #000;
+      padding: 4px;
+      box-shadow: 4px 4px 0 #000;
+    }
+
+    #stamina-label {
+      font-size: 0.95rem;
+      font-weight: bold;
+      margin-bottom: 2px;
+      color: #000;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #stamina-bar-bg {
+      width: 100%;
+      height: 18px;
+      background: #d90429;
+      border: 2px solid #000;
+      overflow: hidden;
+    }
+
+    #stamina-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: #00e600;
+      transition: width 0.08s linear;
+    }
+
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 2px #000;
+    }
+    #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+    #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
+
+    #interaction-prompt {
+      position: absolute;
+      top: 56%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.8);
+      color: #ffff00;
+      padding: 4px 12px;
+      border: 2px solid #fff;
+      font-size: 1rem;
+      display: none;
+    }
+
+    #banner-alert {
+      position: absolute;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ff0000;
+      color: #fff;
+      border: 4px solid #000;
+      padding: 8px 18px;
+      font-size: 1.35rem;
+      font-weight: bold;
+      text-align: center;
+      display: none;
+      box-shadow: 5px 5px 0 #000;
+      z-index: 15;
+    }
+
+    #detention-overlay {
+      position: absolute;
+      bottom: 85px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 20, 20, 0.92);
+      color: #ff4d4d;
+      border: 4px solid #ff0000;
+      padding: 10px 20px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      text-align: center;
+      display: none;
+    }
+
+    /* PLAYTIME JUMP ROPE OVERLAY */
+    #jumprope-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 105, 180, 0.35);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+      pointer-events: auto;
+    }
+
+    .jumprope-box {
+      background: #fff0f5;
+      border: 6px solid #ff1493;
+      padding: 20px 30px;
+      text-align: center;
+      box-shadow: 8px 8px 0 #000;
+      max-width: 90%;
+    }
+
+    /* YOU CAN THINK PAD OVERLAY */
+    #thinkpad-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+
+    #thinkpad-device {
+      width: min(760px, 96vw);
+      background: #00b300;
+      border: 10px solid #006600;
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: 0 12px 0 #003300, 0 18px 30px rgba(0,0,0,0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #thinkpad-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #fff;
+      font-size: 1.4rem;
+      font-weight: bold;
+      text-shadow: 2px 2px 0 #004d00;
+    }
+
+    #thinkpad-screen {
+      background: #f4fff4;
+      border: 6px solid #004d00;
+      padding: 16px;
+      min-height: 270px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #thinkpad-baldi-face {
+      width: 140px;
+      height: 160px;
+      border: 4px solid #000;
+      background: #fff;
+      flex-shrink: 0;
+      image-rendering: pixelated;
+    }
+
+    #thinkpad-problem-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #thinkpad-prompt {
+      font-size: 1.25rem;
+      color: #006600;
+      font-weight: bold;
+    }
+
+    #thinkpad-equation {
+      font-size: clamp(1.8rem, 3.8vw, 2.7rem);
+      font-weight: bold;
+      color: #000;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      word-break: break-all;
+    }
+
+    .glitched-text {
+      font-family: 'VT323', monospace;
+      color: #ff0000 !important;
+      background: repeating-linear-gradient(45deg, #000, #000 4px, #330000 4px, #330000 8px);
+      padding: 4px 8px;
+      text-shadow: 3px 0 #00ffff, -3px 0 #ff00ff;
+      animation: glitchShake 0.08s infinite;
+    }
+
+    @keyframes glitchShake {
+      0% { transform: translate(0, 0) skewX(0deg); }
+      25% { transform: translate(-3px, 2px) skewX(5deg); }
+      50% { transform: translate(3px, -2px) skewX(-5deg); }
+      75% { transform: translate(-2px, -1px) skewX(3deg); }
+      100% { transform: translate(2px, 1px) skewX(-3deg); }
+    }
+
+    #thinkpad-input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #thinkpad-answer {
+      width: 180px;
+      font-size: 1.8rem;
+      font-family: 'Comic Neue', cursive;
+      font-weight: bold;
+      padding: 6px 12px;
+      border: 4px solid #000;
+      background: #fff;
+      color: #000;
+    }
+
+    #thinkpad-submit {
+      font-size: 1.5rem;
+      padding: 8px 22px;
+    }
+
+    #thinkpad-feedback {
+      font-size: 1.2rem;
+      font-weight: bold;
+      min-height: 26px;
+    }
+
+    /* JUMPSCARE & END SCREENS */
+    #end-screen {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      color: #fff;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #jumpscare-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #end-card {
+      position: relative;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.94);
+      color: #000;
+      border: 6px solid #000;
+      padding: 24px 36px;
+      box-shadow: 8px 8px 0 #ff0000;
+      max-width: 520px;
+      display: none;
+    }
+
+    /* Mobile / Touch Controls */
+    #mobile-controls {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      display: none;
+      gap: 8px;
+      z-index: 20;
+    }
+    @media (pointer: coarse) {
+      #mobile-controls { display: flex; }
+    }
+    .touch-btn {
+      width: 56px;
+      height: 56px;
+      background: rgba(255,255,255,0.85);
+      border: 3px solid #000;
+      font-weight: bold;
+      font-size: 0.9rem;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TITLE SCREEN -->
+  <div id="title-screen">
+    <div class="title-banner">
+      <h1>BALDI'S BASICS</h1>
+      <p>IN EDUCATION AND LEARNING (1999 CD-ROM EDITION)</p>
+    </div>
+
+    <div class="title-middle">
+      <canvas id="baldi-portrait" width="90" height="105"></canvas>
+      <div class="how-to-play">
+        <h2>HOW TO PLAY:</h2>
+        <ul>
+          <li><b>Goal:</b> Collect all <b>7 Notebooks</b> in the classrooms, then find the <b>Real Exit</b>!</li>
+          <li><b>Controls:</b> <b>WASD / Arrows</b> to walk, <b>Mouse</b> (click screen to lock or click-and-drag) to turn, <b>SHIFT</b> to Sprint.</li>
+          <li><b>Interact / Items:</b> <b>E</b> or <b>Left-Click</b> to open doors & grab items. Keys <b>1-3</b> select inventory, <b>Right-Click</b> or <b>Space/F</b> uses selected item!</li>
+          <li><b>Watch Out:</b> Do <b>NOT</b> get math answers wrong! Do <b>NOT</b> run in front of the Principal!</li>
+        </ul>
+      </div>
+    </div>
+
+    <button id="play-btn" class="win95-btn" style="font-size: 2.2rem; padding: 14px 48px;">
+      ▶ PLAY!
+    </button>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud">
+    <div id="hud-top-left">
+      NOTEBOOKS: <span id="notebook-count">0</span> / 7
+      <div style="font-size: 0.85rem; color: #444;" id="pointer-hint">Click screen to lock mouse (or drag to look)</div>
+    </div>
+
+    <div id="hud-top-right">
+      <div class="inv-slot active" id="slot-0" onclick="selectSlot(0)">
+        <span class="key-hint">1</span>
+        <div id="slot-0-icon" style="font-size:1.4rem;">-</div>
+        <div id="slot-0-name">EMPTY</div>
+      </div>
+      <div class="inv-slot" id="slot-1" onclick="selectSlot(1)">
+        <span class="key-hint">2</span>
+        <div id="slot-1-icon" style="font-size:1.4rem;">-</div>
+        <div id="slot-1-name">EMPTY</div>
+      </div>
+      <div class="inv-slot" id="slot-2" onclick="selectSlot(2)">
+        <span class="key-hint">3</span>
+        <div id="slot-2-icon" style="font-size:1.4rem;">-</div>
+        <div id="slot-2-name">EMPTY</div>
+      </div>
+    </div>
+
+    <div id="banner-alert">ALL 7 NOTEBOOKS COLLECTED! FIND THE EXITS!</div>
+
+    <div id="detention-overlay">
+      NO RUNNING IN THE HALLS!<br/>
+      DETENTION: <span id="detention-timer">10.0</span>s
+    </div>
+
+    <div id="stamina-container">
+      <div id="stamina-label">
+        <span>STAMINA</span>
+        <span id="stamina-pct">100%</span>
+      </div>
+      <div id="stamina-bar-bg">
+        <div id="stamina-bar-fill"></div>
+      </div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="interaction-prompt">Press E or Click to Open</div>
+
+    <div id="mobile-controls">
+      <button class="touch-btn" id="btn-sprint">RUN</button>
+      <button class="touch-btn" id="btn-use">USE</button>
+      <button class="touch-btn" id="btn-act">ACT</button>
+    </div>
+  </div>
+
+  <!-- PLAYTIME JUMP ROPE MINI-GAME -->
+  <div id="jumprope-overlay">
+    <div class="jumprope-box">
+      <h2 style="color:#ff1493; margin:0 0 8px; font-size:2rem;">LET'S PLAY!</h2>
+      <p style="font-size:1.2rem; margin:0 0 12px;">Press <b>SPACE</b> (or tap below) 5 times to jump the rope!</p>
+      <div style="font-size:2.4rem; font-weight:bold; color:#000; margin-bottom:10px;">
+        JUMPS: <span id="jump-count">0</span> / 5
+      </div>
+      <div style="width:260px; height:24px; background:#ddd; border:3px solid #000; margin:0 auto 12px; position:relative;">
+        <div id="rope-bar" style="width:16px; height:100%; background:#ff1493; position:absolute; left:0;"></div>
+      </div>
+      <button id="mobile-jump-btn" class="win95-btn" style="font-size:1.4rem; padding:10px 24px;">JUMP!</button>
+      <div id="scissors-hint" style="margin-top:10px; color:#008000; font-weight:bold; display:none;">
+        Tip: Use Safety Scissors (Right-Click / F) to cut the rope!
+      </div>
+    </div>
+  </div>
+
+  <!-- YOU CAN THINK PAD -->
+  <div id="thinkpad-overlay">
+    <div id="thinkpad-device">
+      <div id="thinkpad-header">
+        <span>📟 YOU CAN THINK PAD™</span>
+        <span id="thinkpad-q-num">PROBLEM 1 / 3</span>
+      </div>
+      <div id="thinkpad-screen">
+        <canvas id="thinkpad-baldi-face" width="70" height="80"></canvas>
+        <div id="thinkpad-problem-area">
+          <div id="thinkpad-prompt">SOLVE MATH PROBLEM 1:</div>
+          <div id="thinkpad-equation">4 + 5 = ?</div>
+          <div id="thinkpad-input-row">
+            <input type="number" id="thinkpad-answer" placeholder="?" autocomplete="off" />
+            <button id="thinkpad-submit" class="win95-btn">OK</button>
+          </div>
+          <div id="thinkpad-feedback"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JUMPSCARE & END SCREEN -->
+  <div id="end-screen">
+    <canvas id="jumpscare-canvas"></canvas>
+    <div id="end-card">
+      <h1 id="end-title" style="font-size:2.5rem; margin:0 0 10px; color:#d90429;">DETENTION FOR YOU!</h1>
+      <p id="end-subtitle" style="font-size:1.2rem; margin:0 0 16px;">Baldi caught you with his ruler!</p>
+      <div style="background:#eee; border:3px solid #000; padding:12px; margin-bottom:18px; font-size:1.15rem;">
+        <div><b>Notebooks Collected:</b> <span id="stat-notebooks">0</span> / 7</div>
+        <div><b>Time Survived:</b> <span id="stat-time">0s</span></div>
+        <div><b>Baldi Anger Level:</b> <span id="stat-anger">0</span></div>
+      </div>
+      <button id="retry-btn" class="win95-btn" style="font-size:1.6rem; padding:12px 32px;">TRY AGAIN</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * BALDI'S BASICS IN EDUCATION AND LEARNING - RETRO 3D RAYCASTER PARODY
+ * Single-file HTML5 Canvas 3D Raycasting Engine + Web Audio API Synthesizer
+ */
+
+// ============================================================================
+// 1. WEB AUDIO API RETRO SYNTHESIZER
+// ============================================================================
+class RetroAudio {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.alarmInterval = null;
+  }
+
+  init() {
+    if (this.ctx) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioCtx();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = 0.45;
+    this.masterGain.connect(this.ctx.destination);
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  // Sharp wooden ruler SLAP sound
+  playRulerSlap(distance = 1) {
+    if (!this.ctx) return;
+    const vol = Math.max(0.05, Math.min(1.0, 4.5 / (distance + 1.2)));
+    const now = this.ctx.currentTime;
+
+    // White noise burst for smack transient
+    const bufferSize = this.ctx.sampleRate * 0.09;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.018));
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100, now);
+    filter.Q.value = 2.2;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol * 1.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+
+    // Low wooden thwack body
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.07);
+    const oscGain = this.ctx.createGain();
+    oscGain.gain.setValueAtTime(vol * 0.8, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(oscGain);
+    oscGain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  // Cheerful 90s MIDI chime
+  playCorrectChime() {
+    if (!this.ctx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+      const now = this.ctx.currentTime + idx * 0.07;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    });
+  }
+
+  // Harsh buzzer + glitch static for wrong answer
+  playWrongBuzzer() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.linearRampToValueAtTime(68, now + 0.55);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.55, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.6);
+  }
+
+  // Glitch static burst for glitched 3rd math question
+  playGlitchStatic() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const bufferSize = this.ctx.sampleRate * 0.45;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (i % 14 < 7 ? 1 : -1) * (Math.random() * 0.8);
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+    noise.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+  }
+
+  // Principal's shrill whistle
+  playWhistle() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(2850, now);
+    osc.frequency.setValueAtTime(3100, now + 0.18);
+
+    lfo.frequency.value = 38;
+    lfoGain.gain.value = 140;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.setValueAtTime(0.35, now + 0.45);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.62);
+    lfo.stop(now + 0.62);
+  }
+
+  // Door creak/open
+  playDoor() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(320, now + 0.14);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  // BSODA fizz spray
+  playBsoda() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const bufferSize = this.ctx.sampleRate * 0.7;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 1800;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.45, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.7);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+  }
+
+  // Finale crimson alarm loop
+  startFinaleAlarm() {
+    if (!this.ctx || this.alarmInterval) return;
+    let toggle = false;
+    this.alarmInterval = setInterval(() => {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(toggle ? 440 : 330, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.36);
+      toggle = !toggle;
+    }, 450);
+  }
+
+  stopFinaleAlarm() {
+    if (this.alarmInterval) {
+      clearInterval(this.alarmInterval);
+      this.alarmInterval = null;
+    }
+  }
+
+  // Loud jump scare scream/static
+  playJumpscare() {
+    if (!this.ctx) return;
+    this.stopFinaleAlarm();
+    const now = this.ctx.currentTime;
+    const bufferSize = this.ctx.sampleRate * 1.1;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1);
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.linearRampToValueAtTime(890, now + 0.25);
+    osc.frequency.linearRampToValueAtTime(95, now + 1.0);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.85, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 1.1);
+
+    noise.connect(gain);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+    osc.start(now);
+    osc.stop(now + 1.1);
+  }
+}
+
+const audio = new RetroAudio();
+
+// ============================================================================
+// 2. PROCEDURAL 90s MS-PAINT TEXTURE & SPRITE GENERATOR
+// ============================================================================
+const TEX_SIZE = 64;
+const textures = {};
+const sprites = {};
+
+function createOffscreenCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function generateTexturesAndSprites() {
+  // 1: Beige brick school hallway wall
+  let c = createOffscreenCanvas(TEX_SIZE, TEX_SIZE);
+  let g = c.getContext('2d');
+  g.fillStyle = '#e6dec8';
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#c4b89b';
+  g.lineWidth = 2;
+  for (let y = 0; y < 64; y += 16) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke();
+    const offset = (y / 16) % 2 === 0 ? 0 : 16;
+    for (let x = offset; x < 64; x += 32) {
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke();
+    }
+  }
+  // Baseboard
+  g.fillStyle = '#5c4033';
+  g.fillRect(0, 56, 64, 8);
+  textures[1] = c;
+
+  // 2: Blue school lockers
+  c = createOffscreenCanvas(TEX_SIZE, TEX_SIZE);
+  g = c.getContext('2d');
+  g.fillStyle = '#1d63b8';
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#0d3566';
+  g.lineWidth = 2;
+  for (let x = 0; x < 64; x += 16) {
+    g.strokeRect(x + 1, 2, 14, 60);
+    // Louver vents
+    g.fillStyle = '#0d3566';
+    g.fillRect(x + 4, 8, 8, 2);
+    g.fillRect(x + 4, 12, 8, 2);
+    g.fillRect(x + 4, 16, 8, 2);
+    // Handle
+    g.fillStyle = '#cccccc';
+    g.fillRect(x + 11, 30, 2, 6);
+  }
+  textures[2] = c;
+
+  // 3: Classroom Door (Swinging blue/wood door with window)
+  c = createOffscreenCanvas(TEX_SIZE, TEX_SIZE);
+  g = c.getContext('2d');
+  g.fillStyle = '#d4a359';
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#4a2e0b';
+  g.lineWidth = 4;
+  g.strokeRect(2, 2, 60, 60);
+  // Window
+  g.fillStyle = '#8ce0ff';
+  g.fillRect(18, 8, 28, 22);
+  g.strokeRect(18, 8, 28, 22);
+  // Doorknob
+  g.fillStyle = '#ffd700';
+  g.beginPath(); g.arc(52, 36, 4, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#000';
+  g.font = 'bold 9px monospace';
+  g.fillText('99', 26, 45);
+  textures[3] = c;
+
+  // 4: Classroom Wall with Green Chalkboard
+  c = createOffscreenCanvas(TEX_SIZE, TEX_SIZE);
+  g = c.getContext('2d');
+  g.fillStyle = '#f2ebd9';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#1b5e20';
+  g.fillRect(6, 10, 52, 34);
+  g.strokeStyle = '#795548';
+  g.lineWidth = 3;
+  g.strokeRect(6, 10, 52, 34);
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 10px monospace';
+  g.fillText('2+2=4', 14, 26);
+  g.fillText('ABC', 20, 38);
+  textures[4] = c;
+
+  // 5: EXIT Door (Red/Green glowing sign)
+  c = createOffscreenCanvas(TEX_SIZE, TEX_SIZE);
+  g = c.getContext('2d');
+  g.fillStyle = '#8b0000';
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#ffff00';
+  g.lineWidth = 3;
+  g.strokeRect(3, 3, 58, 58);
+  g.fillStyle = '#00ff00';
+  g.fillRect(12, 6, 40, 14);
+  g.fillStyle = '#000';
+  g.font = 'bold 11px sans-serif';
+  g.fillText('EXIT', 19, 17);
+  g.fillStyle = '#ccc';
+  g.fillRect(10, 34, 44, 6);
+  textures[5] = c;
+
+  // 6: Detention Door (Heavy gray iron bars)
+  c = createOffscreenCanvas(TEX_SIZE, TEX_SIZE);
+  g = c.getContext('2d');
+  g.fillStyle = '#555555';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#222';
+  for (let x = 8; x < 64; x += 10) {
+    g.fillRect(x, 0, 4, 64);
+  }
+  g.fillStyle = '#ff0000';
+  g.fillRect(10, 6, 44, 12);
+  g.fillStyle = '#fff';
+  g.font = 'bold 8px sans-serif';
+  g.fillText('DETENTION', 12, 15);
+  textures[6] = c;
+
+  // 7: Cafeteria Vending Wall
+  c = createOffscreenCanvas(TEX_SIZE, TEX_SIZE);
+  g = c.getContext('2d');
+  g.fillStyle = '#e6dec8';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#0055cc';
+  g.fillRect(12, 6, 40, 54);
+  g.fillStyle = '#66d9ff';
+  g.fillRect(16, 12, 24, 28);
+  g.fillStyle = '#fff';
+  g.font = 'bold 8px sans-serif';
+  g.fillText('BSODA', 16, 49);
+  textures[7] = c;
+
+  // --- SPRITES (64x64 transparent billboards) ---
+  sprites.baldi = drawBaldiSprite(false);
+  sprites.baldiSlap = drawBaldiSprite(true);
+  sprites.principal = drawPrincipalSprite();
+  sprites.playtime = drawPlaytimeSprite();
+  sprites.notebook = drawNotebookSprite();
+  sprites.zesty = drawItemSprite('#d2691e', '#ffd700', 'ZESTY');
+  sprites.bsoda = drawItemSprite('#0066ff', '#00ffff', 'BSODA');
+  sprites.scissors = drawScissorsSprite();
+  sprites.bsodaWave = drawBsodaWaveSprite();
+}
+
+function drawBaldiSprite(slapping) {
+  const c = createOffscreenCanvas(64, 64);
+  const g = c.getContext('2d');
+  // Green sweater torso
+  g.fillStyle = '#00b300';
+  g.fillRect(20, 26, 24, 22);
+  // Blue pants
+  g.fillStyle = '#0044cc';
+  g.fillRect(22, 48, 8, 15);
+  g.fillRect(34, 48, 8, 15);
+  // Peach head
+  g.fillStyle = '#ffcc99';
+  g.beginPath(); g.ellipse(32, 15, 10, 12, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#000'; g.lineWidth = 1.5; g.stroke();
+  // Single iconic hair strand
+  g.beginPath(); g.moveTo(32, 3); g.lineTo(35, 0); g.stroke();
+  // Eyes
+  g.fillStyle = '#fff';
+  g.fillRect(26, 11, 5, 5);
+  g.fillRect(34, 11, 5, 5);
+  g.fillStyle = '#000';
+  g.fillRect(28, 13, 2, 2);
+  g.fillRect(35, 13, 2, 2);
+  // Angry eyebrows & mouth
+  g.beginPath();
+  g.moveTo(25, 9); g.lineTo(31, 11);
+  g.moveTo(39, 9); g.lineTo(33, 11);
+  g.stroke();
+  g.fillStyle = '#990000';
+  g.fillRect(27, 19, 10, 4);
+
+  // Arms & Wooden Ruler
+  g.strokeStyle = '#00b300';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(20, 29); g.lineTo(12, 38);
+  g.moveTo(44, 29); g.lineTo(52, slapping ? 24 : 38);
+  g.stroke();
+
+  // Wooden Ruler
+  g.strokeStyle = '#deb887';
+  g.lineWidth = 3;
+  g.beginPath();
+  if (slapping) {
+    g.moveTo(52, 24); g.lineTo(36, 40);
+  } else {
+    g.moveTo(52, 38); g.lineTo(58, 16);
+  }
+  g.stroke();
+  return c;
+}
+
+function drawPrincipalSprite() {
+  const c = createOffscreenCanvas(64, 64);
+  const g = c.getContext('2d');
+  // Dark gray suit
+  g.fillStyle = '#333333';
+  g.fillRect(19, 25, 26, 23);
+  g.fillStyle = '#1a1a1a';
+  g.fillRect(21, 48, 9, 16);
+  g.fillRect(34, 48, 9, 16);
+  // Red tie
+  g.fillStyle = '#cc0000';
+  g.fillRect(30, 26, 4, 14);
+  // Head & brown hair
+  g.fillStyle = '#ffdbac';
+  g.fillRect(24, 7, 16, 18);
+  g.fillStyle = '#4a2c11';
+  g.fillRect(23, 5, 18, 6);
+  // Stern face
+  g.fillStyle = '#000';
+  g.fillRect(27, 13, 3, 2);
+  g.fillRect(34, 13, 3, 2);
+  g.fillRect(28, 20, 8, 2);
+  // Silver whistle
+  g.fillStyle = '#silver';
+  g.fillRect(33, 22, 5, 3);
+  return c;
+}
+
+function drawPlaytimeSprite() {
+  const c = createOffscreenCanvas(64, 64);
+  const g = c.getContext('2d');
+  // Red dress
+  g.fillStyle = '#ff1a40';
+  g.beginPath();
+  g.moveTo(32, 24); g.lineTo(18, 50); g.lineTo(46, 50); g.closePath();
+  g.fill();
+  // Legs
+  g.strokeStyle = '#ffcc99'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(27, 50); g.lineTo(27, 62); g.moveTo(37, 50); g.lineTo(37, 62); g.stroke();
+  // Scribble hair & head
+  g.fillStyle = '#3b2314';
+  g.beginPath(); g.arc(32, 15, 13, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffcc99';
+  g.beginPath(); g.arc(32, 16, 9, 0, Math.PI * 2); g.fill();
+  // Big uneven MS-Paint eyes & smile
+  g.fillStyle = '#000';
+  g.beginPath(); g.arc(29, 14, 2.5, 0, Math.PI * 2); g.arc(36, 15, 2, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#000'; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(32, 18, 5, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke();
+  // Jump rope loop
+  g.strokeStyle = '#ffff00'; g.lineWidth = 2;
+  g.beginPath(); g.arc(32, 38, 22, 0, Math.PI); g.stroke();
+  return c;
+}
+
+function drawNotebookSprite() {
+  const c = createOffscreenCanvas(64, 64);
+  const g = c.getContext('2d');
+  g.fillStyle = '#ff3366';
+  g.fillRect(18, 14, 28, 36);
+  g.strokeStyle = '#000'; g.lineWidth = 2;
+  g.strokeRect(18, 14, 28, 36);
+  // Spiral rings
+  g.fillStyle = '#ddd';
+  for (let y = 17; y < 48; y += 6) {
+    g.fillRect(15, y, 5, 3);
+  }
+  g.fillStyle = '#fff';
+  g.fillRect(23, 20, 18, 12);
+  g.fillStyle = '#000';
+  g.font = 'bold 8px sans-serif';
+  g.fillText('MATH', 24, 29);
+  return c;
+}
+
+function drawItemSprite(bg, accent, label) {
+  const c = createOffscreenCanvas(64, 64);
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.fillRect(20, 18, 24, 32);
+  g.strokeStyle = '#000'; g.lineWidth = 2;
+  g.strokeRect(20, 18, 24, 32);
+  g.fillStyle = accent;
+  g.fillRect(22, 26, 20, 14);
+  g.fillStyle = '#000';
+  g.font = 'bold 6px sans-serif';
+  g.fillText(label, 22, 35);
+  return c;
+}
+
+function drawScissorsSprite() {
+  const c = createOffscreenCanvas(64, 64);
+  const g = c.getContext('2d');
+  g.strokeStyle = '#cccccc'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(22, 18); g.lineTo(42, 42); g.moveTo(42, 18); g.lineTo(22, 42); g.stroke();
+  g.strokeStyle = '#ff6600'; g.lineWidth = 3;
+  g.beginPath(); g.arc(22, 45, 5, 0, Math.PI * 2); g.arc(42, 45, 5, 0, Math.PI * 2); g.stroke();
+  return c;
+}
+
+function drawBsodaWaveSprite() {
+  const c = createOffscreenCanvas(64, 64);
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0, 170, 255, 0.78)';
+  g.fillRect(6, 10, 52, 48);
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 18; i++) {
+    g.beginPath();
+    g.arc(10 + (i * 19) % 44, 14 + (i * 23) % 40, 4, 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
+}
+
+function drawBaldiFaceCanvas(canvasEl, angryLevel) {
+  const g = canvasEl.getContext('2d');
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = angryLevel > 0 ? '#ffe6e6' : '#e6ffe6';
+  g.fillRect(0, 0, w, h);
+
+  // Face
+  g.fillStyle = '#ffcc99';
+  g.beginPath(); g.ellipse(w / 2, h / 2 + 4, w * 0.34, h * 0.38, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke();
+
+  // Single hair
+  g.beginPath(); g.moveTo(w / 2, h * 0.14); g.lineTo(w / 2 + 6, h * 0.04); g.stroke();
+
+  // Eyes
+  g.fillStyle = '#fff';
+  g.fillRect(w * 0.28, h * 0.36, 12, 12);
+  g.fillRect(w * 0.56, h * 0.36, 12, 12);
+  g.strokeRect(w * 0.28, h * 0.36, 12, 12);
+  g.strokeRect(w * 0.56, h * 0.36, 12, 12);
+  g.fillStyle = '#000';
+  g.fillRect(w * 0.33, h * 0.41, 4, 4);
+  g.fillRect(w * 0.61, h * 0.41, 4, 4);
+
+  if (angryLevel === 0) {
+    // Cheerful smile
+    g.beginPath();
+    g.arc(w / 2, h * 0.58, 14, 0.1 * Math.PI, 0.9 * Math.PI);
+    g.stroke();
+  } else {
+    // Furious furrowed brow & frown
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(w * 0.24, h * 0.28); g.lineTo(w * 0.46, h * 0.36);
+    g.moveTo(w * 0.76, h * 0.28); g.lineTo(w * 0.54, h * 0.36);
+    g.stroke();
+    g.fillStyle = '#660000';
+    g.fillRect(w * 0.34, h * 0.62, 22, 10);
+  }
+}
+
+// ============================================================================
+// 3. SCHOOLHOUSE MAP (24x24 GRID WITH 7 CLASSROOMS, DETENTION, CAFETERIA, EXITS)
+// ============================================================================
+// 0 = Floor
+// 1 = Beige Hallway Wall
+// 2 = Blue Lockers
+// 3 = Classroom Door (Swinging / Openable)
+// 4 = Classroom Chalkboard Wall
+// 5 = Exit Door (Locked until 7 notebooks, then 3 fake + 1 real)
+// 6 = Detention Door
+// 7 = Cafeteria Vending Wall
+const BASE_MAP = [
+  [1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1],
+  [1,4,4,4,4,0,4,4,4,1,0,0,0,0,1,4,4,4,0,4,4,4,4,1],
+  [1,4,0,0,4,0,4,0,4,1,0,0,0,0,1,4,0,4,0,4,0,0,4,1],
+  [1,4,0,0,3,0,3,0,4,1,0,0,0,0,1,4,0,3,0,3,0,0,4,1],
+  [1,4,4,4,4,0,4,4,4,1,0,0,0,0,1,4,4,4,0,4,4,4,4,1],
+  [1,0,0,0,0,0,0,0,0,2,0,0,0,0,2,0,0,0,0,0,0,0,0,1],
+  [1,0,2,2,2,0,2,2,2,2,0,0,0,0,2,2,2,2,0,2,2,2,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,4,4,4,1,0,1,6,1,1,0,0,0,0,1,1,7,7,0,1,4,4,4,1],
+  [1,4,0,4,1,0,1,0,0,1,0,0,0,0,1,0,0,0,0,1,4,0,4,1],
+  [1,4,0,3,0,0,1,0,0,1,0,0,0,0,1,0,0,0,0,0,3,0,4,1],
+  [1,4,4,4,1,0,1,1,1,1,0,0,0,0,1,1,1,1,0,1,4,4,4,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,2,2,2,0,2,2,2,0,0,0,0,0,0,2,2,2,0,2,2,2,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,4,4,4,4,0,4,4,4,4,0,0,0,0,4,4,4,4,0,4,4,4,4,1],
+  [1,4,0,0,3,0,3,0,0,4,0,0,0,0,4,0,0,3,0,3,0,0,4,1],
+  [1,4,0,0,4,0,4,0,0,4,0,0,0,0,4,0,0,4,0,4,0,0,4,1],
+  [1,4,4,4,4,0,4,4,4,4,0,0,0,0,4,4,4,4,0,4,4,4,4,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+
+const MAP_W = 24;
+const MAP_H = 24;
+
+// ============================================================================
+// 4. GAME STATE & ENTITIES
+// ============================================================================
+let gameState = 'TITLE'; // TITLE, PLAYING, THINKPAD, JUMPSCARE, WIN
+let worldMap = [];
+let openDoors = new Map(); // "x,y" -> timer remaining open
+let exitDoors = []; // {x, y, isReal, locked}
+
+const player = {
+  x: 11.5,
+  y: 19.5,
+  dirX: 0,
+  dirY: -1,
+  planeX: 0.66,
+  planeY: 0,
+  stamina: 100,
+  maxStamina: 100,
+  exhausted: false,
+  notebooks: 0,
+  inventory: [null, null, null], // 'zesty', 'bsoda', 'scissors'
+  selectedSlot: 0,
+  detentionTimer: 0,
+  inJumpRope: false,
+  jumpsCompleted: 0,
+  ropePos: 0,
+  ropeDir: 1,
+  startTime: 0,
+  elapsedTime: 0,
+  finaleMode: false
+};
+
+const baldi = {
+  x: 11.5,
+  y: 14.5,
+  active: false,
+  anger: 0,
+  slapTimer: 0,
+  slapVisualTimer: 0,
+  slapInterval: 1.5,
+  lungeSpeed: 1.65
+};
+
+const principal = {
+  x: 11.5,
+  y: 7.5,
+  speed: 2.3,
+  targetX: 5.5,
+  targetY: 7.5,
+  whistleCooldown: 0
+};
+
+const playtime = {
+  x: 18.5,
+  y: 12.5,
+  speed: 2.1,
+  dirX: -1,
+  dirY: 0,
+  cooldown: 0
+};
+
+let pickups = []; // {x, y, type, collected, id}
+let projectiles = []; // {x, y, dirX, dirY, life}
+
+// ThinkPad state
+let currentNotebookObj = null;
+let tpProblemIndex = 0;
+let tpExpectedAnswer = 0;
+let tpIsGlitched = false;
+let tpMissedAny = false;
+
+// ============================================================================
+// 5. INITIALIZATION & LEVEL RESET
+// ============================================================================
+function resetGame() {
+  worldMap = BASE_MAP.map(row => [...row]);
+  openDoors.clear();
+
+  // Locate the 4 exit doors (value 5) and pick 1 as the Real Exit
+  exitDoors = [];
+  for (let y = 0; y < MAP_H; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+      if (worldMap[y][x] === 5) {
+        exitDoors.push({ x, y, isReal: false, locked: false });
+      }
+    }
+  }
+  const realIdx = Math.floor(Math.random() * exitDoors.length);
+  exitDoors[realIdx].isReal = true;
+
+  // Reset Player
+  player.x = 11.5;
+  player.y = 19.5;
+  player.dirX = 0;
+  player.dirY = -1;
+  player.planeX = 0.66;
+  player.planeY = 0;
+  player.stamina = 100;
+  player.exhausted = false;
+  player.notebooks = 0;
+  player.inventory = [null, null, null];
+  player.selectedSlot = 0;
+  player.detentionTimer = 0;
+  player.inJumpRope = false;
+  player.jumpsCompleted = 0;
+  player.startTime = performance.now();
+  player.elapsedTime = 0;
+  player.finaleMode = false;
+
+  // Reset Baldi
+  baldi.x = 11.5;
+  baldi.y = 14.5;
+  baldi.active = false;
+  baldi.anger = 0;
+  baldi.slapTimer = 0.8;
+  baldi.slapVisualTimer = 0;
+  baldi.slapInterval = 1.45;
+  baldi.lungeSpeed = 1.75;
+
+  // Reset Principal & Playtime
+  principal.x = 11.5;
+  principal.y = 7.5;
+  principal.targetX = 4.5;
+  principal.targetY = 7.5;
+  principal.whistleCooldown = 0;
+
+  playtime.x = 18.5;
+  playtime.y = 12.5;
+  playtime.dirX = -1;
+  playtime.dirY = 0;
+  playtime.cooldown = 0;
+
+  projectiles = [];
+
+  // Place 7 Notebooks in the 7 distinct classrooms + useful items
+  pickups = [
+    // 7 Classrooms
+    { x: 2.5, y: 2.5, type: 'notebook', id: 1, collected: false },
+    { x: 7.5, y: 2.5, type: 'notebook', id: 2, collected: false },
+    { x: 16.5, y: 2.5, type: 'notebook', id: 3, collected: false },
+    { x: 21.5, y: 2.5, type: 'notebook', id: 4, collected: false },
+    { x: 2.5, y: 9.5, type: 'notebook', id: 5, collected: false },
+    { x: 21.5, y: 9.5, type: 'notebook', id: 6, collected: false },
+    { x: 2.5, y: 16.5, type: 'notebook', id: 7, collected: false },
+
+    // Items around school & cafeteria
+    { x: 16.5, y: 9.5, type: 'bsoda', collected: false },
+    { x: 17.5, y: 9.5, type: 'zesty', collected: false },
+    { x: 8.5, y: 16.5, type: 'scissors', collected: false },
+    { x: 15.5, y: 16.5, type: 'bsoda', collected: false },
+    { x: 21.5, y: 16.5, type: 'zesty', collected: false },
+    { x: 11.5, y: 2.5, type: 'scissors', collected: false }
+  ];
+
+  updateHUD();
+  document.getElementById('banner-alert').style.display = 'none';
+  document.getElementById('detention-overlay').style.display = 'none';
+  document.getElementById('jumprope-overlay').style.display = 'none';
+  document.getElementById('thinkpad-overlay').style.display = 'none';
+  document.getElementById('end-screen').style.display = 'none';
+}
+
+// ============================================================================
+// 6. INPUT HANDLING (WASD, ARROWS, POINTER LOCK + DRAG LOOK, INVENTORY)
+// ============================================================================
+const keys = {};
+let isDraggingMouse = false;
+let lastMouseX = 0;
+
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+
+  if (gameState === 'THINKPAD') {
+    if (e.code === 'Enter') {
+      submitThinkPadAnswer();
+    }
+    return;
+  }
+
+  if (gameState !== 'PLAYING') return;
+
+  // Inventory slot selection
+  if (e.code === 'Digit1') selectSlot(0);
+  if (e.code === 'Digit2') selectSlot(1);
+  if (e.code === 'Digit3') selectSlot(2);
+
+  // Use selected item
+  if (e.code === 'KeyF' || (e.code === 'Space' && !player.inJumpRope)) {
+    useSelectedItem();
+  }
+
+  // Jump rope mini-game jump
+  if (e.code === 'Space' && player.inJumpRope) {
+    e.preventDefault();
+    attemptRopeJump();
+  }
+
+  // Interact / Open Door
+  if (e.code === 'KeyE') {
+    interactAction();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+const gameCanvas = document.getElementById('gameCanvas');
+
+gameCanvas.addEventListener('mousedown', (e) => {
+  if (gameState !== 'PLAYING') return;
+  audio.resume();
+
+  if (e.button === 2) {
+    useSelectedItem();
+    return;
+  }
+
+  // Try Pointer Lock for seamless FPS look, plus support click-drag fallback
+  if (document.pointerLockElement !== gameCanvas && gameCanvas.requestPointerLock) {
+    try {
+      gameCanvas.requestPointerLock();
+    } catch (_) {}
+  }
+
+  isDraggingMouse = true;
+  lastMouseX = e.clientX;
+  interactAction();
+});
+
+window.addEventListener('mouseup', () => {
+  isDraggingMouse = false;
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (gameState !== 'PLAYING') return;
+  if (document.pointerLockElement === gameCanvas) {
+    rotatePlayer(-e.movementX * 0.0032);
+  } else if (isDraggingMouse) {
+    const dx = e.clientX - lastMouseX;
+    lastMouseX = e.clientX;
+    rotatePlayer(-dx * 0.0055);
+  }
+});
+
+gameCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Touch look support
+let lastTouchX = null;
+gameCanvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length > 0) lastTouchX = e.touches[0].clientX;
+}, { passive: true });
+gameCanvas.addEventListener('touchmove', (e) => {
+  if (gameState !== 'PLAYING' || e.touches.length === 0) return;
+  const dx = e.touches[0].clientX - lastTouchX;
+  lastTouchX = e.touches[0].clientX;
+  rotatePlayer(-dx * 0.006);
+}, { passive: true });
+
+document.getElementById('btn-sprint').addEventListener('touchstart', (e) => { e.preventDefault(); keys['ShiftLeft'] = true; });
+document.getElementById('btn-sprint').addEventListener('touchend', () => { keys['ShiftLeft'] = false; });
+document.getElementById('btn-use').addEventListener('click', () => useSelectedItem());
+document.getElementById('btn-act').addEventListener('click', () => interactAction());
+document.getElementById('mobile-jump-btn').addEventListener('click', () => attemptRopeJump());
+
+function rotatePlayer(angle) {
+  const oldDirX = player.dirX;
+  player.dirX = player.dirX * Math.cos(angle) - player.dirY * Math.sin(angle);
+  player.dirY = oldDirX * Math.sin(angle) + player.dirY * Math.cos(angle);
+  const oldPlaneX = player.planeX;
+  player.planeX = player.planeX * Math.cos(angle) - player.planeY * Math.sin(angle);
+  player.planeY = oldPlaneX * Math.sin(angle) + player.planeY * Math.cos(angle);
+}
+
+// ============================================================================
+// 7. INVENTORY, ITEMS & INTERACTIONS
+// ============================================================================
+function selectSlot(idx) {
+  player.selectedSlot = idx;
+  for (let i = 0; i < 3; i++) {
+    document.getElementById(`slot-${i}`).classList.toggle('active', i === idx);
+  }
+}
+
+function addItemToInventory(type) {
+  const emptyIdx = player.inventory.indexOf(null);
+  if (emptyIdx === -1) return false;
+  player.inventory[emptyIdx] = type;
+  selectSlot(emptyIdx);
+  updateHUD();
+  return true;
+}
+
+function useSelectedItem() {
+  const item = player.inventory[player.selectedSlot];
+  if (!item) return;
+
+  if (item === 'zesty') {
+    player.stamina = 150; // Overcharge stamina!
+    player.exhausted = false;
+    audio.playCorrectChime();
+    showTemporaryBanner('ATE ZESTY BAR! STAMINA OVERCHARGED!', '#008000', 2000);
+    player.inventory[player.selectedSlot] = null;
+  } else if (item === 'bsoda') {
+    audio.playBsoda();
+    projectiles.push({
+      x: player.x + player.dirX * 0.5,
+      y: player.y + player.dirY * 0.5,
+      dirX: player.dirX,
+      dirY: player.dirY,
+      life: 4.5
+    });
+    player.inventory[player.selectedSlot] = null;
+  } else if (item === 'scissors') {
+    if (player.inJumpRope) {
+      player.inJumpRope = false;
+      playtime.cooldown = 8.0;
+      document.getElementById('jumprope-overlay').style.display = 'none';
+      audio.playDoor();
+      showTemporaryBanner('SNIP! CUT PLAYTIME\'S JUMP ROPE!', '#ff6600', 2200);
+      player.inventory[player.selectedSlot] = null;
+    } else {
+      showTemporaryBanner('Use Safety Scissors when caught in Jump Rope!', '#555', 1500);
+    }
+  }
+  updateHUD();
+}
+
+function interactAction() {
+  // Check tile directly in front of player (1.0 to 1.8 units ahead)
+  for (let dist = 0.8; dist <= 1.8; dist += 0.4) {
+    const tx = Math.floor(player.x + player.dirX * dist);
+    const ty = Math.floor(player.y + player.dirY * dist);
+    if (tx < 0 || tx >= MAP_W || ty < 0 || ty >= MAP_H) continue;
+
+    const tile = worldMap[ty][tx];
+    // Classroom door
+    if (tile === 3) {
+      const key = `${tx},${ty}`;
+      if (!openDoors.has(key)) {
+        audio.playDoor();
+      }
+      openDoors.set(key, 4.0); // Stay open 4 seconds
+      return;
+    }
+    // Detention door (only opens when detention timer hits 0)
+    if (tile === 6) {
+      if (player.detentionTimer <= 0) {
+        audio.playDoor();
+        openDoors.set(`${tx},${ty}`, 4.0);
+      } else {
+        showTemporaryBanner(`LOCKED! WAIT ${player.detentionTimer.toFixed(1)}s!`, '#ff0000', 1200);
+      }
+      return;
+    }
+    // Exit Door
+    if (tile === 5) {
+      handleExitDoorInteract(tx, ty);
+      return;
+    }
+  }
+}
+
+function handleExitDoorInteract(tx, ty) {
+  if (!player.finaleMode) {
+    showTemporaryBanner('LOCKED! COLLECT ALL 7 NOTEBOOKS FIRST!', '#d90429', 2200);
+    return;
+  }
+  const exitObj = exitDoors.find(e => e.x === tx && e.y === ty);
+  if (!exitObj) return;
+
+  if (exitObj.locked) {
+    showTemporaryBanner('FAKE EXIT! THIS DOOR SLAMMED SHUT! FIND ANOTHER!', '#ff0000', 2400);
+    return;
+  }
+
+  if (exitObj.isReal) {
+    triggerWinScreen();
+  } else {
+    // Fake exit locks down dramatically!
+    exitObj.locked = true;
+    audio.playWrongBuzzer();
+    baldi.lungeSpeed += 0.35;
+    showTemporaryBanner('IT WAS A FAKE EXIT! FIND THE REAL ONE!', '#ff0000', 2600);
+  }
+}
+
+// ============================================================================
+// 8. "YOU CAN THINK PAD" MATH MINI-GAME
+// ============================================================================
+function openThinkPad(notebook) {
+  gameState = 'THINKPAD';
+  if (document.pointerLockElement) {
+    try { document.exitPointerLock(); } catch (_) {}
+  }
+
+  currentNotebookObj = notebook;
+  tpProblemIndex = 1;
+  tpMissedAny = false;
+
+  document.getElementById('thinkpad-overlay').style.display = 'flex';
+  document.getElementById('thinkpad-feedback').textContent = '';
+  drawBaldiFaceCanvas(document.getElementById('thinkpad-baldi-face'), baldi.anger);
+  generateMathQuestion();
+}
+
+function generateMathQuestion() {
+  const eqEl = document.getElementById('thinkpad-equation');
+  const promptEl = document.getElementById('thinkpad-prompt');
+  const qNumEl = document.getElementById('thinkpad-q-num');
+  const inputEl = document.getElementById('thinkpad-answer');
+
+  qNumEl.textContent = `PROBLEM ${tpProblemIndex} / 3`;
+  promptEl.textContent = `SOLVE MATH PROBLEM ${tpProblemIndex}:`;
+  inputEl.value = '';
+  eqEl.classList.remove('glitched-text');
+
+  // Notebooks 2..7 have an impossible glitched 3rd question!
+  if (currentNotebookObj.id >= 2 && tpProblemIndex === 3) {
+    tpIsGlitched = true;
+    tpExpectedAnswer = null; // Unsolvable!
+    eqEl.classList.add('glitched-text');
+    const glitchGlyphs = '9#@$%&8472+=-?!/01948273645÷×∑√∞';
+    let str = '';
+    for (let i = 0; i < 24; i++) {
+      str += glitchGlyphs[Math.floor(Math.random() * glitchGlyphs.length)];
+    }
+    eqEl.textContent = str;
+    promptEl.textContent = 'SOLVE M@TH PR0BL3M 3:';
+    audio.playGlitchStatic();
+  } else {
+    tpIsGlitched = false;
+    const isAdd = Math.random() > 0.45;
+    const a = Math.floor(Math.random() * 10);
+    const b = Math.floor(Math.random() * 10);
+    if (isAdd) {
+      tpExpectedAnswer = a + b;
+      eqEl.textContent = `${a} + ${b} = ?`;
+    } else {
+      const big = Math.max(a, b);
+      const small = Math.min(a, b);
+      tpExpectedAnswer = big - small;
+      eqEl.textContent = `${big} - ${small} = ?`;
+    }
+  }
+
+  setTimeout(() => inputEl.focus(), 40);
+}
+
+document.getElementById('thinkpad-submit').addEventListener('click', submitThinkPadAnswer);
+
+function submitThinkPadAnswer() {
+  if (gameState !== 'THINKPAD') return;
+  const valStr = document.getElementById('thinkpad-answer').value.trim();
+  const feedbackEl = document.getElementById('thinkpad-feedback');
+
+  if (valStr === '' && !tpIsGlitched) {
+    feedbackEl.style.color = '#cc6600';
+    feedbackEl.textContent = 'Type a number first!';
+    return;
+  }
+
+  const numVal = Number(valStr);
+  const isCorrect = !tpIsGlitched && (numVal === tpExpectedAnswer);
+
+  if (isCorrect) {
+    audio.playCorrectChime();
+    feedbackEl.style.color = '#008000';
+    feedbackEl.textContent = 'GREAT JOB! THAT\'S RIGHT!';
+  } else {
+    audio.playWrongBuzzer();
+    tpMissedAny = true;
+    baldi.anger += 1;
+    baldi.active = true;
+    baldi.slapInterval = Math.max(0.36, baldi.slapInterval - 0.14);
+    baldi.lungeSpeed += 0.32;
+    drawBaldiFaceCanvas(document.getElementById('thinkpad-baldi-face'), baldi.anger);
+    feedbackEl.style.color = '#ff0000';
+    feedbackEl.textContent = tpIsGlitched ? 'ERR_0x99: I HEAR EVERY DOOR YOU OPEN...' : 'WRONG! BALDI IS GETTING ANGRIER!';
+  }
+
+  if (tpProblemIndex < 3) {
+    tpProblemIndex++;
+    setTimeout(generateMathQuestion, 650);
+  } else {
+    setTimeout(finishNotebook, 700);
+  }
+}
+
+function finishNotebook() {
+  currentNotebookObj.collected = true;
+  player.notebooks++;
+  document.getElementById('thinkpad-overlay').style.display = 'none';
+  gameState = 'PLAYING';
+
+  // Even if Notebook 1 was answered 100% right, Baldi begins his friendly-turned-creepy chase
+  baldi.active = true;
+  baldi.slapInterval = Math.max(0.35, baldi.slapInterval - 0.06);
+  baldi.lungeSpeed += 0.14;
+
+  // Give player a stamina boost on notebook pickup
+  player.stamina = Math.min(player.maxStamina, player.stamina + 35);
+
+  if (player.notebooks >= 7 && !player.finaleMode) {
+    player.finaleMode = true;
+    audio.startFinaleAlarm();
+    const banner = document.getElementById('banner-alert');
+    banner.textContent = 'ALL 7 NOTEBOOKS COLLECTED! FIND THE EXITS!';
+    banner.style.display = 'block';
+  }
+
+  updateHUD();
+}
+
+// ============================================================================
+// 9. PLAYTIME JUMP ROPE MINI-GAME
+// ============================================================================
+function startJumpRope() {
+  player.inJumpRope = true;
+  player.jumpsCompleted = 0;
+  player.ropePos = 0;
+  document.getElementById('jump-count').textContent = '0';
+  document.getElementById('jumprope-overlay').style.display = 'flex';
+  const hasScissors = player.inventory.includes('scissors');
+  document.getElementById('scissors-hint').style.display = hasScissors ? 'block' : 'none';
+}
+
+function attemptRopeJump() {
+  if (!player.inJumpRope) return;
+  // Generous timing window when rope passes center (35% - 65%)
+  if (player.ropePos >= 25 && player.ropePos <= 75) {
+    player.jumpsCompleted++;
+    audio.playCorrectChime();
+    document.getElementById('jump-count').textContent = player.jumpsCompleted;
+    if (player.jumpsCompleted >= 5) {
+      player.inJumpRope = false;
+      playtime.cooldown = 10.0;
+      document.getElementById('jumprope-overlay').style.display = 'none';
+      showTemporaryBanner('WOW! THAT WAS GREAT! SEE YOU LATER!', '#ff1493', 2000);
+    }
+  } else {
+    // Tripped on rope! Reset jump count
+    player.jumpsCompleted = 0;
+    audio.playWrongBuzzer();
+    document.getElementById('jump-count').textContent = '0';
+  }
+}
+
+// ============================================================================
+// 10. AI, COLLISION & MOVEMENT UPDATE LOOP
+// ============================================================================
+function isTileWalkable(tx, ty, isNpc = false) {
+  if (tx < 0 || tx >= MAP_W || ty < 0 || ty >= MAP_H) return false;
+  const tile = worldMap[ty][tx];
+  if (tile === 0) return true;
+  if (tile === 3) {
+    // NPCs can pass through classroom doors freely; player needs it opened (or opens on bump)
+    if (isNpc) return true;
+    return openDoors.has(`${tx},${ty}`);
+  }
+  if (tile === 6) {
+    return openDoors.has(`${tx},${ty}`);
+  }
+  return false;
+}
+
+function canMoveTo(nx, ny, radius = 0.25, isNpc = false) {
+  return (
+    isTileWalkable(Math.floor(nx - radius), Math.floor(ny - radius), isNpc) &&
+    isTileWalkable(Math.floor(nx + radius), Math.floor(ny - radius), isNpc) &&
+    isTileWalkable(Math.floor(nx - radius), Math.floor(ny + radius), isNpc) &&
+    isTileWalkable(Math.floor(nx + radius), Math.floor(ny + radius), isNpc)
+  );
+}
+
+function updateSimulation(dt) {
+  if (gameState !== 'PLAYING') return;
+
+  player.elapsedTime = (performance.now() - player.startTime) / 1000;
+
+  // Update open doors countdown
+  for (const [key, timeLeft] of openDoors.entries()) {
+    if (timeLeft - dt <= 0) openDoors.delete(key);
+    else openDoors.set(key, timeLeft - dt);
+  }
+
+  // Update Detention countdown
+  if (player.detentionTimer > 0) {
+    player.detentionTimer = Math.max(0, player.detentionTimer - dt);
+    document.getElementById('detention-timer').textContent = player.detentionTimer.toFixed(1);
+    if (player.detentionTimer === 0) {
+      document.getElementById('detention-overlay').style.display = 'none';
+      openDoors.set('7,8', 5.0);
+      showTemporaryBanner('DETENTION OVER! YOU MAY LEAVE.', '#00cc00', 2000);
+    }
+  }
+
+  // Update Jump Rope bar if active
+  if (player.inJumpRope) {
+    player.ropePos += player.ropeDir * 115 * dt;
+    if (player.ropePos >= 92) { player.ropePos = 92; player.ropeDir = -1; }
+    if (player.ropePos <= 0) { player.ropePos = 0; player.ropeDir = 1; }
+    document.getElementById('rope-bar').style.left = `${player.ropePos}%`;
+  }
+
+  // Keyboard turning (Left/Right arrows)
+  if (keys['ArrowLeft']) rotatePlayer(2.3 * dt);
+  if (keys['ArrowRight']) rotatePlayer(-2.3 * dt);
+
+  // Player Movement (blocked if in Playtime's jump rope)
+  let moveForward = 0;
+  let moveStrafe = 0;
+  if (!player.inJumpRope) {
+    if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+    if (keys['KeyD']) moveStrafe += 1;
+    if (keys['KeyA']) moveStrafe -= 1;
+  }
+
+  const isMoving = moveForward !== 0 || moveStrafe !== 0;
+  const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && isMoving && !player.exhausted;
+
+  let speed = 3.3;
+  if (wantsSprint && player.stamina > 0) {
+    speed = 5.4;
+    player.stamina = Math.max(0, player.stamina - 26 * dt);
+    if (player.stamina === 0) player.exhausted = true;
+  } else {
+    // Regenerate stamina faster when standing still
+    const regenRate = isMoving ? 10 : 22;
+    if (player.stamina < player.maxStamina) {
+      player.stamina = Math.min(player.maxStamina, player.stamina + regenRate * dt);
+    }
+    if (player.stamina > 25) player.exhausted = false;
+  }
+
+  if (isMoving) {
+    let vx = player.dirX * moveForward + player.planeX * moveStrafe;
+    let vy = player.dirY * moveForward + player.planeY * moveStrafe;
+    const len = Math.hypot(vx, vy) || 1;
+    vx = (vx / len) * speed * dt;
+    vy = (vy / len) * speed * dt;
+
+    if (canMoveTo(player.x + vx, player.y)) player.x += vx;
+    if (canMoveTo(player.x, player.y + vy)) player.y += vy;
+  }
+
+  // Check Pickups (Notebooks & Items)
+  for (const p of pickups) {
+    if (p.collected) continue;
+    const d = Math.hypot(player.x - p.x, player.y - p.y);
+    if (d < 0.65) {
+      if (p.type === 'notebook') {
+        openThinkPad(p);
+        return;
+      } else {
+        if (addItemToInventory(p.type)) {
+          p.collected = true;
+          audio.playCorrectChime();
+          showTemporaryBanner(`PICKED UP ${p.type.toUpperCase()}!`, '#0055ff', 1500);
+        }
+      }
+    }
+  }
+
+  // Update BSODA Projectiles
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const proj = projectiles[i];
+    proj.x += proj.dirX * 6.5 * dt;
+    proj.y += proj.dirY * 6.5 * dt;
+    proj.life -= dt;
+
+    // Push Baldi, Principal, and Playtime backward!
+    [baldi, principal, playtime].forEach(npc => {
+      if (Math.hypot(npc.x - proj.x, npc.y - proj.y) < 1.1) {
+        const pushX = proj.dirX * 7.5 * dt;
+        const pushY = proj.dirY * 7.5 * dt;
+        if (canMoveTo(npc.x + pushX, npc.y, 0.25, true)) npc.x += pushX;
+        if (canMoveTo(npc.x, npc.y + pushY, 0.25, true)) npc.y += pushY;
+      }
+    });
+
+    const tile = worldMap[Math.floor(proj.y)]?.[Math.floor(proj.x)];
+    if (proj.life <= 0 || (tile !== 0 && tile !== 3)) {
+      projectiles.splice(i, 1);
+    }
+  }
+
+  // --- BALDI DISCRETE RULER-SLAP MOVEMENT ---
+  if (baldi.active) {
+    baldi.slapTimer -= dt;
+    if (baldi.slapVisualTimer > 0) baldi.slapVisualTimer -= dt;
+
+    if (baldi.slapTimer <= 0) {
+      baldi.slapTimer = baldi.slapInterval;
+      baldi.slapVisualTimer = 0.22;
+
+      const distToPlayer = Math.hypot(player.x - baldi.x, player.y - baldi.y);
+      audio.playRulerSlap(distToPlayer);
+
+      // Discrete lunge toward player (with wall-sliding smart navigation)
+      const dx = player.x - baldi.x;
+      const dy = player.y - baldi.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const step = Math.min(dist, baldi.lungeSpeed);
+      const nx = (dx / dist) * step;
+      const ny = (dy / dist) * step;
+
+      if (canMoveTo(baldi.x + nx, baldi.y + ny, 0.22, true)) {
+        baldi.x += nx;
+        baldi.y += ny;
+      } else {
+        // Slide along axis toward player if cornered
+        if (canMoveTo(baldi.x + nx, baldi.y, 0.22, true)) baldi.x += nx;
+        else if (canMoveTo(baldi.x, baldi.y + ny, 0.22, true)) baldi.y += ny;
+        else {
+          // Unstick nudge toward hallway center
+          const nudgeX = (Math.random() - 0.5) * 1.2;
+          const nudgeY = (Math.random() - 0.5) * 1.2;
+          if (canMoveTo(baldi.x + nudgeX, baldi.y + nudgeY, 0.22, true)) {
+            baldi.x += nudgeX;
+            baldi.y += nudgeY;
+          }
+        }
+      }
+    }
+
+    // Check if Baldi caught the player!
+    if (Math.hypot(player.x - baldi.x, player.y - baldi.y) < 0.62) {
+      triggerJumpscare();
+      return;
+    }
+  }
+
+  // --- PRINCIPAL OF THE THING PATROL & DETENTION ---
+  if (principal.whistleCooldown > 0) principal.whistleCooldown -= dt;
+  const pDx = principal.targetX - principal.x;
+  const pDy = principal.targetY - principal.y;
+  const pDist = Math.hypot(pDx, pDy);
+  if (pDist < 0.5) {
+    const waypoints = [
+      { x: 4.5, y: 7.5 }, { x: 18.5, y: 7.5 },
+      { x: 18.5, y: 14.5 }, { x: 4.5, y: 14.5 },
+      { x: 11.5, y: 19.5 }, { x: 11.5, y: 4.5 }
+    ];
+    const next = waypoints[Math.floor(Math.random() * waypoints.length)];
+    principal.targetX = next.x;
+    principal.targetY = next.y;
+  } else {
+    const vx = (pDx / pDist) * principal.speed * dt;
+    const vy = (pDy / pDist) * principal.speed * dt;
+    if (canMoveTo(principal.x + vx, principal.y, 0.25, true)) principal.x += vx;
+    if (canMoveTo(principal.x, principal.y + vy, 0.25, true)) principal.y += vy;
+  }
+
+  // Check if Principal spots player sprinting with line-of-sight
+  if (wantsSprint && principal.whistleCooldown <= 0 && player.detentionTimer <= 0) {
+    const distP = Math.hypot(player.x - principal.x, player.y - principal.y);
+    if (distP < 7.5 && hasLineOfSight(principal.x, principal.y, player.x, player.y)) {
+      principal.whistleCooldown = 12.0;
+      audio.playWhistle();
+      // Teleport player to Detention room (7.5, 9.5) and close detention door
+      player.x = 7.5;
+      player.y = 9.5;
+      player.inJumpRope = false;
+      document.getElementById('jumprope-overlay').style.display = 'none';
+      openDoors.delete('7,8');
+      player.detentionTimer = 10.0;
+      document.getElementById('detention-overlay').style.display = 'block';
+      showTemporaryBanner('NO RUNNING IN THE HALLS! 10 SECONDS DETENTION!', '#ff0000', 2600);
+    }
+  }
+
+  // --- PLAYTIME HALLWAY WANDERING ---
+  if (playtime.cooldown > 0) playtime.cooldown -= dt;
+  if (!player.inJumpRope) {
+    const vx = playtime.dirX * playtime.speed * dt;
+    const vy = playtime.dirY * playtime.speed * dt;
+    if (canMoveTo(playtime.x + vx, playtime.y + vy, 0.25, true)) {
+      playtime.x += vx;
+      playtime.y += vy;
+    } else {
+      const dirs = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+      const pick = dirs[Math.floor(Math.random() * dirs.length)];
+      playtime.dirX = pick.x;
+      playtime.dirY = pick.y;
+    }
+
+    if (playtime.cooldown <= 0 && Math.hypot(player.x - playtime.x, player.y - playtime.y) < 0.65) {
+      startJumpRope();
+    }
+  }
+
+  updateHUD();
+}
+
+function hasLineOfSight(x0, y0, x1, y1) {
+  const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const tx = Math.floor(x0 + (x1 - x0) * t);
+    const ty = Math.floor(y0 + (y1 - y0) * t);
+    const tile = worldMap[ty]?.[tx];
+    if (tile !== 0 && tile !== 3) return false;
+  }
+  return true;
+}
+
+// ============================================================================
+// 11. 3D RAYCASTING RENDERER (WALLS, FLOOR/CEILING & DEPTH-SORTED SPRITES)
+// ============================================================================
+const ctx = gameCanvas.getContext('2d');
+let renderW = 640;
+let renderH = 400;
+
+function resizeCanvas() {
+  // Retro crisp 90s internal resolution scaled cleanly to viewport
+  const aspect = window.innerWidth / window.innerHeight;
+  renderH = 360;
+  renderW = Math.max(320, Math.min(800, Math.round(renderH * aspect)));
+  gameCanvas.width = renderW;
+  gameCanvas.height = renderH;
+  ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function render3DScene() {
+  // Ceiling & Floor (Crimson horror shift in Finale Mode!)
+  if (player.finaleMode) {
+    ctx.fillStyle = '#4a0000';
+    ctx.fillRect(0, 0, renderW, renderH / 2);
+    ctx.fillStyle = '#260000';
+    ctx.fillRect(0, renderH / 2, renderW, renderH / 2);
+  } else {
+    ctx.fillStyle = '#d9d9d9';
+    ctx.fillRect(0, 0, renderW, renderH / 2);
+    ctx.fillStyle = '#8c7a6b';
+    ctx.fillRect(0, renderH / 2, renderW, renderH / 2);
+  }
+
+  const zBuffer = new Float32Array(renderW);
+
+  // Cast 1 vertical ray per screen column
+  for (let x = 0; x < renderW; x++) {
+    const cameraX = (2 * x) / renderW - 1;
+    const rayDirX = player.dirX + player.planeX * cameraX;
+    const rayDirY = player.dirY + player.planeY * cameraX;
+
+    let mapX = Math.floor(player.x);
+    let mapY = Math.floor(player.y);
+
+    const deltaDistX = rayDirX === 0 ? 1e30 : Math.abs(1 / rayDirX);
+    const deltaDistY = rayDirY === 0 ? 1e30 : Math.abs(1 / rayDirY);
+
+    let stepX, stepY, sideDistX, sideDistY;
+    if (rayDirX < 0) {
+      stepX = -1;
+      sideDistX = (player.x - mapX) * deltaDistX;
+    } else {
+      stepX = 1;
+      sideDistX = (mapX + 1.0 - player.x) * deltaDistX;
+    }
+    if (rayDirY < 0) {
+      stepY = -1;
+      sideDistY = (player.y - mapY) * deltaDistY;
+    } else {
+      stepY = 1;
+      sideDistY = (mapY + 1.0 - player.y) * deltaDistY;
+    }
+
+    let hit = 0;
+    let side = 0;
+
+    while (hit === 0) {
+      if (sideDistX < sideDistY) {
+        sideDistX += deltaDistX;
+        mapX += stepX;
+        side = 0;
+      } else {
+        sideDistY += deltaDistY;
+        mapY += stepY;
+        side = 1;
+      }
+      if (mapX < 0 || mapX >= MAP_W || mapY < 0 || mapY >= MAP_H) {
+        hit = 1;
+        break;
+      }
+      const tile = worldMap[mapY][mapX];
+      if (tile > 0) {
+        // Skip open doors so player can see & walk right through them
+        if ((tile === 3 || tile === 6) && openDoors.has(`${mapX},${mapY}`)) {
+          continue;
+        }
+        hit = tile;
+      }
+    }
+
+    const perpWallDist = side === 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY;
+    zBuffer[x] = perpWallDist;
+
+    const lineHeight = Math.floor(renderH / Math.max(0.05, perpWallDist));
+    const drawStart = Math.max(0, Math.floor(-lineHeight / 2 + renderH / 2));
+    const drawEnd = Math.min(renderH - 1, Math.floor(lineHeight / 2 + renderH / 2));
+
+    let wallX = side === 0 ? player.y + perpWallDist * rayDirY : player.x + perpWallDist * rayDirX;
+    wallX -= Math.floor(wallX);
+
+    let texX = Math.floor(wallX * TEX_SIZE);
+    if (side === 0 && rayDirX > 0) texX = TEX_SIZE - texX - 1;
+    if (side === 1 && rayDirY < 0) texX = TEX_SIZE - texX - 1;
+
+    const texCanvas = textures[hit] || textures[1];
+    const unclippedStart = -lineHeight / 2 + renderH / 2;
+
+    ctx.drawImage(
+      texCanvas,
+      texX, 0, 1, TEX_SIZE,
+      x, unclippedStart, 1, lineHeight
+    );
+
+    // Side shading & crimson finale tint
+    if (side === 1) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillRect(x, drawStart, 1, drawEnd - drawStart + 1);
+    }
+    if (player.finaleMode) {
+      ctx.fillStyle = 'rgba(220, 0, 0, 0.28)';
+      ctx.fillRect(x, drawStart, 1, drawEnd - drawStart + 1);
+    }
+  }
+
+  // --- BILLBOARD SPRITES (SORTED FAR TO NEAR) ---
+  const spriteList = [];
+
+  // Baldi
+  spriteList.push({
+    x: baldi.x,
+    y: baldi.y,
+    img: baldi.slapVisualTimer > 0 ? sprites.baldiSlap : sprites.baldi,
+    vOffset: 0
+  });
+
+  // Principal & Playtime
+  spriteList.push({ x: principal.x, y: principal.y, img: sprites.principal, vOffset: 0 });
+  spriteList.push({ x: playtime.x, y: playtime.y, img: sprites.playtime, vOffset: 0 });
+
+  // Pickups (floating spinning bob effect)
+  const bob = Math.sin(performance.now() * 0.005) * 12;
+  for (const p of pickups) {
+    if (p.collected) continue;
+    spriteList.push({
+      x: p.x,
+      y: p.y,
+      img: sprites[p.type],
+      vOffset: bob
+    });
+  }
+
+  // BSODA waves
+  for (const proj of projectiles) {
+    spriteList.push({
+      x: proj.x,
+      y: proj.y,
+      img: sprites.bsodaWave,
+      vOffset: 0
+    });
+  }
+
+  // Sort back-to-front
+  spriteList.sort((a, b) => {
+    const da = (player.x - a.x) ** 2 + (player.y - a.y) ** 2;
+    const db = (player.x - b.x) ** 2 + (player.y - b.y) ** 2;
+    return db - da;
+  });
+
+  const invDet = 1.0 / (player.planeX * player.dirY - player.dirX * player.planeY);
+
+  for (const sp of spriteList) {
+    const spriteX = sp.x - player.x;
+    const spriteY = sp.y - player.y;
+
+    const transformX = invDet * (player.dirY * spriteX - player.dirX * spriteY);
+    const transformY = invDet * (-player.planeY * spriteX + player.planeX * spriteY);
+
+    if (transformY <= 0.15) continue; // Behind camera
+
+    const spriteScreenX = Math.floor((renderW / 2) * (1 + transformX / transformY));
+    const spriteHeight = Math.abs(Math.floor(renderH / transformY));
+    const spriteWidth = spriteHeight;
+
+    const vMoveScreen = Math.floor(sp.vOffset / transformY);
+    const drawStartY = Math.floor(-spriteHeight / 2 + renderH / 2 + vMoveScreen);
+    const drawStartX = Math.floor(-spriteWidth / 2 + spriteScreenX);
+    const drawEndX = drawStartX + spriteWidth;
+
+    for (let stripe = Math.max(0, drawStartX); stripe < Math.min(renderW, drawEndX); stripe++) {
+      if (transformY < zBuffer[stripe]) {
+        const texX = Math.floor(((stripe - drawStartX) * TEX_SIZE) / spriteWidth);
+        ctx.drawImage(
+          sp.img,
+          texX, 0, 1, TEX_SIZE,
+          stripe, drawStartY, 1, spriteHeight
+        );
+      }
+    }
+  }
+}
+
+// ============================================================================
+// 12. HUD, JUMPSCARE & WIN SCREEN CONTROLLERS
+// ============================================================================
+let bannerTimeout = null;
+function showTemporaryBanner(msg, color = '#ff0000', duration = 2000) {
+  const banner = document.getElementById('banner-alert');
+  banner.textContent = msg;
+  banner.style.background = color;
+  banner.style.display = 'block';
+  if (bannerTimeout) clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(() => {
+    if (player.finaleMode) {
+      banner.textContent = 'ALL 7 NOTEBOOKS COLLECTED! FIND THE EXITS!';
+      banner.style.background = '#ff0000';
+    } else {
+      banner.style.display = 'none';
+    }
+  }, duration);
+}
+
+function updateHUD() {
+  document.getElementById('notebook-count').textContent = player.notebooks;
+
+  const pct = Math.round(player.stamina);
+  document.getElementById('stamina-pct').textContent = `${pct}%`;
+  const fillEl = document.getElementById('stamina-bar-fill');
+  fillEl.style.width = `${Math.min(100, pct)}%`;
+  fillEl.style.background = player.stamina > 100 ? '#00ffff' : (player.exhausted ? '#ff8800' : '#00e600');
+
+  const itemMeta = {
+    zesty: { icon: '🍫', name: 'ZESTY BAR' },
+    bsoda: { icon: '🥤', name: 'BSODA' },
+    scissors: { icon: '✂️', name: 'SCISSORS' }
+  };
+
+  for (let i = 0; i < 3; i++) {
+    const code = player.inventory[i];
+    document.getElementById(`slot-${i}-icon`).textContent = code ? itemMeta[code].icon : '-';
+    document.getElementById(`slot-${i}-name`).textContent = code ? itemMeta[code].name : 'EMPTY';
+  }
+
+  // Check if looking directly at an interactive door
+  let promptText = '';
+  for (let dist = 0.8; dist <= 1.8; dist += 0.4) {
+    const tx = Math.floor(player.x + player.dirX * dist);
+    const ty = Math.floor(player.y + player.dirY * dist);
+    const tile = worldMap[ty]?.[tx];
+    if (tile === 3 && !openDoors.has(`${tx},${ty}`)) promptText = 'Click or Press E to Open Door';
+    if (tile === 5) promptText = player.finaleMode ? 'Click or Press E to ESCAPE!' : 'EXIT (Requires 7 Notebooks)';
+    if (tile === 6 && !openDoors.has(`${tx},${ty}`)) promptText = 'Detention Door';
+  }
+  const promptEl = document.getElementById('interaction-prompt');
+  if (promptText) {
+    promptEl.textContent = promptText;
+    promptEl.style.display = 'block';
+  } else {
+    promptEl.style.display = 'none';
+  }
+}
+
+function triggerJumpscare() {
+  gameState = 'JUMPSCARE';
+  audio.playJumpscare();
+  if (document.pointerLockElement) {
+    try { document.exitPointerLock(); } catch (_) {}
+  }
+
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('jumprope-overlay').style.display = 'none';
+  const endScreen = document.getElementById('end-screen');
+  const endCard = document.getElementById('end-card');
+  const jsCanvas = document.getElementById('jumpscare-canvas');
+  endScreen.style.display = 'flex';
+  endCard.style.display = 'none';
+
+  jsCanvas.width = 480;
+  jsCanvas.height = 360;
+  const jg = jsCanvas.getContext('2d');
+
+  let frames = 0;
+  const scareAnim = setInterval(() => {
+    frames++;
+    // Flashing TV static + zooming furious Baldi face
+    jg.fillStyle = frames % 2 === 0 ? '#ff0000' : '#000000';
+    jg.fillRect(0, 0, 480, 360);
+    for (let i = 0; i < 400; i++) {
+      jg.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+      jg.fillRect(Math.random() * 480, Math.random() * 360, 12, 4);
+    }
+    const shakeX = (Math.random() - 0.5) * 40;
+    const shakeY = (Math.random() - 0.5) * 40;
+    jg.drawImage(sprites.baldiSlap, 90 + shakeX, 10 + shakeY, 300, 340);
+
+    if (frames > 22) {
+      clearInterval(scareAnim);
+      document.getElementById('end-title').textContent = 'DETENTION FOR YOU!';
+      document.getElementById('end-title').style.color = '#d90429';
+      document.getElementById('end-subtitle').textContent = 'Baldi caught you with his wooden ruler!';
+      document.getElementById('stat-notebooks').textContent = player.notebooks;
+      document.getElementById('stat-time').textContent = `${player.elapsedTime.toFixed(1)}s`;
+      document.getElementById('stat-anger').textContent = baldi.anger;
+      endCard.style.display = 'block';
+    }
+  }, 45);
+}
+
+function triggerWinScreen() {
+  gameState = 'WIN';
+  audio.stopFinaleAlarm();
+  audio.playCorrectChime();
+  if (document.pointerLockElement) {
+    try { document.exitPointerLock(); } catch (_) {}
+  }
+
+  document.getElementById('hud').style.display = 'none';
+  const endScreen = document.getElementById('end-screen');
+  const endCard = document.getElementById('end-card');
+  const jsCanvas = document.getElementById('jumpscare-canvas');
+  endScreen.style.display = 'flex';
+
+  jsCanvas.width = 480;
+  jsCanvas.height = 360;
+  const jg = jsCanvas.getContext('2d');
+  jg.fillStyle = '#00cc00';
+  jg.fillRect(0, 0, 480, 360);
+
+  document.getElementById('end-title').textContent = 'CONGRATULATIONS! YOU WON!';
+  document.getElementById('end-title').style.color = '#008000';
+  document.getElementById('end-subtitle').textContent = 'You collected all 7 notebooks and escaped the schoolhouse!';
+  document.getElementById('stat-notebooks').textContent = '7';
+  document.getElementById('stat-time').textContent = `${player.elapsedTime.toFixed(1)}s`;
+  document.getElementById('stat-anger').textContent = baldi.anger;
+  endCard.style.display = 'block';
+}
+
+// ============================================================================
+// 13. MAIN GAME LOOP & BOOTSTRAP
+// ============================================================================
+let lastFrameTime = performance.now();
+
+function gameLoop(now) {
+  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+
+  if (gameState === 'PLAYING' || gameState === 'THINKPAD') {
+    updateSimulation(dt);
+    render3DScene();
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+window.onload = () => {
+  generateTexturesAndSprites();
+  drawBaldiFaceCanvas(document.getElementById('baldi-portrait'), 0);
+
+  document.getElementById('play-btn').addEventListener('click', () => {
+    audio.init();
+    audio.resume();
+    document.getElementById('title-screen').style.display = 'none';
+    document.getElementById('hud').style.display = 'block';
+    resetGame();
+    gameState = 'PLAYING';
+    lastFrameTime = performance.now();
+  });
+
+  document.getElementById('retry-btn').addEventListener('click', () => {
+    audio.resume();
+    document.getElementById('hud').style.display = 'block';
+    resetGame();
+    gameState = 'PLAYING';
+    lastFrameTime = performance.now();
+  });
+
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>

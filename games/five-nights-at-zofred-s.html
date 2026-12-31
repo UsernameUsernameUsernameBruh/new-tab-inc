@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Five Nights at Freddy's 3D: Pizzeria Survival (Standalone)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Special+Elite&family=VT323&display=swap" rel="stylesheet">
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000;
+      font-family: 'Share Tech Mono', monospace;
+      color: #fff;
+    }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .hud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .interactive {
+      pointer-events: auto;
+    }
+    /* Buttons & UI Cards */
+    .fnaf-btn {
+      background: #181a1d;
+      border: 1px solid #333842;
+      color: #e0e0e0;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .fnaf-btn:hover {
+      background: #282c34;
+      border-color: #4f5666;
+      color: #fff;
+    }
+    .fnaf-btn-primary {
+      background: #b71c1c;
+      border-color: #e53935;
+      color: #fff;
+      font-weight: bold;
+      box-shadow: 0 0 15px rgba(229, 57, 53, 0.4);
+    }
+    .fnaf-btn-primary:hover {
+      background: #d32f2f;
+    }
+    .fnaf-btn-green {
+      background: #1b5e20;
+      border-color: #43a047;
+      color: #fff;
+      font-weight: bold;
+      box-shadow: 0 0 15px rgba(67, 160, 71, 0.4);
+    }
+    .fnaf-btn-green:hover {
+      background: #2e7d32;
+    }
+    .panel-box {
+      background: rgba(10, 12, 16, 0.85);
+      border: 1px solid #282c34;
+      border-radius: 8px;
+      padding: 10px 14px;
+      backdrop-filter: blur(4px);
+    }
+    .bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #222;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar-fill {
+      height: 100%;
+      background: #10b981;
+      transition: width 0.15s ease;
+    }
+    .reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    /* CRT Scanlines Overlay */
+    .crt-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+      background-size: 100% 3px, 6px 100%;
+      z-index: 25;
+      opacity: 0.7;
+    }
+    /* Tablet modal */
+    #camera-tablet {
+      display: none;
+      position: absolute;
+      inset: 20px;
+      background: #111418;
+      border: 4px solid #333a44;
+      border-radius: 12px;
+      z-index: 30;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0,0,0,0.9);
+    }
+    #camera-tablet.active {
+      display: flex;
+    }
+    /* Jumpscare modal */
+    #jumpscare-screen {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      background: #000;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    /* 6 AM win screen */
+    #nightwin-screen {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.9);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Menu screen */
+    #menu-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 80;
+      background: radial-gradient(circle at 60% 50%, #200d14 0%, #000 85%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #2a2e38;
+      font-size: 10px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <div class="crt-overlay"></div>
+
+  <!-- 3D Canvas -->
+  <div id="canvas-container" style="width:100%; height:100%;"></div>
+
+  <!-- Center Reticle -->
+  <div id="reticle" class="reticle"></div>
+
+  <!-- HUD Overlay -->
+  <div id="hud-overlay" class="hud-layer" style="display:none;">
+    
+    <!-- Top Left Title -->
+    <div style="position:absolute; top:16px; left:16px;" class="panel-box">
+      <div style="font-size:11px; color:#10b981; font-weight:bold;">FREDDY FAZBEAR'S PIZZA</div>
+      <div style="font-size:9px; color:#888;">NIGHT WATCH DIVISION</div>
+    </div>
+
+    <!-- Top Right Clock & Night -->
+    <div style="position:absolute; top:16px; right:16px; text-align:right;" class="panel-box">
+      <div id="hud-time" style="font-size:24px; font-weight:bold; color:#10b981;">12 AM</div>
+      <div id="hud-night" style="font-size:11px; color:#bbb;">NIGHT 1</div>
+      <div class="bar-bg" style="width:100px; height:4px; margin-left:auto;">
+        <div id="hud-hour-bar" class="bar-fill" style="width:0%;"></div>
+      </div>
+    </div>
+
+    <!-- Center Contextual Prompt (Generator Refuel) -->
+    <div id="generator-prompt" style="position:absolute; top:65%; left:50%; transform:translate(-50%, -50%); display:none;" class="interactive">
+      <button id="btn-refuel" class="fnaf-btn fnaf-btn-green" style="font-size:14px; padding:10px 18px;">
+        ⚡ [E] REFUEL GENERATOR (+25% POWER)
+      </button>
+      <div style="font-size:10px; color:#aaa; text-align:center; margin-top:4px;">Restores power to Pizzeria grid</div>
+    </div>
+
+    <!-- Bottom Left: Power, Usage, Stamina, Flashlight -->
+    <div style="position:absolute; bottom:20px; left:20px; display:flex; flex-direction:column; gap:10px;">
+      <!-- Power & Usage -->
+      <div class="panel-box" style="width:220px;">
+        <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:bold;">
+          <span style="color:#f59e0b;">⚡ POWER LEFT</span>
+          <span id="hud-power-text" style="color:#10b981;">100%</span>
+        </div>
+        <div class="bar-bg">
+          <div id="hud-power-bar" class="bar-fill" style="width:100%;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:10px; border-top:1px solid #222; pt-2;">
+          <span style="color:#888;">USAGE:</span>
+          <div id="hud-usage-dots" style="display:flex; gap:4px;">
+            <div style="width:12px; height:12px; background:#10b981; border-radius:2px;"></div>
+            <div style="width:12px; height:12px; background:#222; border-radius:2px;"></div>
+            <div style="width:12px; height:12px; background:#222; border-radius:2px;"></div>
+            <div style="width:12px; height:12px; background:#222; border-radius:2px;"></div>
+            <div style="width:12px; height:12px; background:#222; border-radius:2px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stamina & Flashlight -->
+      <div class="panel-box" style="width:220px; font-size:11px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span style="color:#38bdf8;">STAMINA (RUN [SHIFT])</span>
+          <span id="hud-stamina-text">100%</span>
+        </div>
+        <div class="bar-bg" style="height:5px;">
+          <div id="hud-stamina-bar" class="bar-fill" style="width:100%; background:#38bdf8;"></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; margin-top:6px;">
+          <span style="color:#fbbf24;">FLASHLIGHT [F]</span>
+          <span id="hud-flashlight-text" style="color:#888;">OFF</span>
+        </div>
+        <div class="bar-bg" style="height:5px;">
+          <div id="hud-flashlight-bar" class="bar-fill" style="width:100%; background:#fbbf24;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Door Controls & Cameras -->
+    <div style="position:absolute; bottom:20px; right:20px; display:flex; align-items:flex-end; gap:8px;" class="interactive">
+      <!-- Left Door -->
+      <div class="panel-box" style="text-align:center; padding:8px;">
+        <div style="font-size:9px; color:#888; font-weight:bold; margin-bottom:4px;">LEFT DOOR</div>
+        <button id="btn-left-door" class="fnaf-btn" style="margin-bottom:4px; width:100%;">DOOR: OPEN</button>
+        <button id="btn-left-light" class="fnaf-btn" style="width:100%;">LIGHT: OFF</button>
+      </div>
+
+      <!-- Center: Camera Tablet Flip Button -->
+      <button id="btn-open-cams" class="fnaf-btn fnaf-btn-primary" style="padding:14px 18px; font-size:13px;">
+        📹 CAMERAS [Q]
+      </button>
+
+      <!-- Right Door -->
+      <div class="panel-box" style="text-align:center; padding:8px;">
+        <div style="font-size:9px; color:#888; font-weight:bold; margin-bottom:4px;">RIGHT DOOR</div>
+        <button id="btn-right-door" class="fnaf-btn" style="margin-bottom:4px; width:100%;">DOOR: OPEN</button>
+        <button id="btn-right-light" class="fnaf-btn" style="width:100%;">LIGHT: OFF</button>
+      </div>
+    </div>
+
+    <!-- Bottom Center: Controls Dock -->
+    <div style="position:absolute; bottom:8px; left:50%; transform:translateX(-50%);" class="interactive">
+      <div class="panel-box" style="display:flex; gap:12px; font-size:11px; padding:6px 14px; background:rgba(10,12,16,0.95);">
+        <span><b class="badge">WASD</b> Walk</span>
+        <span><b class="badge">ARROWS / MOUSE</b> Look</span>
+        <span><b class="badge">SHIFT</b> Sprint</span>
+        <span><b class="badge">SPACE</b> Jump</span>
+        <span><b class="badge">Q</b> Cameras</span>
+        <span><b class="badge">F</b> Flashlight</span>
+        <span><b class="badge">E</b> Refuel</span>
+        <span><b class="badge">Z / X</b> Doors</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Surveillance Camera Tablet Overlay -->
+  <div id="camera-tablet" class="interactive">
+    <!-- Tablet Header -->
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#080a0c; padding:8px 16px; border-bottom:1px solid #222;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="color:#ef4444; font-weight:bold; font-size:12px;">● REC</span>
+        <span style="font-size:11px; color:#888;">SURVEILLANCE TERMINAL</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:16px;">
+        <span id="tab-clock" style="color:#10b981; font-weight:bold;">12:00 AM</span>
+        <button id="btn-tab-close" class="fnaf-btn" style="background:#7f1d1d; border-color:#b91c1c;">
+          ✕ FLIP DOWN [Q]
+        </button>
+      </div>
+    </div>
+
+    <!-- Tablet Body -->
+    <div style="flex:1; position:relative; background:#000; overflow:hidden;">
+      <!-- Active Camera Feed Info -->
+      <div style="position:absolute; top:16px; left:16px; background:rgba(0,0,0,0.7); padding:8px 12px; border-left:4px solid #10b981; z-index:10;">
+        <div id="cam-feed-id" style="font-size:18px; font-weight:bold; color:#10b981;">CAM 1A</div>
+        <div id="cam-feed-name" style="font-size:11px; color:#eee;">SHOW STAGE</div>
+        <div id="cam-motion-alert" style="font-size:10px; color:#f59e0b; font-weight:bold; margin-top:4px; display:none;">
+          ⚠ MOTION DETECTED
+        </div>
+      </div>
+
+      <!-- Right Flank: Camera Grid Map -->
+      <div style="position:absolute; bottom:16px; right:16px; width:260px; background:rgba(10,12,16,0.9); border:1px solid #333; padding:10px; border-radius:8px; z-index:10;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid #222; padding-bottom:4px;">
+          <span style="font-size:10px; font-weight:bold; color:#888;">PIZZERIA CAMERAS</span>
+          <button id="btn-cam-light" class="fnaf-btn" style="font-size:9px; padding:2px 6px;">LIGHT: OFF</button>
+        </div>
+        <div id="cam-buttons-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jumpscare & Game Over Overlay -->
+  <div id="jumpscare-screen">
+    <div id="scare-anim" style="display:flex; flex-direction:column; align-items:center; justify-content:center;">
+      <div id="scare-face" style="width:240px; height:240px; border-radius:50%; background:#6e4521; border:8px solid #b71c1c; position:relative; box-shadow:0 0 80px #f00;">
+        <!-- Glowing eyes -->
+        <div style="position:absolute; top:60px; left:40px; width:40px; height:40px; background:#fff; border-radius:50%; box-shadow:0 0 20px #fff; display:flex; align-items:center; justify-content:center;">
+          <div style="width:14px; height:14px; background:#b71c1c; border-radius:50%;"></div>
+        </div>
+        <div style="position:absolute; top:60px; right:40px; width:40px; height:40px; background:#fff; border-radius:50%; box-shadow:0 0 20px #fff; display:flex; align-items:center; justify-content:center;">
+          <div style="width:14px; height:14px; background:#b71c1c; border-radius:50%;"></div>
+        </div>
+        <!-- Teeth -->
+        <div style="position:absolute; bottom:20px; left:30px; right:30px; height:60px; background:#111; border-radius:8px; border:2px solid #555; display:flex; justify-content:space-around; align-items:flex-end; padding:4px;">
+          <div style="width:12px; height:30px; background:#eee;"></div>
+          <div style="width:12px; height:30px; background:#eee;"></div>
+          <div style="width:12px; height:30px; background:#eee;"></div>
+          <div style="width:12px; height:30px; background:#eee;"></div>
+          <div style="width:12px; height:30px; background:#eee;"></div>
+        </div>
+      </div>
+      <div id="scare-name" style="font-size:32px; font-weight:bold; color:#ef4444; margin-top:24px; letter-spacing:4px;">
+        FREDDY FAZBEAR
+      </div>
+    </div>
+
+    <!-- Game Over Card -->
+    <div id="gameover-card" class="panel-box" style="display:none; max-width:400px; width:90%; text-align:center; padding:24px; border:2px solid #b71c1c; box-shadow:0 0 40px rgba(183,28,28,0.5);">
+      <h1 style="font-size:42px; font-weight:900; color:#ef4444; margin-bottom:8px;">GAME OVER</h1>
+      <p style="font-size:12px; color:#888; margin-bottom:16px;">You were stuffed into a spare animatronic suit.</p>
+      <div style="background:#111; padding:12px; border-radius:6px; font-size:11px; text-align:left; margin-bottom:20px; line-height:1.8;">
+        <div>CULPRIT: <span id="go-culprit" style="color:#ef4444; font-weight:bold;">FREDDY</span></div>
+        <div>TIME SURVIVED: <span id="go-time" style="color:#10b981; font-weight:bold;">3 AM</span></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="btn-restart" class="fnaf-btn fnaf-btn-primary" style="flex:1; padding:10px;">TRY AGAIN</button>
+        <button id="btn-go-menu" class="fnaf-btn" style="flex:1; padding:10px;">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 AM Win Screen -->
+  <div id="nightwin-screen">
+    <div class="panel-box" style="max-width:420px; width:90%; text-align:center; padding:32px; border:2px solid #10b981; box-shadow:0 0 50px rgba(16,185,129,0.3);">
+      <div style="font-size:64px; font-weight:900; color:#10b981; margin-bottom:8px;">6:00 AM</div>
+      <div style="font-size:22px; font-weight:bold; margin-bottom:6px;">NIGHT COMPLETED!</div>
+      <p style="font-size:12px; color:#888; margin-bottom:20px;">The shift is over. You survived until morning.</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btn-next-night" class="fnaf-btn fnaf-btn-green" style="padding:12px; font-size:14px;">PROCEED TO NEXT NIGHT</button>
+        <button id="btn-win-menu" class="fnaf-btn" style="padding:10px;">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Menu Screen -->
+  <div id="menu-screen">
+    <div>
+      <div style="font-size:11px; color:#ef4444; font-weight:bold; letter-spacing:2px;">SECURITY SURVIVAL HORROR</div>
+      <h1 style="font-size:48px; font-weight:900; line-height:1.1; margin-top:4px;">FIVE NIGHTS<br><span style="color:#ef4444;">AT FREDDY'S 3D</span></h1>
+      <p style="font-size:12px; color:#888; max-width:440px; margin-top:8px;">
+        First-person free-roam pizzeria survival. Walk, run, monitor cameras with [Q], manage office doors, and refuel the power generator with [E].
+      </p>
+    </div>
+
+    <!-- Menu Actions -->
+    <div style="max-width:320px; display:flex; flex-direction:column; gap:10px;">
+      <div class="panel-box">
+        <div style="font-size:11px; color:#aaa; margin-bottom:6px; display:flex; justify-content:space-between;">
+          <span>SELECT NIGHT:</span>
+          <span id="selected-night-label" style="color:#10b981; font-weight:bold;">NIGHT 1</span>
+        </div>
+        <div style="display:flex; gap:4px;">
+          <button class="fnaf-btn night-select-btn" data-night="1" style="flex:1;">1</button>
+          <button class="fnaf-btn night-select-btn" data-night="2" style="flex:1;">2</button>
+          <button class="fnaf-btn night-select-btn" data-night="3" style="flex:1;">3</button>
+          <button class="fnaf-btn night-select-btn" data-night="4" style="flex:1;">4</button>
+          <button class="fnaf-btn night-select-btn" data-night="5" style="flex:1;">5</button>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="fnaf-btn fnaf-btn-primary" style="padding:14px; font-size:14px;">
+        ▶ START NIGHT SHIFT
+      </button>
+    </div>
+
+    <div style="font-size:10px; color:#555; border-top:1px solid #1a1a1a; padding-top:8px;">
+      © 1987 FAZBEAR ENTERTAINMENT. WASD WALK | ARROWS/MOUSE LOOK | SHIFT RUN | SPACE JUMP | Q CAMS | E REFUEL | F LIGHT
+    </div>
+  </div>
+
+</div>
+
+<script>
+/**
+ * Five Nights at Freddy's 3D - Standalone Single File Game
+ * Self-contained Three.js 3D engine, Web Audio API procedural sound engine,
+ * Animatronics AI, office blast doors, camera surveillance, and generator refuel.
+ */
+
+// Procedural Audio Engine
+class StandaloneSoundEngine {
+  constructor() {
+    this.ctx = null;
+  }
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+  playDoor(close) {
+    this.init();
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = close ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(close ? 120 : 80, t);
+    osc.frequency.exponentialRampToValueAtTime(close ? 30 : 140, t + 0.35);
+    g.gain.setValueAtTime(0.3, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t); osc.stop(t + 0.4);
+  }
+  playClick() {
+    this.init();
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1000, t);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t); osc.stop(t + 0.05);
+  }
+  playFootstep() {
+    this.init();
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(80, t);
+    osc.frequency.exponentialRampToValueAtTime(30, t + 0.08);
+    g.gain.setValueAtTime(0.1, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t); osc.stop(t + 0.08);
+  }
+  playGenerator() {
+    this.init();
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(110, t);
+    osc.frequency.linearRampToValueAtTime(260, t + 0.2);
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.01, t + 0.22);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t); osc.stop(t + 0.22);
+  }
+  playJumpscare() {
+    this.init();
+    const t = this.ctx.currentTime;
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(450, t);
+    osc1.frequency.linearRampToValueAtTime(800, t + 0.2);
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(650, t);
+    osc2.frequency.linearRampToValueAtTime(1100, t + 0.2);
+    g.gain.setValueAtTime(0.6, t);
+    g.gain.exponentialRampToValueAtTime(0.01, t + 1.2);
+    osc1.connect(g); osc2.connect(g);
+    g.connect(this.ctx.destination);
+    osc1.start(t); osc2.start(t);
+    osc1.stop(t + 1.2); osc2.stop(t + 1.2);
+  }
+  playWin() {
+    this.init();
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 6; i++) {
+      const ct = t + i * 0.8;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, ct);
+      g.gain.setValueAtTime(0.3, ct);
+      g.gain.exponentialRampToValueAtTime(0.001, ct + 1.0);
+      osc.connect(g); g.connect(this.ctx.destination);
+      osc.start(ct); osc.stop(ct + 1.0);
+    }
+  }
+}
+const audio = new StandaloneSoundEngine();
+
+// Camera Definitions
+const CAMERAS = [
+  { id: 'CAM 1A', name: 'Show Stage', pos: [0, 4.2, 42], look: [0, 1.8, 38], room: 'show_stage' },
+  { id: 'CAM 1B', name: 'Dining Area', pos: [6.5, 4.0, 34], look: [0, 1.0, 26], room: 'dining_area' },
+  { id: 'CAM 1C', name: 'Pirate Cove', pos: [-4.2, 3.2, 27], look: [-6.5, 1.6, 24], room: 'pirate_cove' },
+  { id: 'CAM 2A', name: 'West Hall', pos: [-5.5, 3.4, 16], look: [-5.5, 1.5, 6], room: 'west_hall' },
+  { id: 'CAM 2B', name: 'West Corner', pos: [-4.2, 3.0, 3], look: [-3.8, 1.5, 0], room: 'west_corner' },
+  { id: 'CAM 4A', name: 'East Hall', pos: [5.5, 3.4, 16], look: [5.5, 1.5, 6], room: 'east_hall' },
+  { id: 'CAM 4B', name: 'East Corner', pos: [4.2, 3.0, 3], look: [3.8, 1.5, 0], room: 'east_corner' },
+  { id: 'CAM 7',  name: 'Generator Room', pos: [-11, 3.2, 4.5], look: [-13, 1.4, 2.5], room: 'generator_room' },
+  { id: 'CAM 8',  name: 'Office Interior', pos: [0, 3.2, -2.6], look: [0, 1.4, 1.0], room: 'office' },
+];
+
+// Game State
+const state = {
+  night: 1,
+  posX: 0,
+  posY: 1.6,
+  posZ: -0.5,
+  yaw: 0,
+  pitch: 0,
+  velY: 0,
+  isGrounded: true,
+  stamina: 100,
+  flashlightOn: false,
+  flashlightBattery: 100,
+  power: 100,
+  isBlackout: false,
+  currentHour: 0,
+  hourElapsed: 0,
+  hourDuration: 60,
+  leftDoorClosed: false,
+  rightDoorClosed: false,
+  leftLightOn: false,
+  rightLightOn: false,
+  isCameraOpen: false,
+  activeCamId: 'CAM 1A',
+  isCamLightOn: false,
+  nearGenerator: false,
+  isPlaying: false,
+  isGameOver: false,
+  pointerLocked: false,
+  keys: {},
+};
+
+// Three.js Scene Setup
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0c0e);
+scene.fog = new THREE.FogExp2(0x0a0c0e, 0.045);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+// Flashlight & Camera SpotLight
+const flashLight = new THREE.SpotLight(0xffeedd, 0, 20, Math.PI / 6, 0.35);
+scene.add(flashLight);
+scene.add(flashLight.target);
+
+const camNightLight = new THREE.SpotLight(0x88ff88, 0, 30, Math.PI / 3, 0.5);
+scene.add(camNightLight);
+
+// Build Level & Colliders
+const colliders = [];
+function addWall(x, z, w, d, h = 3.6, y = 1.8) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x282c34, roughness: 0.8 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  colliders.push({ minX: x - w/2 - 0.25, maxX: x + w/2 + 0.25, minZ: z - d/2 - 0.25, maxZ: z + d/2 + 0.25 });
+}
+
+// Floor & Ceiling
+const floorGeo = new THREE.PlaneGeometry(36, 50);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x1f232a, roughness: 0.6 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.position.set(0, 0, 20);
+scene.add(floor);
+
+const ceil = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0x111317 }));
+ceil.rotation.x = Math.PI / 2;
+ceil.position.set(0, 3.6, 20);
+scene.add(ceil);
+
+// Office Walls with WIDE doorways (2.2m opening!)
+addWall(0, -3.1, 7.2, 0.4);
+addWall(-2.7, 3.1, 1.8, 0.4);
+addWall(2.7, 3.1, 1.8, 0.4);
+addWall(-3.6, -2.1, 0.4, 1.8);
+addWall(-3.6, 2.1, 0.4, 1.8);
+addWall(3.6, -2.1, 0.4, 1.8);
+addWall(3.6, 2.1, 0.4, 1.8);
+
+// Office Desk
+const desk = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 1.2), new THREE.MeshStandardMaterial({ color: 0x3d2817 }));
+desk.position.set(0, 1.0, 1.4);
+scene.add(desk);
+colliders.push({ minX: -1.5, maxX: 1.5, minZ: 0.9, maxZ: 1.9 });
+
+// Spinning Desk Fan
+const fanBlades = new THREE.Group();
+fanBlades.position.set(0.8, 1.4, 1.4);
+for (let i = 0; i < 4; i++) {
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.25, 0.01), new THREE.MeshStandardMaterial({ color: 0x888 }));
+  blade.rotation.z = (i * Math.PI) / 2;
+  fanBlades.add(blade);
+}
+scene.add(fanBlades);
+
+// Sliding Steel Doors
+const doorMat = new THREE.MeshStandardMaterial({ color: 0x484d56, metalness: 0.7, roughness: 0.3 });
+const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.9, 2.0), doorMat);
+leftDoor.position.set(-3.5, 4.4, 0); // open Y=4.4, closed Y=1.5
+scene.add(leftDoor);
+
+const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.9, 2.0), doorMat);
+rightDoor.position.set(3.5, 4.4, 0);
+scene.add(rightDoor);
+
+// Door Lights
+const leftLight = new THREE.SpotLight(0xfff3d6, 0, 12, Math.PI / 4);
+leftLight.position.set(-4.0, 2.6, 0);
+leftLight.target.position.set(-6.0, 1.0, 0);
+scene.add(leftLight, leftLight.target);
+
+const rightLight = new THREE.SpotLight(0xfff3d6, 0, 12, Math.PI / 4);
+rightLight.position.set(4.0, 2.6, 0);
+rightLight.target.position.set(6.0, 1.0, 0);
+scene.add(rightLight, rightLight.target);
+
+// Hallways & Dining Area Walls
+addWall(-7.2, -1.5, 0.4, 3.6);
+addWall(-7.2, 6.0, 0.4, 8.0);
+addWall(7.2, -1.5, 0.4, 3.6);
+addWall(7.2, 6.0, 0.4, 8.0);
+addWall(0, 42.5, 20, 0.4);
+addWall(-10.2, 28, 0.4, 18);
+addWall(10.2, 28, 0.4, 18);
+
+// Generator Room
+addWall(-15.2, 2.0, 0.4, 6.4);
+addWall(-11.5, -1.2, 7.4, 0.4);
+addWall(-11.5, 5.2, 4.0, 0.4);
+
+// Industrial Fuel Generator
+const genPos = new THREE.Vector3(-13, 0, 2.0);
+const genBlock = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.4), new THREE.MeshStandardMaterial({ color: 0x1f382b, metalness: 0.6 }));
+genBlock.position.set(genPos.x, 0.9, genPos.z);
+scene.add(genBlock);
+colliders.push({ minX: -14.2, maxX: -11.8, minZ: 1.0, maxZ: 3.0 });
+
+// Stage & Curtains
+const stage = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0x3e2718 }));
+stage.position.set(0, 0.3, 38.5);
+scene.add(stage);
+colliders.push({ minX: -5.2, maxX: 5.2, minZ: 35.2, maxZ: 41.8 });
+
+// Pirate Cove
+const coveCurtain = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, 3.8), new THREE.MeshStandardMaterial({ color: 0x3d1052 }));
+coveCurtain.position.set(-7.5, 1.8, 24);
+scene.add(coveCurtain);
+colliders.push({ minX: -9.5, maxX: -5.8, minZ: 21.8, maxZ: 26.2 });
+
+// Dining Tables
+[[-3, 22], [3, 22], [-3, 28], [3, 28]].forEach(([tx, tz]) => {
+  const tMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0xaaaaaa }));
+  tMesh.position.set(tx, 0.4, tz);
+  scene.add(tMesh);
+  colliders.push({ minX: tx - 1.4, maxX: tx + 1.4, minZ: tz - 1.4, maxZ: tz + 1.4 });
+});
+
+// Ambient & Pizzeria Lights
+const ambLight = new THREE.AmbientLight(0x222233, 1.2);
+scene.add(ambLight);
+const officeLight = new THREE.PointLight(0xffeedd, 2.2, 9);
+officeLight.position.set(0, 3.2, 0);
+scene.add(officeLight);
+
+// Animatronics Simple 3D Groups
+function createAnimMesh(color, eyeColor) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1.2, 10), new THREE.MeshStandardMaterial({ color }));
+  body.position.y = 1.0;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 10), new THREE.MeshStandardMaterial({ color }));
+  head.position.y = 1.9;
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshStandardMaterial({ color: eyeColor, emissive: eyeColor, emissiveIntensity: 2 }));
+  eyeL.position.set(-0.12, 1.95, 0.3);
+  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshStandardMaterial({ color: eyeColor, emissive: eyeColor, emissiveIntensity: 2 }));
+  eyeR.position.set(0.12, 1.95, 0.3);
+  g.add(body, head, eyeL, eyeR);
+  scene.add(g);
+  return g;
+}
+
+const animMeshes = {
+  freddy: createAnimMesh(0x5c3818, 0x64b5f6),
+  bonnie: createAnimMesh(0x3d306b, 0xff1744),
+  chica:  createAnimMesh(0xd4a017, 0xab47bc),
+  foxy:   createAnimMesh(0x9e2a1b, 0xffd600),
+};
+
+const animStates = {
+  freddy: { room: 'show_stage', ai: 1, timer: 6 },
+  bonnie: { room: 'show_stage', ai: 3, timer: 4 },
+  chica:  { room: 'show_stage', ai: 2, timer: 5 },
+  foxy:   { room: 'pirate_cove', ai: 2, stage: 0, timer: 7 },
+};
+
+function placeAnim(name, room) {
+  const m = animMeshes[name];
+  const wp = {
+    show_stage: [name === 'bonnie' ? -1.8 : name === 'chica' ? 1.8 : 0, 0.6, 38.5],
+    dining_area: [name === 'chica' ? 2 : -2, 0, 26],
+    pirate_cove: [-6.5, 0.4, 24],
+    west_hall: [-5.5, 0, 10],
+    west_corner: [-4.2, 0, 0.5],
+    east_hall: [5.5, 0, 10],
+    east_corner: [4.2, 0, 0.5],
+  }[room] || [0, 0, 0];
+  m.position.set(wp[0], wp[1], wp[2]);
+}
+Object.keys(animStates).forEach(n => placeAnim(n, animStates[n].room));
+
+// Keyboard & Mouse Listeners
+window.addEventListener('keydown', (e) => {
+  state.keys[e.code] = true;
+  if (!state.isPlaying) return;
+
+  if (e.code === 'KeyQ') toggleCameras();
+  if (e.code === 'KeyF') toggleFlashlight();
+  if (e.code === 'KeyZ') toggleLeftDoor();
+  if (e.code === 'KeyX') toggleRightDoor();
+  if (e.code === 'KeyC') toggleLeftLight();
+  if (e.code === 'KeyV') toggleRightLight();
+  if (e.code === 'KeyE' && state.nearGenerator) refuelGenerator();
+});
+
+window.addEventListener('keyup', (e) => {
+  state.keys[e.code] = false;
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!state.pointerLocked || state.isCameraOpen) return;
+  state.yaw -= e.movementX * 0.0022;
+  state.pitch -= e.movementY * 0.0022;
+  state.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, state.pitch));
+});
+
+renderer.domElement.addEventListener('click', () => {
+  if (state.isPlaying && !state.pointerLocked && !state.isCameraOpen) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  state.pointerLocked = document.pointerLockElement === renderer.domElement;
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Collision Check with Dynamic Doorways!
+function checkCollision(x, z) {
+  const r = 0.35;
+  // If Left Door closed, block doorway (x near -3.5, z in [-1.2, 1.2])
+  if (state.leftDoorClosed && !state.isBlackout) {
+    if (x + r > -3.8 && x - r < -3.2 && z + r > -1.2 && z - r < 1.2) return true;
+  }
+  // If Right Door closed, block doorway
+  if (state.rightDoorClosed && !state.isBlackout) {
+    if (x + r > 3.2 && x - r < 3.8 && z + r > -1.2 && z - r < 1.2) return true;
+  }
+
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Actions
+function toggleLeftDoor() {
+  if (state.isBlackout) return;
+  state.leftDoorClosed = !state.leftDoorClosed;
+  audio.playDoor(state.leftDoorClosed);
+  document.getElementById('btn-left-door').innerText = `DOOR: ${state.leftDoorClosed ? 'CLOSED' : 'OPEN'}`;
+}
+
+function toggleRightDoor() {
+  if (state.isBlackout) return;
+  state.rightDoorClosed = !state.rightDoorClosed;
+  audio.playDoor(state.rightDoorClosed);
+  document.getElementById('btn-right-door').innerText = `DOOR: ${state.rightDoorClosed ? 'CLOSED' : 'OPEN'}`;
+}
+
+function toggleLeftLight() {
+  if (state.isBlackout) return;
+  state.leftLightOn = !state.leftLightOn;
+  audio.playClick();
+  document.getElementById('btn-left-light').innerText = `LIGHT: ${state.leftLightOn ? 'ON' : 'OFF'}`;
+}
+
+function toggleRightLight() {
+  if (state.isBlackout) return;
+  state.rightLightOn = !state.rightLightOn;
+  audio.playClick();
+  document.getElementById('btn-right-light').innerText = `LIGHT: ${state.rightLightOn ? 'ON' : 'OFF'}`;
+}
+
+function toggleFlashlight() {
+  state.flashlightOn = !state.flashlightOn;
+  audio.playClick();
+  document.getElementById('hud-flashlight-text').innerText = state.flashlightOn ? 'ON' : 'OFF';
+}
+
+function refuelGenerator() {
+  state.power = Math.min(100, state.power + 25);
+  audio.playGenerator();
+}
+
+function toggleCameras() {
+  state.isCameraOpen = !state.isCameraOpen;
+  document.getElementById('camera-tablet').classList.toggle('active', state.isCameraOpen);
+  if (state.isCameraOpen && state.pointerLocked) document.exitPointerLock();
+  updateCameraFeed();
+}
+
+function setCamera(id) {
+  state.activeCamId = id;
+  updateCameraFeed();
+}
+
+function updateCameraFeed() {
+  const c = CAMERAS.find(cam => cam.id === state.activeCamId) || CAMERAS[0];
+  document.getElementById('cam-feed-id').innerText = c.id;
+  document.getElementById('cam-feed-name').innerText = c.name;
+  
+  const hasMotion = Object.keys(animStates).some(n => animStates[n].room === c.room);
+  document.getElementById('cam-motion-alert').style.display = hasMotion ? 'block' : 'none';
+}
+
+// Populate Camera Buttons
+const camGrid = document.getElementById('cam-buttons-grid');
+CAMERAS.forEach(cam => {
+  const btn = document.createElement('button');
+  btn.className = 'fnaf-btn';
+  btn.style.fontSize = '10px';
+  btn.style.padding = '4px 6px';
+  btn.innerText = cam.id;
+  btn.onclick = () => setCamera(cam.id);
+  camGrid.appendChild(btn);
+});
+
+// UI Event Handlers
+document.getElementById('btn-left-door').onclick = toggleLeftDoor;
+document.getElementById('btn-right-door').onclick = toggleRightDoor;
+document.getElementById('btn-left-light').onclick = toggleLeftLight;
+document.getElementById('btn-right-light').onclick = toggleRightLight;
+document.getElementById('btn-open-cams').onclick = toggleCameras;
+document.getElementById('btn-tab-close').onclick = toggleCameras;
+document.getElementById('btn-refuel').onclick = refuelGenerator;
+document.getElementById('btn-cam-light').onclick = () => {
+  state.isCamLightOn = !state.isCamLightOn;
+  document.getElementById('btn-cam-light').innerText = `LIGHT: ${state.isCamLightOn ? 'ON' : 'OFF'}`;
+};
+
+// Night Selection & Start Game
+document.querySelectorAll('.night-select-btn').forEach(btn => {
+  btn.onclick = (e) => {
+    state.night = parseInt(e.target.dataset.night);
+    document.getElementById('selected-night-label').innerText = `NIGHT ${state.night}`;
+  };
+});
+
+document.getElementById('btn-start-game').onclick = () => {
+  audio.init();
+  document.getElementById('menu-screen').style.display = 'none';
+  document.getElementById('hud-overlay').style.display = 'block';
+  state.isPlaying = true;
+  state.isGameOver = false;
+  state.power = 100;
+  state.currentHour = 0;
+  state.hourElapsed = 0;
+  state.posX = 0; state.posZ = -0.5; state.yaw = 0; state.pitch = 0;
+  document.getElementById('hud-night').innerText = `NIGHT ${state.night}`;
+  // Adjust AI
+  animStates.bonnie.ai = 2 + state.night * 2;
+  animStates.chica.ai = 1 + state.night * 2;
+  animStates.foxy.ai = 1 + state.night;
+  animStates.freddy.ai = state.night >= 2 ? state.night * 2 : 0;
+};
+
+function triggerJumpscare(culprit) {
+  if (state.isGameOver) return;
+  state.isGameOver = true;
+  state.isPlaying = false;
+  audio.playJumpscare();
+  if (state.pointerLocked) document.exitPointerLock();
+
+  const jScreen = document.getElementById('jumpscare-screen');
+  const sFace = document.getElementById('scare-face');
+  const sName = document.getElementById('scare-name');
+  const goCard = document.getElementById('gameover-card');
+  const sAnim = document.getElementById('scare-anim');
+
+  jScreen.style.display = 'flex';
+  sAnim.style.display = 'flex';
+  goCard.style.display = 'none';
+
+  sName.innerText = culprit.toUpperCase();
+  sFace.style.background = { freddy: '#5c3818', bonnie: '#3d306b', chica: '#d4a017', foxy: '#9e2a1b' }[culprit];
+
+  setTimeout(() => {
+    sAnim.style.display = 'none';
+    goCard.style.display = 'block';
+    document.getElementById('go-culprit').innerText = culprit.toUpperCase();
+    document.getElementById('go-time').innerText = state.currentHour === 0 ? '12 AM' : `${state.currentHour} AM`;
+  }, 1400);
+}
+
+document.getElementById('btn-restart').onclick = () => {
+  document.getElementById('jumpscare-screen').style.display = 'none';
+  document.getElementById('btn-start-game').click();
+};
+document.getElementById('btn-go-menu').onclick = () => {
+  document.getElementById('jumpscare-screen').style.display = 'none';
+  document.getElementById('hud-overlay').style.display = 'none';
+  document.getElementById('menu-screen').style.display = 'flex';
+};
+document.getElementById('btn-next-night').onclick = () => {
+  document.getElementById('nightwin-screen').style.display = 'none';
+  state.night = Math.min(5, state.night + 1);
+  document.getElementById('btn-start-game').click();
+};
+document.getElementById('btn-win-menu').onclick = () => {
+  document.getElementById('nightwin-screen').style.display = 'none';
+  document.getElementById('hud-overlay').style.display = 'none';
+  document.getElementById('menu-screen').style.display = 'flex';
+};
+
+// Main Game Loop
+let lastTime = performance.now();
+const forwardVec = new THREE.Vector3();
+const sideVec = new THREE.Vector3();
+const moveDir = new THREE.Vector3();
+
+function gameLoop(now) {
+  requestAnimationFrame(gameLoop);
+  const dt = Math.min(0.1, (now - lastTime) * 0.001);
+  lastTime = now;
+
+  if (fanBlades) fanBlades.rotation.z += dt * 25;
+
+  if (!state.isPlaying || state.isGameOver) {
+    renderer.render(scene, camera);
+    return;
+  }
+
+  // Arrow Keys Camera Look
+  const turnSpeed = 2.4;
+  if (state.keys['ArrowLeft']) state.yaw += turnSpeed * dt;
+  if (state.keys['ArrowRight']) state.yaw -= turnSpeed * dt;
+  if (state.keys['ArrowUp']) state.pitch = Math.min(Math.PI / 2.2, state.pitch + turnSpeed * dt);
+  if (state.keys['ArrowDown']) state.pitch = Math.max(-Math.PI / 2.2, state.pitch - turnSpeed * dt);
+
+  // Door Animations
+  leftDoor.position.y += ((state.leftDoorClosed && !state.isBlackout ? 1.5 : 4.4) - leftDoor.position.y) * dt * 10;
+  rightDoor.position.y += ((state.rightDoorClosed && !state.isBlackout ? 1.5 : 4.4) - rightDoor.position.y) * dt * 10;
+  leftLight.intensity = state.leftLightOn && !state.isBlackout ? 4.5 : 0;
+  rightLight.intensity = state.rightLightOn && !state.isBlackout ? 4.5 : 0;
+
+  // Player Movement (WASD + Shift Sprint + Space Jump)
+  if (!state.isCameraOpen) {
+    const isSprint = (state.keys['ShiftLeft'] || state.keys['ShiftRight']) && state.stamina > 5;
+    const speed = isSprint ? 6.5 : 3.2;
+
+    if (isSprint && (state.keys['KeyW'] || state.keys['KeyS'] || state.keys['KeyA'] || state.keys['KeyD'])) {
+      state.stamina = Math.max(0, state.stamina - dt * 25);
+    } else {
+      state.stamina = Math.min(100, state.stamina + dt * 15);
+    }
+
+    forwardVec.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+    sideVec.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+    moveDir.set(0, 0, 0);
+
+    if (state.keys['KeyW']) moveDir.add(forwardVec);
+    if (state.keys['KeyS']) moveDir.sub(forwardVec);
+    if (state.keys['KeyD']) moveDir.add(sideVec);
+    if (state.keys['KeyA']) moveDir.sub(sideVec);
+
+    if (moveDir.lengthSq() > 0) {
+      moveDir.normalize();
+      if (Math.random() < (isSprint ? 0.08 : 0.04)) audio.playFootstep();
+
+      const newX = state.posX + moveDir.x * speed * dt;
+      const newZ = state.posZ + moveDir.z * speed * dt;
+      if (!checkCollision(newX, state.posZ)) state.posX = newX;
+      if (!checkCollision(state.posX, newZ)) state.posZ = newZ;
+    }
+
+    // Jump
+    if (state.keys['Space'] && state.isGrounded) {
+      state.velY = 5.5;
+      state.isGrounded = false;
+    }
+    if (!state.isGrounded) {
+      state.velY -= 18.0 * dt;
+      state.posY += state.velY * dt;
+      if (state.posY <= 1.6) {
+        state.posY = 1.6;
+        state.velY = 0;
+        state.isGrounded = true;
+      }
+    }
+  }
+
+  // Proximity to Generator
+  const pVec = new THREE.Vector3(state.posX, state.posY, state.posZ);
+  state.nearGenerator = pVec.distanceTo(genPos) < 3.2;
+  document.getElementById('generator-prompt').style.display = state.nearGenerator && !state.isCameraOpen ? 'block' : 'none';
+
+  // Camera Positioning
+  if (state.isCameraOpen) {
+    const camDef = CAMERAS.find(c => c.id === state.activeCamId) || CAMERAS[0];
+    camera.position.set(camDef.pos[0], camDef.pos[1], camDef.pos[2]);
+    camera.lookAt(camDef.look[0], camDef.look[1], camDef.look[2]);
+    flashLight.intensity = 0;
+    camNightLight.intensity = state.isCamLightOn ? 5.0 : 0;
+    camNightLight.position.set(camDef.pos[0], camDef.pos[1], camDef.pos[2]);
+  } else {
+    camera.position.set(state.posX, state.posY, state.posZ);
+    camera.rotation.set(0, 0, 0);
+    camera.rotation.y = state.yaw;
+    camera.rotation.x = state.pitch;
+
+    if (state.flashlightOn && state.flashlightBattery > 0) {
+      flashLight.intensity = 3.5;
+      flashLight.position.set(state.posX, state.posY - 0.2, state.posZ);
+      const look = new THREE.Vector3();
+      camera.getWorldDirection(look);
+      flashLight.target.position.copy(camera.position).add(look.multiplyScalar(5));
+      state.flashlightBattery = Math.max(0, state.flashlightBattery - dt * 1.5);
+    } else {
+      flashLight.intensity = 0;
+      state.flashlightBattery = Math.min(100, state.flashlightBattery + dt * 2.0);
+    }
+    camNightLight.intensity = 0;
+  }
+
+  // Power Calculation
+  let usage = 1;
+  if (state.leftDoorClosed) usage++;
+  if (state.rightDoorClosed) usage++;
+  if (state.leftLightOn) usage++;
+  if (state.rightLightOn) usage++;
+  if (state.isCameraOpen) usage++;
+
+  if (!state.isBlackout) {
+    state.power = Math.max(0, state.power - usage * 0.08 * dt);
+    if (state.power <= 0) {
+      state.isBlackout = true;
+      state.leftDoorClosed = false;
+      state.rightDoorClosed = false;
+      state.leftLightOn = false;
+      state.rightLightOn = false;
+    }
+  }
+
+  // Time Progression (12 AM - 6 AM)
+  state.hourElapsed += dt;
+  if (state.hourElapsed >= state.hourDuration) {
+    state.hourElapsed = 0;
+    state.currentHour++;
+    if (state.currentHour >= 6) {
+      // 6 AM Night Win!
+      audio.playWin();
+      state.isPlaying = false;
+      document.getElementById('nightwin-screen').style.display = 'flex';
+      return;
+    }
+  }
+
+  // Animatronics AI Updates
+  Object.keys(animStates).forEach(name => {
+    const a = animStates[name];
+    a.timer -= dt;
+    if (a.timer <= 0) {
+      a.timer = 5 + Math.random() * 5;
+      if (Math.random() * 20 < a.ai) {
+        if (name === 'bonnie') {
+          const path = ['show_stage', 'dining_area', 'west_hall', 'west_corner'];
+          const idx = path.indexOf(a.room);
+          if (idx < path.length - 1) a.room = path[idx + 1];
+          else if (!state.leftDoorClosed) triggerJumpscare('bonnie');
+          else a.room = 'dining_area';
+        } else if (name === 'chica') {
+          const path = ['show_stage', 'dining_area', 'east_hall', 'east_corner'];
+          const idx = path.indexOf(a.room);
+          if (idx < path.length - 1) a.room = path[idx + 1];
+          else if (!state.rightDoorClosed) triggerJumpscare('chica');
+          else a.room = 'dining_area';
+        } else if (name === 'freddy' && state.night >= 2) {
+          const path = ['show_stage', 'dining_area', 'east_hall', 'east_corner'];
+          const idx = path.indexOf(a.room);
+          if (idx < path.length - 1) a.room = path[idx + 1];
+          else if (!state.rightDoorClosed) triggerJumpscare('freddy');
+          else a.room = 'dining_area';
+        }
+        placeAnim(name, a.room);
+      }
+    }
+
+    // Flashlight stun check
+    if (state.flashlightOn && !state.isCameraOpen) {
+      const mesh = animMeshes[name];
+      if (mesh.position.distanceTo(camera.position) < 8) {
+        // Flashlight beam stuns and forces retreat
+        if (a.room === 'west_corner' || a.room === 'east_corner') {
+          a.room = 'dining_area';
+          placeAnim(name, a.room);
+        }
+      }
+    }
+  });
+
+  // Update HUD DOM
+  const timeStr = state.currentHour === 0 ? '12 AM' : `${state.currentHour} AM`;
+  document.getElementById('hud-time').innerText = timeStr;
+  document.getElementById('tab-clock').innerText = `${timeStr}:00`;
+  document.getElementById('hud-hour-bar').style.width = `${(state.hourElapsed / state.hourDuration) * 100}%`;
+  document.getElementById('hud-power-text').innerText = `${Math.round(state.power)}%`;
+  document.getElementById('hud-power-bar').style.width = `${state.power}%`;
+  document.getElementById('hud-stamina-text').innerText = `${Math.round(state.stamina)}%`;
+  document.getElementById('hud-stamina-bar').style.width = `${state.stamina}%`;
+  document.getElementById('hud-flashlight-bar').style.width = `${state.flashlightBattery}%`;
+
+  // Usage dots
+  const dots = document.getElementById('hud-usage-dots').children;
+  for (let i = 0; i < 5; i++) {
+    dots[i].style.background = i < usage ? (i < 2 ? '#10b981' : i < 4 ? '#f59e0b' : '#ef4444') : '#222';
+  }
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>

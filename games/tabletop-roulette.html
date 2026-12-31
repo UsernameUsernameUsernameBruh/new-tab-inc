@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tabletop Roulette</title>
+    <style>
+        :root {
+            --bg-color: #1a1105; --panel-color: #2c1e0f; --text-color: #d4af37;
+            --danger-color: #8b0000; --live-color: #ff3333; --blank-color: #33cc33;
+        }
+        body {
+            background-color: var(--bg-color); color: var(--text-color);
+            font-family: 'Courier New', Courier, monospace; margin: 0; padding: 20px;
+            display: flex; justify-content: center; align-items: center; min-height: 100vh; user-select: none;
+        }
+        #game-container {
+            width: 100%; max-width: 800px; background-color: var(--panel-color);
+            border: 4px solid var(--text-color); padding: 20px; box-shadow: 0 0 20px rgba(0,0,0,0.8); box-sizing: border-box;
+        }
+        header { text-align: center; border-bottom: 2px dashed var(--text-color); padding-bottom: 10px; margin-bottom: 20px; }
+        h1 { margin: 0; font-size: 2rem; text-transform: uppercase; letter-spacing: 2px; }
+        .stats-display { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 1.2rem; font-weight: bold; }
+        .health-bar { color: var(--danger-color); letter-spacing: 3px; }
+        #log-box { height: 120px; background-color: rgba(0,0,0,0.5); border: 1px solid var(--text-color); padding: 10px; overflow-y: auto; margin-bottom: 20px; font-size: 0.9rem; line-height: 1.4; }
+        .log-entry { margin-bottom: 5px; border-left: 3px solid var(--text-color); padding-left: 5px; }
+        .ammo-info { text-align: center; font-size: 1.1rem; margin-bottom: 20px; padding: 10px; background-color: rgba(0,0,0,0.3); border-radius: 5px; }
+        .action-zone { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .panel { border: 1px solid var(--text-color); padding: 15px; background-color: rgba(0,0,0,0.2); }
+        .panel h2 { margin-top: 0; font-size: 1.1rem; text-transform: uppercase; border-bottom: 1px solid var(--text-color); padding-bottom: 5px; }
+        button { background-color: #3d2b15; color: var(--text-color); border: 2px solid var(--text-color); padding: 10px 15px; font-family: inherit; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 10px; transition: all 0.2s; text-transform: uppercase; }
+        button:hover:not(:disabled) { background-color: var(--text-color); color: var(--bg-color); }
+        button:disabled { opacity: 0.3; cursor: not-allowed; }
+        .items-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .item-btn { font-size: 0.8rem; padding: 8px; }
+        .screen { display: none; text-align: center; padding: 40px 20px; }
+        .screen.active { display: block; }
+        .screen h2 { font-size: 2.5rem; margin-bottom: 20px; }
+        .live-bullet { color: var(--live-color); }
+        .blank-bullet { color: var(--blank-color); }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Start Screen -->
+        <div id="start-screen" class="screen active">
+            <h2>TABLETOP ROULETTE</h2>
+            <p>A 12-gauge shotgun. Random live and blank shells.</p>
+            <p>Use your items wisely. Outsmart the Dealer.</p>
+            <button onclick="startGame()">Sign the Waiver (Start)</button>
+        </div>
+
+        <!-- Main Game Interface -->
+        <div id="game-interface" class="screen">
+            <header><h1>Tabletop Roulette</h1></header>
+            <div class="stats-display">
+                <div>YOU: <span id="player-hp" class="health-bar"></span></div>
+                <div>DEALER: <span id="dealer-hp" class="health-bar"></span></div>
+            </div>
+            <div id="ammo-count" class="ammo-info">Loading shells...</div>
+            <div id="log-box"></div>
+            <div class="action-zone">
+                <div class="panel">
+                    <h2>Target</h2>
+                    <button id="shoot-dealer-btn" onclick="playerAction('dealer')">Shoot Dealer</button>
+                    <button id="shoot-self-btn" onclick="playerAction('self')">Shoot Yourself</button>
+                </div>
+                <div class="panel">
+                    <h2>Your Items</h2>
+                    <div id="inventory" class="items-grid"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="screen">
+            <h2 id="game-over-title">YOU DIED</h2>
+            <p id="game-over-msg"></p>
+            <button onclick="resetToMenu()">Return to Main Menu</button>
+        </div>
+    </div>
+
+    <script>
+        let gameState = { playerHP: 4, dealerHP: 4, maxHP: 4, shotgun: [], playerItems: [], dealerItems: [], isDoubleDamage: false, isPlayerTurn: true };
+        const ITEM_TYPES = [
+            { id: 'magnifier', name: 'Magnifier' }, { id: 'handcuffs', name: 'Handcuffs' },
+            { id: 'saw', name: 'Hand Saw' }, { id: 'beer', name: 'Beer' }, { id: 'cigarette', name: 'Cigarette' }
+        ];
+        let dealerIsHandcuffed = false, playerIsHandcuffed = false;
+
+        function logMessage(text) {
+            const logBox = document.getElementById('log-box');
+            const entry = document.createElement('div'); entry.className = 'log-entry'; entry.innerHTML = text;
+            logBox.appendChild(entry); logBox.scrollTop = logBox.scrollHeight;
+        }
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+        function startGame() {
+            gameState.playerHP = 4; gameState.dealerHP = 4; document.getElementById('log-box').innerHTML = '';
+            showScreen('game-interface'); startNewLoad();
+        }
+        function startNewLoad() {
+            gameState.isDoubleDamage = false;
+            const total = Math.floor(Math.random() * 4) + 3;
+            const live = Math.floor(Math.random() * (total - 2)) + 1;
+            const blank = total - live;
+            let shells = [];
+            for(let i=0; i<live; i++) shells.push('L');
+            for(let i=0; i<blank; i++) shells.push('B');
+            for (let i = shells.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1)); [shells[i], shells[j]] = [shells[j], shells[i]];
+            }
+            gameState.shotgun = shells;
+            distributeItems(gameState.playerItems); distributeItems(gameState.dealerItems);
+            logMessage(`--- <strong>New Load</strong>: <span class="live-bullet">${live} Live</span>, <span class="blank-bullet">${blank} Blank</span> ---`);
+            updateUI();
+            if (!gameState.isPlayerTurn) setTimeout(dealerTurn, 1200);
+        }
+        function distributeItems(inv) {
+            const add = Math.floor(Math.random() * 2) + 1;
+            for (let i = 0; i < add; i++) { if (inv.length < 4) inv.push(ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)].id); }
+        }
+        function updateUI() {
+            document.getElementById('player-hp').textContent = '⚡'.repeat(gameState.playerHP);
+            document.getElementById('dealer-hp').textContent = '⚡'.repeat(gameState.dealerHP);
+            const live = gameState.shotgun.filter(s => s === 'L').length;
+            const blank = gameState.shotgun.filter(s => s === 'B').length;
+            document.getElementById('ammo-count').innerHTML = `Chamber: <span class="live-bullet">${live} Live</span> | <span class="blank-bullet">${blank} Blank</span>`;
+            const invContainer = document.getElementById('inventory'); invContainer.innerHTML = '';
+            gameState.playerItems.forEach((id, idx) => {
+                const item = ITEM_TYPES.find(i => i.id === id);
+                const btn = document.createElement('button'); btn.className = 'item-btn'; btn.textContent = item.name; btn.disabled = !gameState.isPlayerTurn;
+                btn.onclick = () => useItem(idx, 'player'); invContainer.appendChild(btn);
+            });
+            document.getElementById('shoot-dealer-btn').disabled = !gameState.isPlayerTurn;
+            document.getElementById('shoot-self-btn').disabled = !gameState.isPlayerTurn;
+        }
+        function playerAction(target) { if (!gameState.isPlayerTurn) return; logMessage(`You aim at ${target === 'self' ? 'YOURSELF' : 'THE DEALER'}.`); fireShot(target); }
+        function fireShot(target) {
+            const shell = gameState.shotgun.shift(); const dmg = gameState.isDoubleDamage ? 2 : 1; gameState.isDoubleDamage = false;
+            let isLive = (shell === 'L'); logMessage(`Trigger pulled... It's a <strong>${isLive ? 'LIVE ROUND' : 'BLANK'}</strong>!`);
+            if (isLive) {
+                if (target === 'player') { gameState.playerHP -= dmg; logMessage(`You take ${dmg} damage.`); }
+                else { gameState.dealerHP -= dmg; logMessage(`Dealer takes ${dmg} damage.`); }
+            } else { logMessage(`Click. Nothing happens.`); }
+            if (gameState.playerHP <= 0 || gameState.dealerHP <= 0) { endGame(); return; }
+            if (gameState.shotgun.length === 0) { logMessage("Chamber empty. Reloading..."); setTimeout(startNewLoad, 1500); return; }
+            determineNextTurn(target, isLive);
+        }
+        function determineNextTurn(target, isLive) {
+            if (gameState.isPlayerTurn) {
+                if (target === 'self' && !isLive) { logMessage("Blank self-shot! Your turn continues."); updateUI(); }
+                else {
+                    gameState.isPlayerTurn = false;
+                    if (dealerIsHandcuffed) { logMessage("Dealer is cuffed! Your turn continues."); dealerIsHandcuffed = false; gameState.isPlayerTurn = true; updateUI(); }
+                    else { updateUI(); setTimeout(dealerTurn, 1500); }
+                }
+            } else {
+                if (target === 'self' && !isLive) { logMessage("Dealer shot themselves with a blank. Dealer keeps turn."); setTimeout(dealerTurn, 1500); }
+                else {
+                    gameState.isPlayerTurn = true;
+                    if (playerIsHandcuffed) { logMessage("You are cuffed! Turn skipped."); playerIsHandcuffed = false; gameState.isPlayerTurn = false; setTimeout(dealerTurn, 1500); }
+                    else { updateUI(); }
+                }
+            }
+        }
+        function useItem(idx, user) {
+            const isPlayer = (user === 'player'); const inv = isPlayer ? gameState.playerItems : gameState.dealerItems; const id = inv[idx];
+            logMessage(`[ITEM] ${isPlayer ? 'You' : 'Dealer'} used <strong>${ITEM_TYPES.find(i=>i.id===id).name}</strong>.`);
+            switch(id) {
+                case 'magnifier': if (isPlayer) logMessage(`[Magnifier] Current shell is ${gameState.shotgun[0] === 'L' ? 'LIVE' : 'BLANK'}.`); break;
+                case 'handcuffs': if (isPlayer) dealerIsHandcuffed = true; else playerIsHandcuffed = true; break;
+                case 'saw': gameState.isDoubleDamage = true; logMessage("Barrel sawed off. Double damage next shot."); break;
+                case 'beer': const ej = gameState.shotgun.shift(); logMessage(`[Beer] Ejected a ${ej === 'L' ? 'LIVE' : 'BLANK'} shell.`); break;
+                case 'cigarette': if (isPlayer) gameState.playerHP = Math.min(gameState.maxHP, gameState.playerHP + 1); else gameState.dealerHP = Math.min(gameState.maxHP, gameState.dealerHP + 1); break;
+            }
+            inv.splice(idx, 1); updateUI();
+            if (gameState.shotgun.length === 0) setTimeout(startNewLoad, 1200);
+        }
+        function dealerTurn() {
+            if (gameState.playerHP <= 0 || gameState.dealerHP <= 0) return;
+            const live = gameState.shotgun.filter(s => s === 'L').length; const total = gameState.shotgun.length;
+            if (gameState.dealerHP < gameState.maxHP && gameState.dealerItems.includes('cigarette')) { useItem(gameState.dealerItems.indexOf('cigarette'), 'dealer'); setTimeout(dealerTurn, 1200); return; }
+            if (live === total && gameState.dealerItems.includes('saw') && !gameState.isDoubleDamage) { useItem(gameState.dealerItems.indexOf('saw'), 'dealer'); setTimeout(dealerTurn, 1200); return; }
+            logMessage("Dealer evaluates options...");
+            let targetSelf = (live / total < 0.4); if (live === 0) targetSelf = true; if (live === total) targetSelf = false;
+            setTimeout(() => { if (targetSelf) { logMessage("Dealer aims at THEMSELVES."); fireShot('self'); } else { logMessage("Dealer aims at YOU."); fireShot('player'); } }, 1000);
+        }
+        function endGame() {
+            if (gameState.playerHP <= 0) { document.getElementById('game-over-title').textContent = "YOU DIED"; document.getElementById('game-over-msg').textContent = "The Dealer wins."; }
+            else { document.getElementById('game-over-title').textContent = "VICTORY"; document.getElementById('game-over-msg').textContent = "You survived the table."; }
+            showScreen('game-over-screen');
+        }
+        function resetToMenu() { showScreen('start-screen'); }
+    </script>
+</body>
+</html>

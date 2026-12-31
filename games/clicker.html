@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Reaction Time Tester</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: Arial;
+      background: #333;
+      color: white;
+      user-select: none;
+      cursor: pointer;
+    }
+    #leaderboard {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: rgba(0,0,0,0.4);
+      padding: 10px 15px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="leaderboard">Loading leaderboard…</div>
+<div id="screen">Click to start</div>
+
+<script>
+let startTime = 0;
+let waiting = false;
+
+function updateLeaderboard() {
+  let scores = JSON.parse(localStorage.getItem("rt_scores") || "[]");
+  let text = "<b>Top 5 Fastest:</b><br>";
+  scores.forEach((s, i) => text += `${i+1}. ${s} ms<br>`);
+  document.getElementById("leaderboard").innerHTML = text;
+}
+
+function saveScore(ms) {
+  let scores = JSON.parse(localStorage.getItem("rt_scores") || "[]");
+  scores.push(ms);
+  scores.sort((a,b) => a - b);
+  scores = scores.slice(0, 5);
+  localStorage.setItem("rt_scores", JSON.stringify(scores));
+  updateLeaderboard();
+}
+
+function randomDelay() {
+  return 1000 + Math.random() * 3000;
+}
+
+document.body.onclick = () => {
+  const screen = document.getElementById("screen");
+
+  if (!waiting) {
+    waiting = true;
+    screen.innerText = "Wait for green…";
+    screen.style.background = "#aa0000";
+
+    setTimeout(() => {
+      startTime = performance.now();
+      screen.innerText = "CLICK!";
+      screen.style.background = "#00aa00";
+      waiting = "ready";
+    }, randomDelay());
+  }
+
+  else if (waiting === "ready") {
+    let rt = Math.round(performance.now() - startTime);
+    screen.innerText = `Your time: ${rt} ms\nClick to try again`;
+    screen.style.background = "#333";
+    waiting = false;
+    saveScore(rt);
+  }
+};
+
+updateLeaderboard();
+</script>
+
+</body>
+</html>

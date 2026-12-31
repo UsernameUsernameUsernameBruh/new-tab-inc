@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Madden Arcade '27 - Next-Gen 3D Football</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            background-color: #030712;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: manipulation;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .glass-hud {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.85));
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+        .arcade-btn {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border: 2px solid #60a5fa;
+            box-shadow: 0 0 20px rgba(37, 99, 235, 0.6), inset 0 1px 0 rgba(255,255,255,0.4);
+            transition: all 0.15s ease;
+        }
+        .arcade-btn:active {
+            transform: scale(0.94);
+        }
+        .arcade-btn-red {
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            border: 2px solid #f87171;
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.6), inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        .arcade-btn-green {
+            background: linear-gradient(135deg, #059669, #047857);
+            border: 2px solid #34d399;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.6), inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        .arcade-btn-amber {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            border: 2px solid #fbbf24;
+            box-shadow: 0 0 20px rgba(217, 119, 6, 0.6), inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        .arcade-btn-purple {
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            border: 2px solid #a78bfa;
+            box-shadow: 0 0 20px rgba(124, 58, 237, 0.6), inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        .receiver-badge {
+            transform: translate(-50%, -100%);
+            animation: bounceBadge 0.6s infinite alternate cubic-bezier(0.45, 0.05, 0.55, 0.95);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        @keyframes bounceBadge {
+            0% { transform: translate(-50%, -100%) scale(1); }
+            100% { transform: translate(-50%, -125%) scale(1.1); }
+        }
+        .sub-pulse {
+            animation: pulseGlow 1.8s infinite ease-in-out;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 15px rgba(239, 68, 68, 0.5); }
+            50% { transform: scale(1.08); box-shadow: 0 0 30px rgba(239, 68, 68, 0.9); }
+        }
+        .td-popup {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .first-down-popup {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.3) rotate(-6deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .juke-popup {
+            animation: jukePop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes jukePop {
+            0% { transform: translate(-50%, -50%) scale(0.2) rotate(-12deg); opacity: 0; }
+            50% { transform: translate(-50%, -70%) scale(1.2) rotate(4deg); opacity: 1; }
+            100% { transform: translate(-50%, -100%) scale(1) rotate(0deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="text-white select-none">
+
+    <div id="game-container" class="relative w-full h-full">
+        <!-- 3D Canvas -->
+        <canvas id="three-canvas"></canvas>
+
+        <!-- Dynamic Receiver Target Indicators Overlay -->
+        <div id="receiver-overlay" class="absolute inset-0 z-10 pointer-events-none"></div>
+
+        <!-- LIKE & SUBSCRIBE CHANNEL WIDGET -->
+        <div id="like-sub-widget" class="absolute top-4 right-4 z-30 glass-hud px-4 py-2.5 rounded-2xl flex items-center gap-3 shadow-2xl border border-red-500/40">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-play-circle text-red-500 text-xl animate-pulse"></i>
+                <div class="text-left">
+                    <div class="text-[10px] font-black uppercase text-slate-400 tracking-wider">MADDEN ARCADE '27</div>
+                    <div class="text-xs font-bold text-slate-100"><span id="sub-count">128.4K</span> Subs</div>
+                </div>
+            </div>
+            <button onclick="triggerLikeAction()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-thumbs-up"></i> <span id="like-btn-text">Like</span>
+            </button>
+            <button onclick="triggerSubscribeAction()" class="bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded-xl font-black text-xs uppercase tracking-wider sub-pulse flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-bell"></i> <span id="sub-btn-text">SUBSCRIBE</span>
+            </button>
+        </div>
+
+        <!-- TOP SCOREBOARD HUD -->
+        <div id="hud" class="absolute top-4 left-1/2 -translate-x-1/2 glass-hud px-8 py-3 rounded-2xl flex items-center gap-6 shadow-2xl z-20 border-b-2 border-amber-400 hidden">
+            <div class="text-center">
+                <div id="hud-possession" class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-blue-600 text-white tracking-wider mb-1">OFFENSE</div>
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Score</div>
+                <div class="text-2xl font-black text-amber-400"><span id="score-user">0</span> - <span id="score-cpu">0</span></div>
+            </div>
+            <div class="h-10 w-px bg-slate-700/80"></div>
+            <div class="text-center">
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Down & Dist</div>
+                <div id="hud-down-dist" class="text-xl font-extrabold text-amber-300">1st & 10</div>
+                <div id="hud-to-gain" class="text-[10px] font-extrabold text-amber-400/90 tracking-wide">10 YDS NEEDED</div>
+            </div>
+            <div class="h-10 w-px bg-slate-700/80"></div>
+            <div class="text-center">
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Yardline</div>
+                <div id="hud-ball-pos" class="text-xl font-bold text-blue-400">OWN 20</div>
+            </div>
+            <div class="h-10 w-px bg-slate-700/80"></div>
+            <div class="text-center">
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Cap Space</div>
+                <div class="text-lg font-black text-emerald-400">$<span id="user-coins">2,500</span></div>
+            </div>
+            <div class="h-10 w-px bg-slate-700/80"></div>
+            <button onclick="openFreeAgentMarket()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs uppercase tracking-wider transition transform active:scale-95 shadow-md">
+                <i class="fa-solid fa-user-plus mr-1"></i> FREE AGENTS
+            </button>
+        </div>
+
+        <!-- ANNOUNCER BOX -->
+        <div id="announcer-box" class="absolute bottom-24 left-1/2 -translate-x-1/2 glass-hud px-6 py-2 rounded-2xl border border-blue-400/40 text-center font-mono text-xs font-bold text-amber-300 shadow-2xl z-20 hidden">
+            <span class="text-red-400 mr-2">[ANNOUNCER]</span> <span id="announcer-text">Welcome to Madden Arcade '27 Next-Gen!</span>
+        </div>
+
+        <!-- FIELD GOAL / EXTRA POINT KICKING HUD -->
+        <div id="kicking-hud" class="absolute bottom-28 left-1/2 -translate-x-1/2 glass-hud p-5 rounded-2xl border-2 border-yellow-400 shadow-2xl z-30 hidden flex flex-col items-center gap-3 w-80">
+            <div class="text-xs font-black uppercase text-amber-400 tracking-wider">EXTRA POINT KICK</div>
+            
+            <!-- Aim Gauge -->
+            <div class="w-full bg-slate-950 h-6 rounded-full relative overflow-hidden border border-slate-700">
+                <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-8 bg-emerald-500/50 border-x border-emerald-400"></div>
+                <div id="kick-aim-needle" class="absolute top-0 bottom-0 w-2 bg-amber-400 shadow-lg" style="left: 50%;"></div>
+            </div>
+
+            <!-- Power Bar -->
+            <div class="w-full bg-slate-950 h-4 rounded-full relative overflow-hidden border border-slate-700">
+                <div id="kick-power-bar" class="h-full bg-gradient-to-r from-blue-500 via-amber-400 to-red-500 w-0"></div>
+            </div>
+
+            <button id="btn-kick-action" onclick="registerKickInput()" class="arcade-btn-purple w-full py-3 rounded-xl font-black text-xs uppercase tracking-wider">
+                <i class="fa-solid fa-football mr-1"></i> SET AIM (SPACE / TAP)
+            </button>
+        </div>
+
+        <!-- GAME MODE SELECT MODAL -->
+        <div id="mode-modal" class="absolute inset-0 glass-panel bg-slate-950/95 z-50 flex flex-col items-center justify-center p-6 text-center">
+            <div class="max-w-2xl w-full">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 bg-amber-500/20 text-amber-400 border border-amber-500/40 rounded-full text-xs font-black uppercase tracking-widest mb-4 animate-bounce">
+                    <i class="fa-solid fa-football"></i> NEXT-GEN 3D ARCADE FOOTBALL
+                </div>
+                <h1 class="text-5xl font-black italic tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-amber-300 to-red-500 mb-2">MADDEN ARCADE '27</h1>
+                <p class="text-slate-400 text-sm mb-8">Snap, Pass to WRs, Scramble, Bull Rush, Hit Stick, and Draft Star Prospects!</p>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div onclick="selectGameMode('VS_CPU')" class="glass-panel p-5 rounded-2xl border-2 border-blue-500/40 hover:border-blue-400 hover:scale-105 transition cursor-pointer group shadow-lg">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-600/30 text-blue-400 flex items-center justify-center text-xl mb-3 mx-auto group-hover:bg-blue-600 group-hover:text-white transition">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <h3 class="font-black text-lg text-white">VS SMART AI</h3>
+                        <p class="text-xs text-slate-400 mt-1">Adaptive defense, INT jumping, edge rushers.</p>
+                    </div>
+
+                    <div onclick="selectGameMode('LOCAL_2P')" class="glass-panel p-5 rounded-2xl border-2 border-emerald-500/40 hover:border-emerald-400 hover:scale-105 transition cursor-pointer group shadow-lg">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-600/30 text-emerald-400 flex items-center justify-center text-xl mb-3 mx-auto group-hover:bg-emerald-600 group-hover:text-white transition">
+                            <i class="fa-solid fa-gamepad"></i>
+                        </div>
+                        <h3 class="font-black text-lg text-white">2P LOCAL</h3>
+                        <p class="text-xs text-slate-400 mt-1">Shared screen head-to-head match.</p>
+                    </div>
+
+                    <div onclick="toggleOnlineDrawer()" class="glass-panel p-5 rounded-2xl border-2 border-red-500/40 hover:border-red-400 hover:scale-105 transition cursor-pointer group shadow-lg">
+                        <div class="w-12 h-12 rounded-2xl bg-red-600/30 text-red-400 flex items-center justify-center text-xl mb-3 mx-auto group-hover:bg-red-600 group-hover:text-white transition">
+                            <i class="fa-solid fa-wifi"></i>
+                        </div>
+                        <h3 class="font-black text-lg text-white">ONLINE ROOM</h3>
+                        <p class="text-xs text-slate-400 mt-1">Join or create online match code.</p>
+                    </div>
+                </div>
+
+                <div id="online-room-drawer" class="hidden glass-panel p-4 rounded-2xl border border-red-500/50 mb-6 flex-col gap-3">
+                    <div class="text-xs font-bold text-red-400 uppercase tracking-wider">Peer-to-Peer Room Lobby</div>
+                    <div class="flex gap-2">
+                        <input id="room-code-input" type="text" placeholder="ROOM CODE (e.g. BOWL27)" class="flex-1 bg-slate-900 border border-slate-700 px-4 py-2.5 rounded-xl text-xs font-mono font-bold text-amber-400 focus:outline-none uppercase">
+                        <button onclick="connectToRoom()" class="bg-red-600 hover:bg-red-500 px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-lg">JOIN MATCH</button>
+                    </div>
+                </div>
+
+                <div class="flex justify-center items-center gap-4">
+                    <span class="text-xs font-bold text-slate-400">AI DIFFICULTY:</span>
+                    <select id="ai-difficulty" class="bg-slate-900 border border-slate-700 text-amber-400 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none cursor-pointer">
+                        <option value="ROOKIE">Rookie (Easy Pass Defense)</option>
+                        <option value="ALL_PRO" selected>All-Pro (Balanced Smart AI)</option>
+                        <option value="HALL_OF_FAME">Madden Hall of Fame (Aggressive INTs)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- PRE-GAME STAR DRAFT MODAL -->
+        <div id="draft-modal" class="absolute inset-0 glass-panel bg-slate-950/95 z-40 flex flex-col items-center justify-center p-6 text-center hidden">
+            <div class="max-w-3xl w-full">
+                <div class="text-xs font-black uppercase text-amber-400 tracking-widest mb-1">PRE-GAME FRANCHISE DRAFT</div>
+                <h2 class="text-3xl font-black text-white mb-1">ROUND <span id="draft-round-num">1</span> OF 3</h2>
+                <p id="draft-round-title" class="text-xs text-slate-400 mb-6">Select your franchise cornerstone player!</p>
+
+                <div id="draft-cards-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"></div>
+            </div>
+        </div>
+
+        <!-- PLAYBOOK & CUSTOM ROUTE CREATOR MODAL -->
+        <div id="playbook-modal" class="absolute inset-0 glass-panel bg-slate-950/95 z-30 flex flex-col items-center justify-center p-6 hidden overflow-y-auto">
+            <div class="max-w-5xl w-full my-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h2 class="text-3xl font-black text-white italic tracking-tight">PRO PLAYBOOK SCHEMES</h2>
+                        <p class="text-xs text-slate-400">Select from 12 pro formation concepts or design a custom route setup!</p>
+                    </div>
+                    <button onclick="openCustomRouteEditor()" class="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-xl flex items-center gap-2">
+                        <i class="fa-solid fa-pen-ruler"></i> ROUTE BUILDER
+                    </button>
+                </div>
+
+                <!-- Expanded Playbook Category Tabs / Play Grid -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                    <!-- Passing Plays -->
+                    <div onclick="selectPlay('FOUR_VERTICALS')" class="glass-panel p-3.5 rounded-2xl border-2 border-blue-500/30 hover:border-blue-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-blue-400 mb-1 tracking-wider uppercase">DEEP PASS</div>
+                        <h3 class="font-black text-sm text-white">4 VERTICALS FLY</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Deep fly streaks downfield.</p>
+                    </div>
+
+                    <div onclick="selectPlay('PA_BOOTLEG')" class="glass-panel p-3.5 rounded-2xl border-2 border-blue-500/30 hover:border-blue-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-blue-400 mb-1 tracking-wider uppercase">PLAY ACTION</div>
+                        <h3 class="font-black text-sm text-white">PA BOOTLEG CROSS</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Fake run, roll QB out with deep crossers.</p>
+                    </div>
+
+                    <div onclick="selectPlay('MESH_CROSS')" class="glass-panel p-3.5 rounded-2xl border-2 border-blue-500/30 hover:border-blue-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-blue-400 mb-1 tracking-wider uppercase">QUICK PASS</div>
+                        <h3 class="font-black text-sm text-white">UNDER MESH CROSS</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Shallow drag routes under coverage.</p>
+                    </div>
+
+                    <div onclick="selectPlay('SCREEN_PASS')" class="glass-panel p-3.5 rounded-2xl border-2 border-blue-500/30 hover:border-blue-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-blue-400 mb-1 tracking-wider uppercase">SCREEN</div>
+                        <h3 class="font-black text-sm text-white">HB BUBBLE SCREEN</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Quick flat dump pass with O-Line lead blockers.</p>
+                    </div>
+
+                    <div onclick="selectPlay('POST_CORNER')" class="glass-panel p-3.5 rounded-2xl border-2 border-purple-500/30 hover:border-purple-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-purple-400 mb-1 tracking-wider uppercase">SHOTGUN</div>
+                        <h3 class="font-black text-sm text-white">POST / CORNER DUAL</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">High-low route combination down sideline.</p>
+                    </div>
+
+                    <div onclick="selectPlay('HAIL_MARY')" class="glass-panel p-3.5 rounded-2xl border-2 border-red-500/30 hover:border-red-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-red-400 mb-1 tracking-wider uppercase">END ZONE</div>
+                        <h3 class="font-black text-sm text-white">HAIL MARY ALL-OUT</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">All WRs sprint directly into endzone.</p>
+                    </div>
+
+                    <!-- Running Plays -->
+                    <div onclick="selectPlay('HB_STRETCH')" class="glass-panel p-3.5 rounded-2xl border-2 border-emerald-500/30 hover:border-emerald-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-emerald-400 mb-1 tracking-wider uppercase">OUTSIDE RUN</div>
+                        <h3 class="font-black text-sm text-white">HB SWEEP STRETCH</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Speed sweep out to the open sideline.</p>
+                    </div>
+
+                    <div onclick="selectPlay('INSIDE_ZONE')" class="glass-panel p-3.5 rounded-2xl border-2 border-emerald-500/30 hover:border-emerald-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-emerald-400 mb-1 tracking-wider uppercase">POWER RUN</div>
+                        <h3 class="font-black text-sm text-white">INSIDE ZONE READ</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Power push straight through middle gap.</p>
+                    </div>
+
+                    <div onclick="selectPlay('COUNTER_TRAP')" class="glass-panel p-3.5 rounded-2xl border-2 border-emerald-500/30 hover:border-emerald-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-emerald-400 mb-1 tracking-wider uppercase">TRICK RUN</div>
+                        <h3 class="font-black text-sm text-white">COUNTER TRAP RUN</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Misdirection run cutting back opposite.</p>
+                    </div>
+
+                    <div onclick="selectPlay('REVERSE_SWEEP')" class="glass-panel p-3.5 rounded-2xl border-2 border-emerald-500/30 hover:border-emerald-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-emerald-400 mb-1 tracking-wider uppercase">GADGET</div>
+                        <h3 class="font-black text-sm text-white">WR REVERSE SWEEP</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">WR motion pitch back around edge.</p>
+                    </div>
+
+                    <div onclick="selectPlay('QB_OPTION_RUN')" class="glass-panel p-3.5 rounded-2xl border-2 border-amber-500/30 hover:border-amber-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-amber-400 mb-1 tracking-wider uppercase">QB RUN</div>
+                        <h3 class="font-black text-sm text-white">QB DRAW & SCRAMBLE</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">O-Line clears middle gap for QB rush.</p>
+                    </div>
+
+                    <div onclick="selectPlay('SLANT_CROSS')" class="glass-panel p-3.5 rounded-2xl border-2 border-blue-500/30 hover:border-blue-400 cursor-pointer transition transform hover:scale-105">
+                        <div class="text-[10px] font-black text-blue-400 mb-1 tracking-wider uppercase">QUICK PASS</div>
+                        <h3 class="font-black text-sm text-white">SLANT & OUT CROSS</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Fast release slants to beat blitzes.</p>
+                    </div>
+                </div>
+
+                <div id="custom-builder-panel" class="hidden glass-panel p-4 rounded-2xl border border-purple-500/50 mb-4 flex-col gap-3">
+                    <div class="flex justify-between items-center">
+                        <div class="text-xs font-black text-purple-400 uppercase tracking-wider">Visual Route Designer</div>
+                        <div class="text-[11px] text-slate-400">Click route type for WR1 & WR2</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-bold text-slate-300">WR1 Route (Left)</label>
+                            <select id="wr1-route-select" class="w-full bg-slate-900 border border-slate-700 text-xs text-white p-2 rounded-xl mt-1">
+                                <option value="FLY">Deep Fly (Vertical)</option>
+                                <option value="SLANT">Quick Slant (Inside)</option>
+                                <option value="OUT">Out Route (Sideline)</option>
+                                <option value="CURL">Curl & Hook</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-300">WR2 Route (Right)</label>
+                            <select id="wr2-route-select" class="w-full bg-slate-900 border border-slate-700 text-xs text-white p-2 rounded-xl mt-1">
+                                <option value="SLANT">Quick Slant (Inside)</option>
+                                <option value="FLY">Deep Fly (Vertical)</option>
+                                <option value="POST">Post Route (Deep Center)</option>
+                                <option value="OUT">Out Route (Sideline)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="saveAndRunCustomPlay()" class="w-full py-3 bg-purple-600 hover:bg-purple-500 font-black text-xs uppercase tracking-wider rounded-xl shadow-lg mt-2">
+                        SAVE & EXECUTE CUSTOM PLAY
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FREE AGENT MARKET MODAL -->
+        <div id="free-agent-modal" class="absolute inset-0 glass-panel bg-slate-950/95 z-30 flex flex-col items-center justify-center p-6 hidden">
+            <div class="max-w-2xl w-full">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h2 class="text-2xl font-black text-white">FREE AGENT MARKET</h2>
+                        <p class="text-xs text-slate-400">Spend Cap Space to upgrade player attributes!</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] text-slate-400">CAP SPACE</div>
+                        <div class="text-lg font-black text-emerald-400">$<span id="market-coins">2,500</span></div>
+                    </div>
+                </div>
+
+                <div class="space-y-3 mb-6">
+                    <div class="glass-panel p-4 rounded-2xl flex items-center justify-between border border-slate-800">
+                        <div>
+                            <div class="font-bold text-sm text-white">All-Pro Offensive Line Protection</div>
+                            <div class="text-xs text-slate-400">+1.5 Seconds Pocket Protection Clock</div>
+                        </div>
+                        <button onclick="buyFreeAgent('OLINE', 1000)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs uppercase">
+                            SIGN ($1,000)
+                        </button>
+                    </div>
+
+                    <div class="glass-panel p-4 rounded-2xl flex items-center justify-between border border-slate-800">
+                        <div>
+                            <div class="font-bold text-sm text-white">Superstar Scramble QB Speed</div>
+                            <div class="text-xs text-slate-400">+25% QB Scramble Acceleration</div>
+                        </div>
+                        <button onclick="buyFreeAgent('QBSPEED', 1500)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs uppercase">
+                            SIGN ($1,500)
+                        </button>
+                    </div>
+
+                    <div class="glass-panel p-4 rounded-2xl flex items-center justify-between border border-slate-800">
+                        <div>
+                            <div class="font-bold text-sm text-white">Monster Edge Rusher Sack Power</div>
+                            <div class="text-xs text-slate-400">+30% Pass Rush Speed on Defense</div>
+                        </div>
+                        <button onclick="buyFreeAgent('EDGERUSH', 1200)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs uppercase">
+                            SIGN ($1,200)
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="closeFreeAgentMarket()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 font-bold text-xs uppercase rounded-xl">
+                    RETURN TO GAME
+                </button>
+            </div>
+        </div>
+
+        <!-- TOUCHDOWN CELEBRATION OVERLAY -->
+        <div id="td-overlay" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center z-40 hidden">
+            <div class="td-popup glass-hud bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 px-10 py-6 rounded-3xl border-4 border-yellow-200 text-center shadow-2xl">
+                <h2 id="td-title" class="text-6xl font-black italic uppercase tracking-tight">TOUCHDOWN!</h2>
+                <p id="td-subtitle" class="text-lg font-bold text-slate-900 mt-1 uppercase">Spectacular Play!</p>
+                
+                <div class="mt-4 pt-3 border-t border-slate-900/20 flex items-center justify-center gap-3 pointer-events-auto">
+                    <span class="text-xs font-black uppercase text-slate-900">ENJOYING THE GAME?</span>
+                    <button onclick="triggerLikeAction()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-black uppercase shadow-lg">
+                        <i class="fa-solid fa-thumbs-up"></i> LIKE
+                    </button>
+                    <button onclick="triggerSubscribeAction()" class="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-xl text-xs font-black uppercase shadow-lg">
+                        <i class="fa-solid fa-bell"></i> SUBSCRIBE
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FIRST DOWN CELEBRATION MODAL -->
+        <div id="firstdown-overlay" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center z-40 hidden">
+            <div class="first-down-popup glass-hud bg-gradient-to-r from-blue-600 via-amber-400 to-blue-600 text-white p-6 rounded-3xl border-4 border-amber-300 text-center shadow-2xl w-full max-w-lg">
+                <div class="inline-flex items-center gap-2 px-3 py-1 bg-amber-400 text-slate-950 rounded-full font-black text-xs uppercase tracking-widest mb-2 animate-bounce">
+                    <i class="fa-solid fa-arrow-right"></i> DRIVE EXTENDED!
+                </div>
+                <h2 class="text-5xl font-black italic uppercase tracking-tight text-white drop-shadow-md">FIRST DOWN! 🎉</h2>
+                <p id="fd-subtitle" class="text-sm font-bold text-slate-950 bg-amber-300/90 py-1 px-4 rounded-xl mt-2 inline-block">GAINED 12 YARDS</p>
+
+                <div class="mt-5 pointer-events-auto">
+                    <div class="text-xs font-black uppercase text-slate-200 mb-2 tracking-wider">SELECT CELEBRATION DANCE:</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="performCelebration('GRIDDY')" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-person-running"></i> GRIDDY DANCE
+                        </button>
+                        <button onclick="performCelebration('SPIKE')" class="bg-red-600 hover:bg-red-500 text-white font-black py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-hand-fist"></i> FLEX & SPIKE
+                        </button>
+                        <button onclick="performCelebration('POINT')" class="bg-blue-600 hover:bg-blue-500 text-white font-black py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-hand-point-right"></i> POINT FIRST DOWN
+                        </button>
+                        <button onclick="performCelebration('SPIN')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 px-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-rotate-right"></i> VICTORY SPIN
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONVERSION CHOICE MODAL -->
+        <div id="conversion-modal" class="absolute inset-0 glass-panel bg-slate-950/95 z-40 flex flex-col items-center justify-center p-6 text-center hidden">
+            <div class="max-w-xl w-full">
+                <h2 class="text-4xl font-black italic uppercase tracking-tight text-white mb-6">POST-TOUCHDOWN</h2>
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="handleConversionChoice('1PT')" class="bg-blue-600 hover:bg-blue-500 text-white font-black py-6 rounded-2xl text-xl uppercase tracking-wider shadow-lg">
+                        1-POINT KICK<br><span class="text-xs font-normal text-blue-200">From 15 Yd Line</span>
+                    </button>
+                    <button onclick="handleConversionChoice('2PT')" class="bg-red-600 hover:bg-red-500 text-white font-black py-6 rounded-2xl text-xl uppercase tracking-wider shadow-lg">
+                        2-POINT PLAY<br><span class="text-xs font-normal text-red-200">Snap from 2 Yd Line</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ON-SCREEN CONTROL BUTTONS -->
+        <div id="action-controls" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-wrap justify-center gap-2 hidden max-w-full px-4">
+            <!-- Offense Snap -->
+            <button id="btn-snap" onclick="snapBall()" class="arcade-btn px-6 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider">
+                <i class="fa-solid fa-bolt mr-1"></i> SNAP BALL (SPACE)
+            </button>
+
+            <!-- Receiver Passing Buttons -->
+            <button id="btn-throw-1" onclick="throwPassToReceiver(0)" class="arcade-btn-amber px-4 py-3 rounded-2xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-football mr-1"></i> WR 1
+            </button>
+            <button id="btn-throw-2" onclick="throwPassToReceiver(1)" class="arcade-btn-amber px-4 py-3 rounded-2xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-football mr-1"></i> WR 2
+            </button>
+            <button id="btn-throw-3" onclick="throwPassToReceiver(2)" class="arcade-btn-amber px-4 py-3 rounded-2xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-football mr-1"></i> WR 3
+            </button>
+
+            <!-- QB Scramble Button -->
+            <button id="btn-scramble" onclick="tuckAndRunQB()" class="arcade-btn-green px-4 py-3 rounded-2xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-person-running mr-1"></i> QB RUN (SHIFT)
+            </button>
+
+            <!-- Skill Moves Controls (Offense Carrier) -->
+            <button id="btn-juke-l" onclick="performSkillMove('JUKE_LEFT')" class="arcade-btn-purple px-3 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-arrow-left mr-1"></i> JUKE L (J)
+            </button>
+            <button id="btn-juke-r" onclick="performSkillMove('JUKE_RIGHT')" class="arcade-btn-purple px-3 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-arrow-right mr-1"></i> JUKE R (K)
+            </button>
+            <button id="btn-spin" onclick="performSkillMove('SPIN')" class="arcade-btn-purple px-3 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-rotate mr-1"></i> SPIN (L)
+            </button>
+            <button id="btn-hurdle" onclick="performSkillMove('HURDLE')" class="arcade-btn-purple px-3 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-up-long mr-1"></i> HURDLE (U)
+            </button>
+            <button id="btn-truck" onclick="performSkillMove('TRUCK')" class="arcade-btn-red px-3 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-hand-fist mr-1"></i> TRUCK (I)
+            </button>
+            <button id="btn-hesi" onclick="performSkillMove('HESI')" class="arcade-btn-amber px-3 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider hidden">
+                <i class="fa-solid fa-pause mr-1"></i> HESI (B)
+            </button>
+
+            <!-- Defense Controls -->
+            <button id="btn-bullrush" onclick="executeBullRush()" class="arcade-btn-red px-5 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider hidden">
+                <i class="fa-solid fa-shield-halved mr-1"></i> BULL RUSH (E)
+            </button>
+            <button id="btn-tackle" onclick="executeHitStick()" class="arcade-btn-red px-5 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider hidden">
+                <i class="fa-solid fa-hand-fist mr-1"></i> HIT STICK / TACKLE (SPACE)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- GAME ENGINE STATE & DATA ---
+        let scene, camera, renderer;
+        let gameMode = 'VS_CPU';
+        let aiDifficulty = 'ALL_PRO';
+        let playState = 'PRE_SNAP'; 
+        let userPossession = true;
+        let yardline = 20; 
+        let lineToGainYardline = 30; // 1st & 10 marker yardline
+        let down = 1;
+        let yardsToGain = 10;
+        let scoreUser = 0;
+        let scoreCpu = 0;
+        let capCoins = 2500;
+        let subCountVal = 128400;
+        let lineOfScrimmageZ = 0;
+        let firstDownLineMesh = null;
+        let confettiParticles = [];
+        let isTwoPointConversion = false;
+        let isKickoff = false;
+
+        // Kicking System State
+        let kickStage = 0; 
+        let kickAimPos = 50; 
+        let kickAimDir = 1;
+        let kickPower = 0;
+        let kickPowerDir = 1;
+        let kickAimInterval = null;
+        let kickPowerInterval = null;
+
+        // Player Modifiers
+        let oLineProtectionBonus = 0;
+        let qbSpeedBonus = 1.0;
+        let edgeRushBonus = 1.0;
+
+        // Draft System Data
+        const draftRounds = [
+            {
+                title: "SELECT FRANCHISE QUARTERBACK",
+                prospects: [
+                    { name: "Lamar Scramble", pos: "QB", rating: 96, trait: "Dual-Threat QB (+30% Run Speed)", qbSpd: 1.3 },
+                    { name: "Patrick Gunslinger", pos: "QB", rating: 98, trait: "Bazooka Arm (+2 Sec Pocket Protection)", pocketBonus: 2.0 },
+                    { name: "Josh Cannon", pos: "QB", rating: 94, trait: "Bullet Throw (+20% Velocity)", bullet: true }
+                ]
+            },
+            {
+                title: "SELECT STAR WIDE RECEIVER",
+                prospects: [
+                    { name: "Tyreek Lightning", pos: "WR", rating: 99, trait: "Deep Threat (99 Speed)", wrSpd: 1.35 },
+                    { name: "Justin Hands", pos: "WR", rating: 95, trait: "Spectacular Catch (Auto-Contested Win)", specCatch: true },
+                    { name: "Davante Route", pos: "WR", rating: 93, trait: "Route Technician (Instant Separation)", routeSep: true }
+                ]
+            },
+            {
+                title: "SELECT DEFENSIVE CAPTAIN",
+                prospects: [
+                    { name: "Micah Edge", pos: "DE", rating: 97, trait: "Sack Artist (+40% Pass Rush)", passRush: 1.4 },
+                    { name: "Sauce Island", pos: "CB", rating: 96, trait: "Lockdown Corner (Pick-6 Boost)", intBoost: true },
+                    { name: "Aaron Crusher", pos: "DT", rating: 98, trait: "Hit Stick Monster (Forces Fumbles)", hitStick: true }
+                ]
+            }
+        ];
+        let currentDraftRound = 0;
+
+        // 3D Entities
+        let fieldMesh, ballMesh;
+        let players = [];
+        let receivers = [];
+        let defenders = [];
+        let offensiveLinemen = [];
+        let activeQB = null;
+        let activeCarrier = null;
+        let userControlledDefender = null;
+
+        // Skill Move States
+        let isExecutingMove = false;
+        let moveCooldown = false;
+
+        // Playbook & Custom Routes
+        let currentPlayType = 'FOUR_VERTICALS';
+        let customWr1Route = 'FLY';
+        let customWr2Route = 'SLANT';
+
+        const keys = {};
+
+        // --- AUDIO SYNTHESIZER ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, duration, type='sine') {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e){}
+        }
+
+        // --- HIGH-END NEXT-GEN THREE.JS VISUAL ENGINE ---
+        function initEngine() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020617);
+            scene.fog = new THREE.FogExp2(0x020617, 0.0025);
+
+            camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('three-canvas'), antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.25;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+
+            // Soft Ambient & Directional Stadium Sun Light
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            scene.add(createFloodlight(45, 65, 50));
+            scene.add(createFloodlight(-45, 65, 50));
+            scene.add(createFloodlight(45, 65, -50));
+            scene.add(createFloodlight(-45, 65, -50));
+
+            const sunLight = new THREE.DirectionalLight(0xfffaed, 1.1);
+            sunLight.position.set(35, 90, 45);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 4096;
+            sunLight.shadow.mapSize.height = 4096;
+            sunLight.shadow.camera.near = 10;
+            sunLight.shadow.camera.far = 220;
+            sunLight.shadow.camera.left = -45;
+            sunLight.shadow.camera.right = 45;
+            sunLight.shadow.camera.top = 75;
+            sunLight.shadow.camera.bottom = -75;
+            sunLight.shadow.bias = -0.0001;
+            scene.add(sunLight);
+
+            // Detailed Stadium & Turf Engine
+            createEnhancedStadium();
+
+            // High-Detail Metallic Football
+            const ballGeo = new THREE.SphereGeometry(0.38, 20, 20);
+            ballGeo.scale(1, 1.48, 1);
+            const ballMat = new THREE.MeshStandardMaterial({ 
+                color: 0x7c2d12, 
+                roughness: 0.45,
+                metalness: 0.25
+            });
+            ballMesh = new THREE.Mesh(ballGeo, ballMat);
+            ballMesh.rotation.z = Math.PI / 2;
+            ballMesh.castShadow = true;
+            scene.add(ballMesh);
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize);
+
+            window.addEventListener('keydown', e => {
+                keys[e.key.toLowerCase()] = true;
+                if (e.code === 'Space') {
+                    if (playState === 'PRE_SNAP') snapBall();
+                    else if (playState === 'RUNNING' && !userPossession) executeHitStick();
+                    else if (playState === 'KICKING') registerKickInput();
+                }
+                if (playState === 'PASSING' && userPossession) {
+                    if (e.key === '1') throwPassToReceiver(0);
+                    if (e.key === '2') throwPassToReceiver(1);
+                    if (e.key === '3') throwPassToReceiver(2);
+                    if (e.key === 'Shift') tuckAndRunQB();
+                }
+                if (playState === 'RUNNING' && userPossession) {
+                    if (e.key.toLowerCase() === 'j') performSkillMove('JUKE_LEFT');
+                    if (e.key.toLowerCase() === 'k') performSkillMove('JUKE_RIGHT');
+                    if (e.key.toLowerCase() === 'l') performSkillMove('SPIN');
+                    if (e.key.toLowerCase() === 'u') performSkillMove('HURDLE');
+                    if (e.key.toLowerCase() === 'i') performSkillMove('TRUCK');
+                    if (e.key.toLowerCase() === 'b') performSkillMove('HESI');
+                }
+                if (e.key.toLowerCase() === 'e') executeBullRush();
+            });
+
+            window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+            // Start Animation Loop
+            animate();
+        }
+
+        // --- HIGH-FIDELITY 3D PLAYER MODELS WITH VISORS & PADS ---
+        function createPlayerMesh(colorHex, isDefense = false) {
+            const group = new THREE.Group();
+            
+            // Torso Jersey
+            const torsoGeo = new THREE.CylinderGeometry(0.48, 0.35, 1.3, 14);
+            const torsoMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5, metalness: 0.2 });
+            const torso = new THREE.Mesh(torsoGeo, torsoMat);
+            torso.position.y = 0.65;
+            torso.castShadow = true;
+            torso.receiveShadow = true;
+            group.add(torso);
+
+            // Shoulder Pads
+            const padGeo = new THREE.BoxGeometry(1.2, 0.3, 0.6);
+            const padMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.8 });
+            const pads = new THREE.Mesh(padGeo, padMat);
+            pads.position.set(0, 1.25, 0);
+            pads.castShadow = true;
+            group.add(pads);
+
+            // Helmet with Metallic Visor & Face Mask
+            const helmGeo = new THREE.SphereGeometry(0.38, 20, 20);
+            const helmMat = new THREE.MeshPhysicalMaterial({ 
+                color: isDefense ? 0xdc2626 : 0x2563eb, 
+                metalness: 0.9, 
+                roughness: 0.1,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.05
+            });
+            const helm = new THREE.Mesh(helmGeo, helmMat);
+            helm.position.y = 1.48;
+            helm.castShadow = true;
+            group.add(helm);
+
+            // Tinted Visor Shader
+            const visorGeo = new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI, 0, Math.PI / 2);
+            const visorMat = new THREE.MeshPhysicalMaterial({
+                color: 0x0f172a,
+                metalness: 1.0,
+                roughness: 0.0,
+                transparent: true,
+                opacity: 0.85,
+                reflectivity: 1.0
+            });
+            const visor = new THREE.Mesh(visorGeo, visorMat);
+            visor.position.set(0, 1.48, -0.12);
+            visor.rotation.x = Math.PI / 6;
+            visor.rotation.y = Math.PI;
+            group.add(visor);
+
+            // Facemask Torus
+            const maskGeo = new THREE.TorusGeometry(0.24, 0.04, 8, 16, Math.PI);
+            const maskMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.95 });
+            const mask = new THREE.Mesh(maskGeo, maskMat);
+            mask.position.set(0, 1.42, -0.24);
+            mask.rotation.x = Math.PI / 2;
+            group.add(mask);
+
+            return group;
+        }
+
+        function createFloodlight(x, y, z) {
+            const light = new THREE.SpotLight(0xffffff, 1.1);
+            light.position.set(x, y, z);
+            light.angle = Math.PI / 3;
+            light.penumbra = 0.4;
+            light.decay = 1.3;
+            light.distance = 220;
+
+            const poleGeo = new THREE.CylinderGeometry(0.4, 0.6, y, 12);
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85 });
+            const pole = new THREE.Mesh(poleGeo, poleMat);
+            pole.position.set(x, y/2, z);
+            scene.add(pole);
+
+            return light;
+        }
+
+        function createGoalPost(x, z) {
+            const group = new THREE.Group();
+            const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+
+            // Base Pole
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 8), yellowMat);
+            pole.position.set(0, 4, 0);
+            group.add(pole);
+
+            // Crossbar
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 8), yellowMat);
+            bar.rotation.z = Math.PI / 2;
+            bar.position.set(0, 8, 0);
+            group.add(bar);
+
+            // Uprights
+            const up1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 10), yellowMat);
+            up1.position.set(-4, 13, 0);
+            group.add(up1);
+
+            const up2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 10), yellowMat);
+            up2.position.set(4, 13, 0);
+            group.add(up2);
+
+            group.position.set(x, 0, z);
+            scene.add(group);
+        }
+
+        function createSidelineBenches() {
+            const benchMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 });
+            const bench1 = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 20), benchMat);
+            bench1.position.set(-32, 0.5, 0);
+            scene.add(bench1);
+
+            const bench2 = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 20), benchMat);
+            bench2.position.set(32, 0.5, 0);
+            scene.add(bench2);
+        }
+
+        function createEnhancedStadium() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 2048;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#166534';
+            ctx.fillRect(0, 0, 1024, 2048);
+            
+            // Ultra High Resolution Grass Texture
+            for (let i = 0; i < 220000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+                ctx.fillRect(Math.random() * 1024, Math.random() * 2048, 2, 2);
+            }
+            
+            // Alternating Turf Pattern
+            ctx.fillStyle = 'rgba(22, 101, 52, 0.7)';
+            for (let i = 0; i < 2048; i += 170) {
+                ctx.fillRect(0, i, 1024, 85);
+            }
+
+            const turfTexture = new THREE.CanvasTexture(canvas);
+            turfTexture.wrapS = THREE.RepeatWrapping;
+            turfTexture.wrapT = THREE.RepeatWrapping;
+            turfTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+            const fieldGeo = new THREE.PlaneGeometry(60, 120);
+            const fieldMat = new THREE.MeshStandardMaterial({ 
+                map: turfTexture, 
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            fieldMesh = new THREE.Mesh(fieldGeo, fieldMat);
+            fieldMesh.rotation.x = -Math.PI / 2;
+            fieldMesh.receiveShadow = true;
+            scene.add(fieldMesh);
+
+            // Yardlines & Hash Marks
+            for (let i = -50; i <= 50; i += 10) {
+                const lineGeo = new THREE.PlaneGeometry(60, 0.6);
+                const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.9, transparent: true });
+                const line = new THREE.Mesh(lineGeo, lineMat);
+                line.rotation.x = -Math.PI / 2;
+                line.position.set(0, 0.015, i);
+                scene.add(line);
+            }
+
+            const fdGeo = new THREE.PlaneGeometry(60, 0.9);
+            const fdMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, opacity: 0.95, transparent: true });
+            firstDownLineMesh = new THREE.Mesh(fdGeo, fdMat);
+            firstDownLineMesh.rotation.x = -Math.PI / 2;
+            firstDownLineMesh.position.set(0, 0.025, 0);
+            scene.add(firstDownLineMesh);
+
+            const ezGeo = new THREE.PlaneGeometry(60, 10);
+            const ezMat1 = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 });
+            const ez1 = new THREE.Mesh(ezGeo, ezMat1);
+            ez1.rotation.x = -Math.PI / 2;
+            ez1.position.set(0, 0.02, -55);
+            ez1.receiveShadow = true;
+            scene.add(ez1);
+
+            const ezMat2 = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.5 });
+            const ez2 = new THREE.Mesh(ezGeo, ezMat2);
+            ez2.rotation.x = -Math.PI / 2;
+            ez2.position.set(0, 0.02, 55);
+            ez2.receiveShadow = true;
+            scene.add(ez2);
+
+            createGoalPost(0, -60);
+            createGoalPost(0, 60);
+            createSidelineBenches();
+            createStadiumCrowd();
+        }
+
+        // --- EXPANDED PLAY SCHEMES & CONTROLLER ---
+        function selectPlay(playType) {
+            currentPlayType = playType;
+            document.getElementById('playbook-modal').classList.add('hidden');
+            document.getElementById('action-controls').classList.remove('hidden');
+
+            if (playType === 'FOUR_VERTICALS') { customWr1Route = 'FLY'; customWr2Route = 'FLY'; }
+            else if (playType === 'PA_BOOTLEG') { customWr1Route = 'POST'; customWr2Route = 'SLANT'; }
+            else if (playType === 'MESH_CROSS') { customWr1Route = 'SLANT'; customWr2Route = 'SLANT'; }
+            else if (playType === 'SCREEN_PASS') { customWr1Route = 'OUT'; customWr2Route = 'CURL'; }
+            else if (playType === 'POST_CORNER') { customWr1Route = 'POST'; customWr2Route = 'OUT'; }
+            else if (playType === 'HAIL_MARY') { customWr1Route = 'FLY'; customWr2Route = 'FLY'; }
+            else if (playType === 'HB_STRETCH') { customWr1Route = 'OUT'; customWr2Route = 'OUT'; }
+            else if (playType === 'INSIDE_ZONE') { customWr1Route = 'CURL'; customWr2Route = 'CURL'; }
+            else if (playType === 'COUNTER_TRAP') { customWr1Route = 'SLANT'; customWr2Route = 'POST'; }
+            else if (playType === 'REVERSE_SWEEP') { customWr1Route = 'FLY'; customWr2Route = 'SLANT'; }
+
+            showActionControlsForState('PRE_SNAP');
+            setupFormation();
+            playState = 'PRE_SNAP';
+            speakAnnouncer(`Selected Play: ${playType.replace('_', ' ')}. Snap ball to start!`);
+        }
+
+        function updateCameraPosition() {
+            if (activeCarrier && activeCarrier.mesh) {
+                camera.position.set(activeCarrier.mesh.position.x * 0.4, 12, activeCarrier.mesh.position.z + 18);
+                camera.lookAt(activeCarrier.mesh.position.x * 0.8, 1.2, activeCarrier.mesh.position.z - 8);
+            }
+        }
+
+        function createStadiumCrowd() {
+            const crowdGeo = new THREE.BufferGeometry();
+            const count = 1200;
+            const positions = new Float32Array(count * 3);
+
+            for(let i=0; i<count; i++) {
+                const side = Math.random() > 0.5 ? 1 : -1;
+                positions[i*3] = (36 + Math.random() * 20) * side;
+                positions[i*3+1] = 4 + Math.random() * 25;
+                positions[i*3+2] = (Math.random() - 0.5) * 120;
+            }
+
+            crowdGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const crowdMat = new THREE.PointsMaterial({ color: 0x60a5fa, size: 0.8, transparent: true, opacity: 0.7 });
+            const crowdParticles = new THREE.Points(crowdGeo, crowdMat);
+            scene.add(crowdParticles);
+        }
+
+        function selectGameMode(mode) {
+            gameMode = mode;
+            aiDifficulty = document.getElementById('ai-difficulty').value;
+            document.getElementById('mode-modal').classList.add('hidden');
+            document.getElementById('draft-modal').classList.remove('hidden');
+            renderDraftRound();
+            speakAnnouncer(`Starting Franchise Draft! Select Round 1 Prospect.`);
+        }
+
+        function toggleOnlineDrawer() {
+            const drawer = document.getElementById('online-room-drawer');
+            drawer.classList.toggle('hidden');
+            drawer.classList.toggle('flex');
+        }
+
+        function connectToRoom() {
+            const code = document.getElementById('room-code-input').value || 'BOWL27';
+            selectGameMode('ONLINE_ROOM');
+            speakAnnouncer(`Connected to room code: ${code}. Multi-player active!`);
+        }
+
+        function renderDraftRound() {
+            const data = draftRounds[currentDraftRound];
+            document.getElementById('draft-round-num').innerText = currentDraftRound + 1;
+            document.getElementById('draft-round-title').innerText = data.title;
+
+            const container = document.getElementById('draft-cards-container');
+            container.innerHTML = '';
+            
+            data.prospects.forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'glass-panel p-5 rounded-2xl border-2 border-amber-500/30 hover:border-amber-400 cursor-pointer transition transform hover:scale-105 shadow-xl';
+                card.onclick = () => selectDraftProspect(p);
+                card.innerHTML = `
+                    <div class="text-3xl font-black text-amber-400 mb-1">${p.rating}</div>
+                    <div class="text-xs font-bold text-slate-400 mb-2">${p.pos}</div>
+                    <h3 class="font-black text-lg text-white mb-2">${p.name}</h3>
+                    <p class="text-[11px] text-emerald-400">${p.trait}</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function selectDraftProspect(prospect) {
+            playTone(523, 0.2);
+            if (prospect.qbSpd) qbSpeedBonus *= prospect.qbSpd;
+            if (prospect.pocketBonus) oLineProtectionBonus += prospect.pocketBonus;
+            if (prospect.passRush) edgeRushBonus *= prospect.passRush;
+
+            currentDraftRound++;
+            if (currentDraftRound < draftRounds.length) {
+                renderDraftRound();
+            } else {
+                document.getElementById('draft-modal').classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+                document.getElementById('announcer-box').classList.remove('hidden');
+                startKickoffPhase();
+            }
+        }
+
+        function startMidfieldDrive() {
+            isKickoff = false;
+            yardline = 50;
+            down = 1;
+            yardsToGain = 10;
+            lineToGainYardline = 60;
+            updateHUD();
+            
+            document.getElementById('playbook-modal').classList.add('hidden');
+            document.getElementById('action-controls').classList.add('hidden');
+            
+            speakAnnouncer("POST-TOUCHDOWN DRIVE STARTS AT THE 50-YARD LINE!");
+            openPlaybookModal();
+        }
+
+        function startKickoffPhase() {
+            isKickoff = true;
+            yardline = 0;
+            down = 1;
+            yardsToGain = 10;
+            lineToGainYardline = 10;
+            updateHUD();
+
+            document.getElementById('playbook-modal').classList.add('hidden');
+            document.getElementById('action-controls').classList.add('hidden');
+            
+            players.forEach(p => scene.remove(p.mesh));
+            players = [];
+            receivers = [];
+            defenders = [];
+            offensiveLinemen = [];
+
+            activeQB = { mesh: createPlayerMesh(0x2563eb), pos: new THREE.Vector3(0, 0, 45), speed: 0.27 * qbSpeedBonus, isQB: true };
+            players.push(activeQB);
+            activeCarrier = activeQB;
+
+            for (let i = 0; i < 7; i++) {
+                const xPos = -24 + (i * 8);
+                const dl = { mesh: createPlayerMesh(0xdc2626, true), pos: new THREE.Vector3(xPos, 0, -35), speed: 0.25 * edgeRushBonus };
+                defenders.push(dl);
+                players.push(dl);
+            }
+
+            players.forEach(p => {
+                p.mesh.position.copy(p.pos);
+                scene.add(p.mesh);
+            });
+
+            ballMesh.position.set(0, 0.4, -35);
+            playState = 'KICKOFF_AIM';
+            speakAnnouncer("KICKOFF! CPU is kicking the ball deep. Get ready to return!");
+            
+            setTimeout(() => {
+                playState = 'KICKOFF_IN_AIR';
+                playTone(400, 0.3, 'sine');
+                
+                const startPos = ballMesh.position.clone();
+                const targetPos = new THREE.Vector3((Math.random() - 0.5) * 20, 0.4, 45);
+                let progress = 0;
+                
+                const kickArc = setInterval(() => {
+                    progress += 0.015;
+                    ballMesh.position.lerpVectors(startPos, targetPos, progress);
+                    ballMesh.position.y = Math.sin(progress * Math.PI) * 15 + 0.4;
+                    
+                    if (progress >= 1) {
+                        clearInterval(kickArc);
+                        playState = 'RUNNING';
+                        showActionControlsForState('RUNNING');
+                        playTone(800, 0.2);
+                        speakAnnouncer("CAUGHT! Return the kickoff!");
+                    }
+                }, 30);
+            }, 2000);
+        }
+
+        function openPlaybookModal() {
+            document.getElementById('playbook-modal').classList.remove('hidden');
+            document.getElementById('action-controls').classList.add('hidden');
+        }
+
+        function openCustomRouteEditor() {
+            const panel = document.getElementById('custom-builder-panel');
+            panel.classList.toggle('hidden');
+            panel.classList.toggle('flex');
+        }
+
+        function saveAndRunCustomPlay() {
+            customWr1Route = document.getElementById('wr1-route-select').value;
+            customWr2Route = document.getElementById('wr2-route-select').value;
+            selectPlay('CUSTOM');
+        }
+
+        function showActionControlsForState(state) {
+            document.getElementById('btn-snap').classList.add('hidden');
+            document.getElementById('btn-throw-1').classList.add('hidden');
+            document.getElementById('btn-throw-2').classList.add('hidden');
+            document.getElementById('btn-throw-3').classList.add('hidden');
+            document.getElementById('btn-scramble').classList.add('hidden');
+            document.getElementById('btn-juke-l').classList.add('hidden');
+            document.getElementById('btn-juke-r').classList.add('hidden');
+            document.getElementById('btn-spin').classList.add('hidden');
+            document.getElementById('btn-hurdle').classList.add('hidden');
+            document.getElementById('btn-truck').classList.add('hidden');
+            document.getElementById('btn-hesi').classList.add('hidden');
+            document.getElementById('btn-bullrush').classList.add('hidden');
+            document.getElementById('btn-tackle').classList.add('hidden');
+
+            if (state === 'PRE_SNAP') {
+                document.getElementById('btn-snap').classList.remove('hidden');
+            } else if (state === 'PASSING') {
+                if (userPossession) {
+                    document.getElementById('btn-throw-1').classList.remove('hidden');
+                    document.getElementById('btn-throw-2').classList.remove('hidden');
+                    document.getElementById('btn-throw-3').classList.remove('hidden');
+                    document.getElementById('btn-scramble').classList.remove('hidden');
+                } else {
+                    document.getElementById('btn-bullrush').classList.remove('hidden');
+                }
+            } else if (state === 'RUNNING') {
+                if (!userPossession) {
+                    document.getElementById('btn-tackle').classList.remove('hidden');
+                } else {
+                    document.getElementById('btn-juke-l').classList.remove('hidden');
+                    document.getElementById('btn-juke-r').classList.remove('hidden');
+                    document.getElementById('btn-spin').classList.remove('hidden');
+                    document.getElementById('btn-hurdle').classList.remove('hidden');
+                    document.getElementById('btn-truck').classList.remove('hidden');
+                    document.getElementById('btn-hesi').classList.remove('hidden');
+                }
+            }
+        }
+
+        function setupFormation() {
+            players.forEach(p => scene.remove(p.mesh));
+            players = [];
+            receivers = [];
+            defenders = [];
+            offensiveLinemen = [];
+
+            const ballZ = 50 - yardline;
+            const lineToGainZ = 50 - lineToGainYardline;
+
+            if (firstDownLineMesh) {
+                firstDownLineMesh.position.z = lineToGainZ;
+                firstDownLineMesh.visible = !isTwoPointConversion;
+            }
+
+            // OFFENSE (Blue)
+            activeQB = {
+                mesh: createPlayerMesh(0x2563eb),
+                pos: new THREE.Vector3(0, 0, ballZ + 3),
+                speed: 0.23 * qbSpeedBonus,
+                isQB: true
+            };
+            players.push(activeQB);
+            activeCarrier = activeQB;
+
+            // Receivers
+            const wr1 = { mesh: createPlayerMesh(0x2563eb), pos: new THREE.Vector3(-16, 0, ballZ), speed: 0.27, targetRoute: customWr1Route, iconLabel: "1" };
+            const wr2 = { mesh: createPlayerMesh(0x2563eb), pos: new THREE.Vector3(16, 0, ballZ), speed: 0.27, targetRoute: customWr2Route, iconLabel: "2" };
+            const wr3 = { mesh: createPlayerMesh(0x2563eb), pos: new THREE.Vector3(7, 0, ballZ + 1), speed: 0.25, targetRoute: "FLY", iconLabel: "3" };
+            receivers.push(wr1, wr2, wr3);
+            players.push(wr1, wr2, wr3);
+
+            // O-Line
+            for (let x = -4; x <= 4; x += 2) {
+                const ol = { mesh: createPlayerMesh(0x1d4ed8), pos: new THREE.Vector3(x, 0, ballZ + 0.5), isOL: true };
+                offensiveLinemen.push(ol);
+                players.push(ol);
+            }
+
+            lineOfScrimmageZ = ballZ;
+
+            // DEFENSE (Red)
+            let dlIndex = 0;
+            const blockTimerBase = aiDifficulty === 'HALL_OF_FAME' ? 15 : (aiDifficulty === 'ROOKIE' ? 120 : 60);
+
+            for (let x = -4; x <= 4; x += 2) {
+                const dl = { mesh: createPlayerMesh(0xdc2626, true), pos: new THREE.Vector3(x, 0, ballZ - 1), speed: 0.17 * edgeRushBonus, isDL: true };
+                dl.blockTimer = blockTimerBase + (oLineProtectionBonus * 30); 
+                dl.blocker = offensiveLinemen[dlIndex];
+                defenders.push(dl);
+                players.push(dl);
+                dlIndex++;
+            }
+            const lb1 = { mesh: createPlayerMesh(0x991b1b, true), pos: new THREE.Vector3(-8, 0, ballZ - 6), speed: 0.23 };
+            const lb2 = { mesh: createPlayerMesh(0x991b1b, true), pos: new THREE.Vector3(8, 0, ballZ - 6), speed: 0.23 };
+            const cbSpd = aiDifficulty === 'HALL_OF_FAME' ? 0.32 : (aiDifficulty === 'ROOKIE' ? 0.20 : 0.26);
+            const cb1 = { mesh: createPlayerMesh(0x991b1b, true), pos: new THREE.Vector3(-16, 0, ballZ - 5), speed: cbSpd };
+            const cb2 = { mesh: createPlayerMesh(0x991b1b, true), pos: new THREE.Vector3(16, 0, ballZ - 5), speed: cbSpd };
+            defenders.push(lb1, lb2, cb1, cb2);
+            players.push(lb1, lb2, cb1, cb2);
+
+            userControlledDefender = lb1;
+
+            players.forEach(p => {
+                p.mesh.position.copy(p.pos);
+                scene.add(p.mesh);
+            });
+
+            ballMesh.position.set(0, 0.4, ballZ);
+
+            updateHUD();
+            updateCameraPosition();
+            updateReceiverOverlay();
+        }
+
+        function snapBall() {
+            if (playState !== 'PRE_SNAP') return;
+            playState = 'PASSING';
+            playTone(440, 0.1, 'square');
+            showActionControlsForState('PASSING');
+            speakAnnouncer(`Ball Snapped! Press WR1, WR2, WR3 buttons to throw!`);
+        }
+
+        function tuckAndRunQB() {
+            if (playState !== 'PASSING' || !activeQB) return;
+            playState = 'RUNNING';
+            activeCarrier = activeQB;
+            showActionControlsForState('RUNNING');
+            playTone(550, 0.15);
+            speakAnnouncer("QB TUCKED AND SCRAMBLING UPFIELD!");
+        }
+
+        function throwPassToReceiver(idx) {
+            if (playState !== 'PASSING' || !receivers[idx]) return;
+            playState = 'BALL_IN_AIR';
+            showActionControlsForState('BALL_IN_AIR');
+            playTone(600, 0.2);
+
+            const targetWR = receivers[idx];
+            speakAnnouncer(`Pass launched to WR ${targetWR.iconLabel}!`);
+
+            const startPos = activeQB.mesh.position.clone();
+            const targetPos = targetWR.mesh.position.clone().add(new THREE.Vector3(0, 0, -4));
+            let progress = 0;
+
+            const passInterval = setInterval(() => {
+                progress += 0.06;
+                ballMesh.position.lerpVectors(startPos, targetPos, progress);
+                ballMesh.position.y = Math.sin(progress * Math.PI) * 4.5 + 0.5;
+
+                if (Math.abs(ballMesh.position.x) > 28) {
+                    clearInterval(passInterval);
+                    triggerOutOfBounds(true);
+                    return;
+                }
+
+                if (aiDifficulty !== 'ROOKIE' && progress > 0.4 && progress < 0.8) {
+                    defenders.forEach(d => {
+                        if (d.mesh.position.distanceTo(ballMesh.position) < 2.2) {
+                            clearInterval(passInterval);
+                            triggerInterception(d);
+                            return;
+                        }
+                    });
+                }
+
+                if (progress >= 1) {
+                    clearInterval(passInterval);
+                    playState = 'RUNNING';
+                    activeCarrier = targetWR;
+                    showActionControlsForState('RUNNING');
+                    playTone(800, 0.15);
+                    speakAnnouncer(`CAUGHT! Receiver turning upfield!`);
+                }
+            }, 30);
+        }
+
+        function triggerInterception(interceptor) {
+            if (playState === 'PLAY_ENDED') return;
+            playState = 'PLAY_ENDED';
+            playTone(150, 0.4, 'sawtooth');
+            speakAnnouncer("INTERCEPTED BY THE DEFENSE!");
+            setTimeout(() => {
+                down = 1;
+                yardline = 20;
+                lineToGainYardline = 30;
+                yardsToGain = 10;
+                openPlaybookModal();
+            }, 2000);
+        }
+
+        function triggerTouchdown() {
+            if (playState === 'PLAY_ENDED') return;
+            playState = 'PLAY_ENDED';
+            scoreUser += 6;
+            updateHUD();
+
+            playTone(523, 0.2);
+            playTone(659, 0.2);
+            playTone(784, 0.5);
+
+            document.getElementById('td-overlay').classList.remove('hidden');
+            speakAnnouncer("TOUCHDOWN! Brilliant drive completion!");
+
+            setTimeout(() => {
+                document.getElementById('td-overlay').classList.add('hidden');
+                document.getElementById('conversion-modal').classList.remove('hidden');
+            }, 2500);
+        }
+
+        function handleConversionChoice(choice) {
+            document.getElementById('conversion-modal').classList.add('hidden');
+            if (choice === '1PT') {
+                startExtraPointKickMode();
+            } else {
+                isTwoPointConversion = true;
+                yardline = 98; // 2 yards away from goal
+                down = 1;
+                yardsToGain = 2;
+                lineToGainYardline = 100;
+                setupFormation();
+                openPlaybookModal();
+                speakAnnouncer("2-POINT CONVERSION ATTEMPT! 2 yards to go!");
+            }
+        }
+
+        function startExtraPointKickMode() {
+            playState = 'KICKING';
+            kickStage = 0;
+            kickAimPos = 50;
+            kickPower = 0;
+
+            document.getElementById('kicking-hud').classList.remove('hidden');
+            document.getElementById('action-controls').classList.add('hidden');
+
+            ballMesh.position.set(0, 0.4, -40);
+            camera.position.set(0, 5, -30);
+            camera.lookAt(0, 8, -60);
+
+            kickAimInterval = setInterval(() => {
+                kickAimPos += kickAimDir * 3;
+                if (kickAimPos >= 90 || kickAimPos <= 10) kickAimDir *= -1;
+                document.getElementById('kick-aim-needle').style.left = `${kickAimPos}%`;
+            }, 25);
+
+            speakAnnouncer("EXTRA POINT KICK: Press SPACE/TAP to set AIM!");
+        }
+
+        function registerKickInput() {
+            if (playState !== 'KICKING') return;
+
+            if (kickStage === 0) {
+                kickStage = 1;
+                clearInterval(kickAimInterval);
+                playTone(600, 0.1);
+
+                kickPowerInterval = setInterval(() => {
+                    kickPower += kickPowerDir * 4;
+                    if (kickPower >= 100 || kickPower <= 0) kickPowerDir *= -1;
+                    document.getElementById('kick-power-bar').style.width = `${kickPower}%`;
+                }, 20);
+
+                document.getElementById('btn-kick-action').innerText = "SET POWER (SPACE / TAP)";
+            } else if (kickStage === 2 || kickStage === 1) {
+                kickStage = 2;
+                clearInterval(kickPowerInterval);
+                playTone(800, 0.15);
+                launchKickTrajectory();
+            }
+        }
+
+        function executeBullRush() {}
+        function executeHitStick() {}
+
+        function triggerOutOfBounds(isIncompletePass = false) {
+            if (playState === 'PLAY_ENDED') return;
+            playState = 'PLAY_ENDED';
+
+            playTone(900, 0.15, 'triangle');
+            setTimeout(() => playTone(950, 0.3, 'triangle'), 100);
+
+            let banner = document.getElementById('oob-banner');
+            if (!banner) {
+                banner = document.createElement('div');
+                banner.id = 'oob-banner';
+                banner.className = 'absolute top-1/3 left-1/2 -translate-x-1/2 bg-red-600 text-white font-black text-3xl px-8 py-4 rounded-2xl shadow-2xl z-50 border-4 border-white italic tracking-widest text-center w-full max-w-xl';
+                document.getElementById('game-container').appendChild(banner);
+            }
+            banner.innerText = isIncompletePass ? "INCOMPLETE PASS - OUT OF BOUNDS!" : "OUT OF BOUNDS!";
+            banner.classList.remove('hidden');
+
+            const spotZ = activeCarrier ? activeCarrier.mesh.position.z : ballMesh.position.z;
+            const gainedZ = (50 - yardline) - spotZ;
+            const yardsGained = Math.round(gainedZ);
+
+            setTimeout(() => {
+                banner.classList.add('hidden');
+                processPlayResult(isIncompletePass ? 0 : yardsGained);
+            }, 2000);
+        }
+
+        function performSkillMove(type) {
+            if (playState !== 'RUNNING' || !activeCarrier || isExecutingMove || moveCooldown) return;
+
+            isExecutingMove = true;
+            moveCooldown = true;
+            setTimeout(() => { moveCooldown = false; }, 800);
+
+            let calloutText = "";
+            let textBg = "bg-amber-400 text-slate-950";
+
+            if (type === 'JUKE_LEFT') {
+                calloutText = "ANKLE BREAKER!";
+                playTone(700, 0.15, 'triangle');
+                activeCarrier.mesh.position.x -= 2.2;
+                stunNearbyDefenders(4.0, 450);
+            } else if (type === 'JUKE_RIGHT') {
+                calloutText = "ANKLE BREAKER!";
+                playTone(700, 0.15, 'triangle');
+                activeCarrier.mesh.position.x += 2.2;
+                stunNearbyDefenders(4.0, 450);
+            } else if (type === 'SPIN') {
+                calloutText = "SPIN CYCLE!";
+                textBg = "bg-purple-600 text-white";
+                playTone(850, 0.2, 'sine');
+                
+                let spins = 0;
+                const spinInterval = setInterval(() => {
+                    activeCarrier.mesh.rotation.y += Math.PI / 2;
+                    spins++;
+                    if (spins >= 4) {
+                        clearInterval(spinInterval);
+                        activeCarrier.mesh.rotation.y = 0;
+                    }
+                }, 40);
+                stunNearbyDefenders(3.5, 600);
+            } else if (type === 'HURDLE') {
+                calloutText = "HURDLED!";
+                textBg = "bg-blue-600 text-white";
+                playTone(950, 0.25, 'sine');
+
+                let frame = 0;
+                const hurdleInterval = setInterval(() => {
+                    frame++;
+                    activeCarrier.mesh.position.y = Math.sin((frame / 10) * Math.PI) * 2.2;
+                    activeCarrier.mesh.position.z -= 0.2;
+                    if (frame >= 10) {
+                        clearInterval(hurdleInterval);
+                        activeCarrier.mesh.position.y = 0;
+                    }
+                }, 30);
+                stunNearbyDefenders(2.8, 550);
+            } else if (type === 'TRUCK') {
+                calloutText = "TRUCKED!";
+                textBg = "bg-red-600 text-white";
+                playTone(180, 0.3, 'sawtooth');
+
+                activeCarrier.mesh.position.z -= 1.8;
+                stunNearbyDefenders(3.0, 700);
+            } else if (type === 'HESI') {
+                calloutText = "STOP & GO!";
+                textBg = "bg-emerald-500 text-slate-950";
+                playTone(400, 0.15);
+
+                const oldSpeed = activeCarrier.speed || 0.25;
+                activeCarrier.speed = 0.05;
+                setTimeout(() => {
+                    activeCarrier.speed = oldSpeed * 1.35;
+                    setTimeout(() => { activeCarrier.speed = oldSpeed; }, 600);
+                }, 200);
+                stunNearbyDefenders(3.5, 400);
+            }
+
+            showSkillCallout(calloutText, textBg);
+
+            setTimeout(() => {
+                isExecutingMove = false;
+            }, 300);
+        }
+
+        function stunNearbyDefenders(radius, durationMs) {
+            defenders.forEach(d => {
+                if (d.mesh.position.distanceTo(activeCarrier.mesh.position) < radius) {
+                    d.isStunned = true;
+                    d.mesh.rotation.z = 0.3;
+                    setTimeout(() => {
+                        d.isStunned = false;
+                        d.mesh.rotation.z = 0;
+                    }, durationMs);
+                }
+            });
+        }
+
+        function showSkillCallout(text, bgClasses) {
+            const container = document.getElementById('game-container');
+            const popup = document.createElement('div');
+            popup.className = `juke-popup absolute font-black italic text-xl px-4 py-1.5 rounded-xl shadow-2xl border-2 border-white z-40 pointer-events-none ${bgClasses}`;
+            
+            const tempV = activeCarrier.mesh.position.clone().add(new THREE.Vector3(0, 2.5, 0));
+            tempV.project(camera);
+            const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (tempV.y * -0.5 + 0.5) * window.innerHeight;
+
+            popup.style.left = `${x}px`;
+            popup.style.top = `${y}px`;
+            popup.innerText = text;
+            container.appendChild(popup);
+
+            setTimeout(() => {
+                if (popup.parentNode) popup.parentNode.removeChild(popup);
+            }, 600);
+        }
+
+        function tackleCarrier() {
+            if (playState === 'PLAY_ENDED') return;
+            playState = 'PLAY_ENDED';
+            playTone(100, 0.3, 'sawtooth');
+
+            const gainedZ = (50 - yardline) - activeCarrier.mesh.position.z;
+            const yardsGained = Math.round(gainedZ);
+
+            if (isKickoff) {
+                isKickoff = false;
+                yardline = Math.max(1, Math.min(99, 50 - activeCarrier.mesh.position.z));
+                down = 1;
+                lineToGainYardline = yardline + 10;
+                yardsToGain = 10;
+                speakAnnouncer(`RETURNED TO THE ${Math.round(yardline)} YARD LINE!`);
+                setTimeout(() => openPlaybookModal(), 1500);
+                return;
+            }
+
+            speakAnnouncer(`TACKLED! Gain of ${yardsGained} yards.`);
+
+            setTimeout(() => {
+                processPlayResult(yardsGained);
+            }, 1400);
+        }
+
+        function processPlayResult(yardsGained) {
+            yardline += yardsGained;
+            if (yardline >= 100) {
+                if (isTwoPointConversion) {
+                    scoreUser += 2;
+                    updateHUD();
+                    speakAnnouncer("2-POINT CONVERSION SUCCESSFUL!");
+                    isTwoPointConversion = false;
+                    setTimeout(() => startMidfieldDrive(), 2500);
+                } else {
+                    triggerTouchdown();
+                }
+                return;
+            }
+
+            if (isTwoPointConversion) {
+                speakAnnouncer("2-POINT CONVERSION FAILED! Defense Holds.");
+                isTwoPointConversion = false;
+                setTimeout(() => startMidfieldDrive(), 2500);
+                return;
+            }
+
+            const yardsNeeded = lineToGainYardline - (yardline - yardsGained);
+
+            if (yardsGained >= yardsNeeded) {
+                down = 1;
+                yardsToGain = 10;
+                lineToGainYardline = Math.min(99, yardline + 10);
+                triggerFirstDownCelebration(yardsGained);
+            } else {
+                down++;
+                yardsToGain = Math.max(1, lineToGainYardline - yardline);
+                if (down > 4) {
+                    speakAnnouncer(`TURNOVER ON DOWNS! Defense holds!`);
+                    down = 1;
+                    yardline = 20;
+                    lineToGainYardline = 30;
+                    yardsToGain = 10;
+                }
+                updateHUD();
+                openPlaybookModal();
+            }
+        }
+
+        function triggerFirstDownCelebration(yardsGained) {
+            playTone(523, 0.2);
+            playTone(659, 0.2);
+            playTone(784, 0.4);
+
+            spawnConfettiParticles();
+
+            document.getElementById('fd-subtitle').innerText = `GAINED ${yardsGained} YARDS FOR THE 1ST DOWN!`;
+            document.getElementById('firstdown-overlay').classList.remove('hidden');
+            speakAnnouncer(`FIRST DOWN! Sensational line-to-gain conversion!`);
+        }
+
+        function performCelebration(danceType) {
+            playTone(880, 0.3);
+            playTone(1046, 0.5);
+
+            if (activeCarrier && activeCarrier.mesh) {
+                if (danceType === 'GRIDDY') {
+                    activeCarrier.mesh.position.y += 1.2;
+                    activeCarrier.mesh.rotation.y += Math.PI * 2;
+                } else if (danceType === 'SPIKE') {
+                    ballMesh.position.y = 0.2;
+                    activeCarrier.mesh.rotation.x -= 0.5;
+                } else if (danceType === 'POINT') {
+                    activeCarrier.mesh.rotation.y += Math.PI / 2;
+                } else if (danceType === 'SPIN') {
+                    activeCarrier.mesh.rotation.y += Math.PI * 4;
+                }
+            }
+
+            setTimeout(() => {
+                document.getElementById('firstdown-overlay').classList.add('hidden');
+                if (activeCarrier && activeCarrier.mesh) {
+                    activeCarrier.mesh.rotation.set(0, 0, 0);
+                    activeCarrier.mesh.position.y = 0;
+                }
+                updateHUD();
+                openPlaybookModal();
+            }, 1200);
+        }
+
+        function spawnConfettiParticles() {
+            const colors = [0xfacc15, 0x3b82f6, 0xef4444, 0x10b981];
+            for (let i = 0; i < 40; i++) {
+                const geo = new THREE.BoxGeometry(0.2, 0.2, 0.05);
+                const mat = new THREE.MeshBasicMaterial({ color: colors[Math.floor(Math.random() * colors.length)] });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(
+                    activeCarrier ? activeCarrier.mesh.position.x + (Math.random() - 0.5) * 6 : 0,
+                    4 + Math.random() * 4,
+                    activeCarrier ? activeCarrier.mesh.position.z + (Math.random() - 0.5) * 6 : 0
+                );
+                scene.add(mesh);
+                confettiParticles.push({ mesh: mesh, vy: -0.1 - Math.random() * 0.1 });
+            }
+        }
+
+        function updateConfetti() {
+            for (let i = confettiParticles.length - 1; i >= 0; i--) {
+                const p = confettiParticles[i];
+                p.mesh.position.y += p.vy;
+                p.mesh.rotation.x += 0.1;
+                p.mesh.rotation.y += 0.1;
+                if (p.mesh.position.y <= 0) {
+                    scene.remove(p.mesh);
+                    confettiParticles.splice(i, 1);
+                }
+            }
+        }
+
+        function launchKickTrajectory() {
+            const offsetAngle = (kickAimPos - 50) * 0.12;
+            const powerRatio = kickPower / 100;
+            const targetX = offsetAngle;
+            const isGoodAccuracy = Math.abs(kickAimPos - 50) < 18;
+            const isGoodPower = kickPower > 45;
+
+            let progress = 0;
+            const startZ = -40;
+            const targetZ = -65;
+
+            const kickInterval = setInterval(() => {
+                progress += 0.04;
+                ballMesh.position.z = THREE.MathUtils.lerp(startZ, targetZ, progress);
+                ballMesh.position.x = THREE.MathUtils.lerp(0, targetX, progress);
+                ballMesh.position.y = Math.sin(progress * Math.PI) * (10 * powerRatio) + 0.4;
+
+                if (progress >= 1) {
+                    clearInterval(kickInterval);
+                    document.getElementById('kicking-hud').classList.add('hidden');
+
+                    if (isGoodAccuracy && isGoodPower) {
+                        scoreUser += 1;
+                        updateHUD();
+                        playTone(880, 0.4);
+                        playTone(1046, 0.6);
+                        speakAnnouncer(`EXTRA POINT IS GOOD! IT'S THROUGH THE UPRIGHTS!`);
+                    } else {
+                        playTone(150, 0.4, 'sawtooth');
+                        speakAnnouncer(`NO GOOD! Kick drifted wide or lacked distance.`);
+                    }
+
+                    setTimeout(() => {
+                        startMidfieldDrive();
+                    }, 2200);
+                }
+            }, 25);
+        }
+
+        function updateReceiverOverlay() {
+            const overlay = document.getElementById('receiver-overlay');
+            if (!overlay) return;
+            overlay.innerHTML = '';
+
+            if (playState === 'PASSING') {
+                receivers.forEach((wr, i) => {
+                    const tempV = wr.mesh.position.clone().add(new THREE.Vector3(0, 2, 0));
+                    tempV.project(camera);
+
+                    const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (tempV.y * -0.5 + 0.5) * window.innerHeight;
+
+                    const badge = document.createElement('div');
+                    badge.className = 'absolute receiver-badge bg-amber-400 text-slate-950 font-black w-9 h-9 rounded-full flex items-center justify-center text-sm border-2 border-white shadow-xl';
+                    badge.style.left = `${x}px`;
+                    badge.style.top = `${y}px`;
+                    badge.innerText = wr.iconLabel;
+                    badge.onclick = () => throwPassToReceiver(i);
+                    overlay.appendChild(badge);
+                });
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            updateConfetti();
+
+            if (playState === 'PASSING') {
+                receivers.forEach(wr => {
+                    if (wr.targetRoute === 'FLY') wr.mesh.position.z -= wr.speed;
+                    else if (wr.targetRoute === 'SLANT') { wr.mesh.position.z -= wr.speed; wr.mesh.position.x += wr.speed * 0.4; }
+                    else if (wr.targetRoute === 'OUT') { wr.mesh.position.z -= wr.speed * 0.4; wr.mesh.position.x -= wr.speed; }
+                    else wr.mesh.position.z -= wr.speed;
+
+                    if (Math.abs(wr.mesh.position.x) > 28) wr.mesh.position.x = Math.sign(wr.mesh.position.x) * 27.5;
+                });
+
+                defenders.forEach((d, idx) => {
+                    if (d.isDL) {
+                        if (d.blockTimer > 0) {
+                            d.blockTimer--;
+                            d.mesh.position.z += 0.015; 
+                            if (d.blocker) d.blocker.mesh.position.z += 0.015;
+                        } else {
+                            const qbDir = activeQB.mesh.position.clone().sub(d.mesh.position).normalize();
+                            d.mesh.position.add(qbDir.multiplyScalar(d.speed * (aiDifficulty === 'HALL_OF_FAME' ? 1.6 : 1.1)));
+                            if (d.mesh.position.distanceTo(activeQB.mesh.position) < 1.3) {
+                                tackleCarrier();
+                            }
+                        }
+                    } else {
+                        const targetReceiver = receivers[Math.max(0, (idx - (isKickoff ? 0 : 5)) % receivers.length)];
+                        if (targetReceiver) {
+                            const covDir = targetReceiver.mesh.position.clone().add(new THREE.Vector3(0, 0, (aiDifficulty === 'HALL_OF_FAME' ? 0.2 : 0.8))).sub(d.mesh.position).normalize();
+                            d.mesh.position.add(covDir.multiplyScalar(d.speed * (aiDifficulty === 'HALL_OF_FAME' ? 1.15 : 0.95)));
+                        }
+                    }
+                });
+
+                if (keys['w'] || keys['arrowup']) activeQB.mesh.position.z -= activeQB.speed;
+                if (keys['s'] || keys['arrowdown']) activeQB.mesh.position.z += activeQB.speed;
+                if (keys['a'] || keys['arrowleft']) activeQB.mesh.position.x -= activeQB.speed;
+                if (keys['d'] || keys['arrowright']) activeQB.mesh.position.x += activeQB.speed;
+
+                if (activeQB.mesh.position.z <= lineOfScrimmageZ) {
+                    tuckAndRunQB();
+                }
+
+                if (Math.abs(activeQB.mesh.position.x) > 28) {
+                    triggerOutOfBounds(false);
+                }
+
+                ballMesh.position.copy(activeQB.mesh.position).add(new THREE.Vector3(0.3, 0.6, 0));
+            }
+
+            if (playState === 'RUNNING') {
+                if (keys['w'] || keys['arrowup']) activeCarrier.mesh.position.z -= activeCarrier.speed || 0.25;
+                if (keys['s'] || keys['arrowdown']) activeCarrier.mesh.position.z += activeCarrier.speed || 0.25;
+                if (keys['a'] || keys['arrowleft']) activeCarrier.mesh.position.x -= activeCarrier.speed || 0.25;
+                if (keys['d'] || keys['arrowright']) activeCarrier.mesh.position.x += activeCarrier.speed || 0.25;
+
+                if (Math.abs(activeCarrier.mesh.position.x) > 28) {
+                    triggerOutOfBounds(false);
+                    return;
+                }
+
+                ballMesh.position.copy(activeCarrier.mesh.position).add(new THREE.Vector3(0.2, 0.5, 0));
+
+                defenders.forEach(d => {
+                    if (d !== activeCarrier) {
+                        if (d.isStunned) return;
+
+                        const chaseSpeed = d.speed ? d.speed * (aiDifficulty === 'HALL_OF_FAME' ? 1.25 : 1.05) : 0.22;
+                        const dir = activeCarrier.mesh.position.clone().sub(d.mesh.position).normalize();
+                        d.mesh.position.add(dir.multiplyScalar(chaseSpeed));
+
+                        if (d.mesh.position.distanceTo(activeCarrier.mesh.position) < 1.3) {
+                            tackleCarrier();
+                        }
+                    }
+                });
+
+                if (activeCarrier.mesh.position.z <= -50) {
+                    triggerTouchdown();
+                }
+            }
+
+            updateCameraPosition();
+            updateReceiverOverlay();
+            renderer.render(scene, camera);
+        }
+
+        function openFreeAgentMarket() {
+            document.getElementById('free-agent-modal').classList.remove('hidden');
+            document.getElementById('market-coins').innerText = capCoins.toLocaleString();
+        }
+
+        function closeFreeAgentMarket() {
+            document.getElementById('free-agent-modal').classList.add('hidden');
+        }
+
+        function buyFreeAgent(type, cost) {
+            if (capCoins >= cost) {
+                capCoins -= cost;
+                updateHUD();
+                document.getElementById('market-coins').innerText = capCoins.toLocaleString();
+                playTone(784, 0.25);
+
+                if (type === 'OLINE') oLineProtectionBonus += 1.5;
+                if (type === 'QBSPEED') qbSpeedBonus += 0.25;
+                if (type === 'EDGERUSH') edgeRushBonus += 0.3;
+
+                speakAnnouncer(`Free Agent Signed! Team upgraded.`);
+            } else {
+                speakAnnouncer(`Not enough Cap Space!`);
+            }
+        }
+
+        function triggerLikeAction() {
+            playTone(659, 0.2);
+            document.getElementById('like-btn-text').innerText = "Liked!";
+            speakAnnouncer(`Thanks for liking the game!`);
+        }
+
+        function triggerSubscribeAction() {
+            subCountVal += 1;
+            document.getElementById('sub-count').innerText = (subCountVal / 1000).toFixed(1) + "K";
+            document.getElementById('sub-btn-text').innerText = "SUBSCRIBED!";
+            playTone(880, 0.4);
+            speakAnnouncer(`Subscribed! You unlocked Franchise Booster!`);
+        }
+
+        function updateHUD() {
+            document.getElementById('score-user').innerText = scoreUser;
+            document.getElementById('score-cpu').innerText = scoreCpu;
+            document.getElementById('hud-ball-pos').innerText = `OWN ${yardline}`;
+            document.getElementById('user-coins').innerText = capCoins.toLocaleString();
+
+            const downSuffix = down === 1 ? 'st' : down === 2 ? 'nd' : down === 3 ? 'rd' : 'th';
+            document.getElementById('hud-down-dist').innerText = `${down}${downSuffix} & ${yardsToGain}`;
+            document.getElementById('hud-to-gain').innerText = `${yardsToGain} YDS NEEDED`;
+        }
+
+        function speakAnnouncer(msg) {
+            document.getElementById('announcer-text').innerText = msg;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.onload = () => {
+            initEngine();
+        };
+    </script>
+</body>
+</html>

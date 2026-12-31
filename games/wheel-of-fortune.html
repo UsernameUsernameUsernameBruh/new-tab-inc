@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky Spin Wheel</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e24;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: #fff;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-weight: 600;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 400px;
+            height: 400px;
+        }
+
+        /* The Pointer at the top */
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 30px solid #ff4757;
+            z-index: 10;
+            filter: drop-shadow(0px 4px 4px rgba(0,0,0,0.3));
+        }
+
+        canvas {
+            display: block;
+            border-radius: 50%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 0 15px #2f3542;
+        }
+
+        button {
+            margin-top: 40px;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, #ff4757, #ff6b81);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(255, 71, 87, 0.4);
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255, 71, 87, 0.6);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button:disabled {
+            background: #747d8c;
+            box-shadow: none;
+            cursor:not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Spin the Wheel!</h1>
+    
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="400" height="400"></canvas>
+    </div>
+
+    <button id="spinBtn">SPIN</button>
+
+    <script>
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+
+        // Define your prizes and their background colors
+        const prizes = [
+            { label: 'Prize 1', color: '#1abc9c' },
+            { label: 'Prize 2', color: '#3498db' },
+            { label: 'Prize 3', color: '#9b59b6' },
+            { label: 'Prize 4', color: '#f1c40f' },
+            { label: 'Prize 5', color: '#e67e22' },
+            { label: 'Prize 6', color: '#e74c3c' },
+            { label: 'Prize 7', color: '#2ecc71' },
+            { label: 'Prize 8', color: '#34495e' }
+        ];
+
+        const numSegments = prizes.length;
+        const segmentAngle = (2 * Math.PI) / numSegments;
+        
+        let currentAngle = 0;
+        let isSpinning = false;
+
+        // Draw the wheel onto the canvas
+        function drawWheel() {
+            const radius = canvas.width / 2;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            prizes.forEach((prize, i) => {
+                const startAngle = currentAngle + (i * segmentAngle);
+                const endAngle = startAngle + segmentAngle;
+
+                // Draw Slice
+                ctx.beginPath();
+                ctx.moveTo(radius, radius);
+                ctx.arc(radius, radius, radius, startAngle, endAngle);
+                ctx.fillStyle = prize.color;
+                ctx.fill();
+                ctx.stroke();
+
+                // Draw Text
+                ctx.save();
+                ctx.translate(radius, radius);
+                // Rotate to the middle of the slice
+                ctx.rotate(startAngle + segmentAngle / 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.textAlign = 'right';
+                // Offset text from the edge
+                ctx.fillText(prize.label, radius - 30, 6);
+                ctx.restore();
+            });
+
+            // Draw center pin decoration
+            ctx.beginPath();
+            ctx.arc(radius, radius, 20, 0, 2 * Math.PI);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 10;
+        }
+
+        // Spin animation logic
+        function spin() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            // Random spin distance (minimum 3 full rotations + random extra)
+            const spinAngleStart = Math.random() * 10 + 20; 
+            let spinTime = 0;
+            // Total duration of the animation frame loops
+            const spinTimeTotal = Math.random() * 3000 + 4000; 
+
+            function rotateWheel() {
+                spinTime += 30;
+                if (spinTime >= spinTimeTotal) {
+                    stopRotate();
+                    return;
+                }
+                
+                // Quadratic easing out formula for smooth slowing down
+                const easeOut = (t, b, c, d) => {
+                    const ts = (t /= d) * t;
+                    const tc = ts * t;
+                    return b + c * (tc + -3 * ts + 3 * t);
+                };
+
+                const change = easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
+                currentAngle += (change * Math.PI / 180);
+                
+                drawWheel();
+                requestAnimationFrame(rotateWheel);
+            }
+
+            rotateWheel();
+        }
+
+        function stopRotate() {
+            isSpinning = false;
+            spinBtn.disabled = false;
+
+            // Calculate which segment lands at the top pointer (1.5 * Math.PI is 270 degrees / Top)
+            const radius = canvas.width / 2;
+            const degrees = (currentAngle * 180) / Math.PI;
+            
+            // Normalize angle to keep it between 0 and 360
+            const normalizedDegrees = (360 - (degrees % 360)) % 360;
+            
+            // Offset because the pointer is at the very top (270 deg) instead of the right side (0 deg)
+            const pointerOffset = 270; 
+            const winningIndex = Math.floor(((normalizedDegrees + pointerOffset) % 360) / (360 / numSegments));
+
+            // Alert the result
+            alert(`🎉 Congratulations! You won: ${prizes[winningIndex].label}`);
+        }
+
+        spinBtn.addEventListener('click', spin);
+
+        // Initial draw
+        drawWheel();
+    </script>
+</body>
+</html>

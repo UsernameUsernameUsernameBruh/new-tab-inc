@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arithmetical Billiards Simulator</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:#0b1120;color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:1fr 350px;height:100vh;width:100vw}
+@media(max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:minmax(420px,1fr) auto;height:auto;min-height:100vh;overflow:auto}body{overflow:auto}}
+.stage-wrap{position:relative;background:#0b1120;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:420px}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.hud{position:absolute;left:14px;bottom:14px;background:rgba(15,23,42,.86);border:1px solid #1e293b;border-radius:8px;padding:8px 12px;font-family:ui-monospace,monospace;font-size:12px;color:#cbd5e1;pointer-events:none;font-variant-numeric:tabular-nums}
+.panel{background:#111827;border-left:1px solid #1e293b;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.title{font-size:16px;font-weight:700;margin:0}
+.sub{font-size:12px;color:#94a3b8;margin:2px 0 0}
+.sec-label{font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button,select,input[type=number]{font:inherit;color:#f8fafc;background:#1e293b;border:1px solid #334155;border-radius:6px;padding:7px 10px;font-size:12px;cursor:pointer}
+button:hover{background:#273549;border-color:#475569}
+button.primary{background:#0284c7;border-color:#0ea5e9;font-weight:600}
+button.primary:hover{background:#0369a1}
+button.active{background:#0ea5e9;border-color:#38bdf8;color:#082f49;font-weight:600}
+button.warn{color:#fca5a5}
+input[type=number]{width:100%;cursor:text;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+select{width:100%}
+.slider-row{display:flex;flex-direction:column;gap:4px}
+.slider-head{display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1}
+.mono{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#38bdf8}
+input[type=range]{width:100%;accent-color:#38bdf8;cursor:pointer}
+.slider-controls{display:grid;grid-template-columns:1fr 105px;align-items:center;gap:9px}
+.slider-controls input[type=number]{text-align:center;padding:5px 6px}
+.divider{height:1px;background:#1e293b;margin:2px 0}
+.toggle-btn{display:flex;align-items:center;justify-content:space-between;width:100%}
+.trail-controls{display:grid;grid-template-columns:1fr 105px;gap:8px;align-items:center}
+.small-note{font-size:10px;color:#64748b;line-height:1.4}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="stage-wrap">
+<canvas id="canvas"></canvas>
+<div class="hud" id="hud">X: 0.00 · Y: 0.00 · Bounces: 0</div>
+</div>
+
+<aside class="panel">
+<div>
+<h1 class="title">Arithmetical Billiards</h1>
+<p class="sub" id="shapeNote">Pure 2D specular reflection simulator</p>
+</div>
+
+<div class="grid-3">
+<button id="playBtn" class="primary">Pause</button>
+<button id="emitBtn">Re-Emit</button>
+<button id="stepBtn">Step</button>
+</div>
+
+<div>
+<div class="sec-label">Table Shape</div>
+<select id="shapeSelect">
+<option value="circle">Circle</option>
+<option value="rectangle">Rectangle</option>
+<option value="square">Square</option>
+<option value="capsule">Capsule / Pill</option>
+<option value="diamond">Diamond</option>
+<option value="ellipse">Ellipse</option>
+<option value="triangle">Triangle</option>
+<option value="reuleaux">Reuleaux Triangle</option>
+<option value="pentagon">Pentagon</option>
+<option value="hexagon">Hexagon</option>
+<option value="octagon">Octagon</option>
+<option value="cross">Cross</option>
+<option value="bowtie">Bowtie / Hourglass</option>
+<option value="stadium">Bunimovich Stadium</option>
+<option value="sinai">Sinai Billiard</option>
+<option value="annulus">Annulus (Ring)</option>
+<option value="star">5-Point Star</option>
+<option value="cardioid">Cardioid</option>
+<option value="astroid">Astroid</option>
+<option value="deltoid">Deltoid</option>
+<option value="crescent">Crescent</option>
+<option value="lissajous">Lissajous (3:2)</option>
+<option value="sierpinski">Sierpiński Carpet</option>
+<option value="penrose" selected>Penrose Room</option>
+<option value="mandelbrot">Mandelbrot Fractal</option>
+<option value="blank">Custom Canvas</option>
+</select>
+</div>
+
+<div>
+<div class="sec-label">Editor Tool</div>
+<div class="grid-2">
+<button data-tool="origin" class="active">Set X/Y Origin</button>
+<button data-tool="smartPen">Smart Pen</button>
+<button data-tool="basicPen">Basic Pen</button>
+<button data-tool="eraser">Eraser</button>
+</div>
+<div class="grid-2" style="margin-top:6px">
+<button id="undoBtn">Undo Wall</button>
+<button id="clearWallsBtn" class="warn">Clear Custom</button>
+</div>
+</div>
+
+<div class="divider"></div>
+
+<div class="slider-row">
+<div class="slider-head"><span>Balls from Point</span><span class="mono" id="ballCountVal">120</span></div>
+<div class="slider-controls">
+<input type="range" id="ballCount" min="1" max="360000" step="1" value="120">
+<input type="number" id="ballCountNum" min="1" max="360000" step="1" value="120">
+</div>
+</div>
+
+<div class="slider-row">
+<div class="slider-head"><span>Simulation Speed</span><span class="mono" id="speedVal">1.0×</span></div>
+<div class="slider-controls">
+<input type="range" id="speed" min="0.1" max="20" step="0.1" value="1">
+<input type="number" id="speedNum" min="0.1" max="20" step="0.1" value="1">
+</div>
+</div>
+
+<div class="slider-row">
+<div class="slider-head"><span>Launch Direction</span><span class="mono" id="angleVal">0°</span></div>
+<div class="slider-controls">
+<input type="range" id="angle" min="0" max="360" step="1" value="0">
+<input type="number" id="angleNum" min="0" max="360" step="1" value="0">
+</div>
+</div>
+
+<div class="slider-row">
+<div class="slider-head"><span>Cone Spread</span><span class="mono" id="spreadVal">360°</span></div>
+<div class="slider-controls">
+<input type="range" id="spread" min="1" max="360" step="1" value="360">
+<input type="number" id="spreadNum" min="1" max="360" step="1" value="360">
+</div>
+</div>
+
+<div class="divider"></div>
+
+<div>
+<div class="sec-label">Trail Settings</div>
+<div class="slider-head" style="margin-bottom:7px">
+<span>Trail Lifetime</span>
+<span class="mono" id="lifetimeVal">10 seconds</span>
+</div>
+<div class="trail-controls">
+<input type="number" id="trailLifetime" min="0.1" max="86400" step="0.1" value="10">
+<button id="infiniteBtn">∞ Infinite</button>
+</div>
+<p class="small-note">Lifetime is measured in simulation seconds. Infinite trails are kept until re-emitting or clearing the trails.</p>
+</div>
+
+<button id="trailBtn" class="toggle-btn active">
+<span>Path Trails</span><span id="trailState">ON</span>
+</button>
+
+<div class="divider"></div>
+
+<div>
+<div class="sec-label">Start Point (X, Y)</div>
+<div class="grid-2">
+<label style="font-size:11px;color:#94a3b8">X (-1 to 1)
+<input type="number" id="originX" min="-1" max="1" step="0.01" value="0.00" style="margin-top:3px">
+</label>
+<label style="font-size:11px;color:#94a3b8">Y (-1 to 1)
+<input type="number" id="originY" min="-1" max="1" step="0.01" value="0.00" style="margin-top:3px">
+</label>
+</div>
+</div>
+</aside>
+</div>
+
+<script>
+(function(){
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+const hud=document.getElementById('hud');
+const shapeSelect=document.getElementById('shapeSelect');
+const shapeNote=document.getElementById('shapeNote');
+const playBtn=document.getElementById('playBtn');
+const emitBtn=document.getElementById('emitBtn');
+const stepBtn=document.getElementById('stepBtn');
+const undoBtn=document.getElementById('undoBtn');
+const clearWallsBtn=document.getElementById('clearWallsBtn');
+const trailBtn=document.getElementById('trailBtn');
+const trailState=document.getElementById('trailState');
+const ballCountIn=document.getElementById('ballCount');
+const speedIn=document.getElementById('speed');
+const angleIn=document.getElementById('angle');
+const spreadIn=document.getElementById('spread');
+const ballCountNum=document.getElementById('ballCountNum');
+const speedNum=document.getElementById('speedNum');
+const angleNum=document.getElementById('angleNum');
+const spreadNum=document.getElementById('spreadNum');
+const lifetimeIn=document.getElementById('trailLifetime');
+const lifetimeVal=document.getElementById('lifetimeVal');
+const infiniteBtn=document.getElementById('infiniteBtn');
+const originXIn=document.getElementById('originX');
+const originYIn=document.getElementById('originY');
+
+const SHAPE_NOTES={
+circle:'Circular billiard table with uniform radial symmetry',
+rectangle:'Rectangular table with axis-aligned specular walls',
+square:'Square billiard table with rational 90° corners',
+capsule:'Rounded capsule / pill table with straight sides and semicircular ends',
+diamond:'Rotated square / rhombus with 45° and 135° reflections',
+ellipse:'Elliptical table — rays near one focus reflect toward the other',
+triangle:'Equilateral triangular billiard table',
+reuleaux:'Reuleaux triangle — constant-width curved triangle with 120° circular arcs',
+pentagon:'Regular 5-sided polygonal billiard table',
+hexagon:'Regular 6-sided polygonal billiard table',
+octagon:'Regular 8-sided polygonal billiard table',
+cross:'Symmetric plus/cross table with right-angle pockets',
+bowtie:'Hourglass / bowtie polygon meeting at a central pinch point',
+stadium:'Bunimovich stadium — parallel walls + semicircular caps induce chaos',
+sinai:'Sinai billiard — square boundary with a central circular scatterer',
+annulus:'Ring billiard — bounce between an outer circle and inner circular obstacle',
+star:'5-point star with alternating convex and reflex corners',
+cardioid:'Heart-shaped epicycloid boundary with a sharp cusp',
+astroid:'4-cusped hypocycloid (astroid) with concave inward-curving walls',
+deltoid:'3-cusped hypocycloid (deltoid) with triangular-like cusps',
+crescent:'Crescent boundary formed by two intersecting circular arcs',
+lissajous:'3:2 harmonic Lissajous figure boundary',
+sierpinski:'Sierpiński carpet — recursive 3×3 center-hole fractal cavities',
+penrose:'Elliptical Penrose room with side slots and curved inner pockets',
+mandelbrot:'Marching-squares contour of the Mandelbrot set',
+blank:'Blank canvas — draw custom walls with Smart Pen or Basic Pen'
+};
+
+let state={
+shape:'penrose',tool:'origin',running:true,
+ballCount:120,speed:1,angleDeg:0,spreadDeg:360,
+trails:true,trailLifetime:10,trailInfinite:false,
+originX:0,originY:0,totalBounces:0,nextStrokeId:1,
+simTime:0
+};
+
+let baseSegments=[],customSegments=[],allSegments=[],grid=null;
+let balls=[],drawingPts=null,pointerMode=null,lastSmartLabel='';
+let cachedMandelbrot=null,cachedSierpinski=null;
+let stampArr=new Int32Array(0),stamp=1;
+const MAX_TRAIL_BALLS=5000;
+const MAX_TRAIL_POINTS=1000;
+
+function makeSeg(ax,ay,bx,by,isCustom,strokeId){
+const dx=bx-ax,dy=by-ay,lenSq=dx*dx+dy*dy;
+if(lenSq<1e-12)return null;
+const len=Math.sqrt(lenSq);
+return{ax,ay,bx,by,nx:-dy/len,ny:dx/len,lenSq,isCustom:!!isCustom,strokeId};
+}
+
+function polySegs(pts,closed,isCustom,strokeId){
+const out=[];
+for(let i=0;i<pts.length-1;i++){
+const s=makeSeg(pts[i].x,pts[i].y,pts[i+1].x,pts[i+1].y,isCustom,strokeId);
+if(s)out.push(s);
+}
+if(closed&&pts.length>=3){
+const s=makeSeg(pts[pts.length-1].x,pts[pts.length-1].y,pts[0].x,pts[0].y,isCustom,strokeId);
+if(s)out.push(s);
+}
+return out;
+}
+
+function regularPoly(n,r,rot){
+const pts=[];
+for(let i=0;i<n;i++){
+const a=rot+i/n*Math.PI*2;
+pts.push({x:Math.cos(a)*r,y:Math.sin(a)*r});
+}
+return polySegs(pts,true);
+}
+
+function ellipseSegs(rx,ry,steps){
+const pts=[];
+for(let i=0;i<steps;i++){
+const a=i/steps*Math.PI*2;
+pts.push({x:Math.cos(a)*rx,y:Math.sin(a)*ry});
+}
+return polySegs(pts,true);
+}
+
+function capsuleSegs(){
+const halfL=.45,r=.34,steps=36,pts=[];
+for(let i=0;i<=steps;i++){
+const a=-Math.PI/2+Math.PI*(i/steps);
+pts.push({x:halfL+Math.cos(a)*r,y:Math.sin(a)*r});
+}
+for(let i=0;i<=steps;i++){
+const a=Math.PI/2+Math.PI*(i/steps);
+pts.push({x:-halfL+Math.cos(a)*r,y:Math.sin(a)*r});
+}
+return polySegs(pts,true);
+}
+
+function reuleauxSegs(){
+const R=.86,side=R*Math.sqrt(3),steps=40,pts=[];
+const v=[];
+for(let i=0;i<3;i++){
+const a=-Math.PI/2+i*Math.PI*2/3;
+v.push({x:Math.cos(a)*R,y:Math.sin(a)*R});
+}
+for(let e=0;e<3;e++){
+const c=v[e],pA=v[(e+1)%3],pB=v[(e+2)%3];
+const a0=Math.atan2(pA.y-c.y,pA.x-c.x);
+let a1=Math.atan2(pB.y-c.y,pB.x-c.x);
+if(a1<a0)a1+=Math.PI*2;
+for(let i=0;i<steps;i++){
+const th=a0+(a1-a0)*(i/steps);
+pts.push({x:c.x+Math.cos(th)*side,y:c.y+Math.sin(th)*side});
+}
+}
+return polySegs(pts,true);
+}
+
+function bowtieSegs(){
+return polySegs([
+{x:-.84,y:-.68},{x:0,y:0},{x:.84,y:-.68},
+{x:.84,y:.68},{x:0,y:0},{x:-.84,y:.68}
+],true);
+}
+
+function astroidSegs(){
+const r=.86,steps=160,pts=[];
+for(let i=0;i<steps;i++){
+const t=i/steps*Math.PI*2;
+const c=Math.cos(t),s=Math.sin(t);
+pts.push({x:r*c*c*c,y:r*s*s*s});
+}
+return polySegs(pts,true);
+}
+
+function deltoidSegs(){
+const a=.28,steps=160,pts=[];
+for(let i=0;i<steps;i++){
+const t=i/steps*Math.PI*2;
+pts.push({
+x:a*(2*Math.cos(t)+Math.cos(2*t)),
+y:a*(2*Math.sin(t)-Math.sin(2*t))
+});
+}
+return polySegs(pts,true);
+}
+
+function crescentSegs(){
+const rOuter=.86,steps=72,pts=[];
+for(let i=0;i<=steps;i++){
+const th=-Math.PI*.72+Math.PI*1.44*(i/steps);
+pts.push({x:Math.cos(th)*rOuter+.18,y:Math.sin(th)*rOuter});
+}
+const pTop=pts[pts.length-1],pBot=pts[0];
+const cx=.46,cy=0,rInner=Math.hypot(pTop.x-cx,pTop.y-cy);
+const aTop=Math.atan2(pTop.y-cy,pTop.x-cx);
+const aBot=Math.atan2(pBot.y-cy,pBot.x-cx);
+for(let i=1;i<steps;i++){
+const th=aTop+(aBot-aTop)*(i/steps);
+pts.push({x:cx+Math.cos(th)*rInner,y:cy+Math.sin(th)*rInner});
+}
+return polySegs(pts,true);
+}
+
+function crossSegs(){
+const a=.84,b=.30;
+return polySegs([
+{x:-b,y:a},{x:b,y:a},{x:b,y:b},{x:a,y:b},
+{x:a,y:-b},{x:b,y:-b},{x:b,y:-a},{x:-b,y:-a},
+{x:-b,y:-b},{x:-a,y:-b},{x:-a,y:b},{x:-b,y:b}
+],true);
+}
+
+function stadiumSegs(){
+const halfStraight=.42,r=.46,steps=48,pts=[];
+for(let i=0;i<=steps;i++){
+const a=-Math.PI/2+Math.PI*(i/steps);
+pts.push({x:halfStraight+Math.cos(a)*r,y:Math.sin(a)*r});
+}
+for(let i=0;i<=steps;i++){
+const a=Math.PI/2+Math.PI*(i/steps);
+pts.push({x:-halfStraight+Math.cos(a)*r,y:Math.sin(a)*r});
+}
+return polySegs(pts,true);
+}
+
+function sinaiSegs(){
+const outer=polySegs([{x:-.86,y:-.86},{x:.86,y:-.86},{x:.86,y:.86},{x:-.86,y:.86}],true);
+const inner=ellipseSegs(.32,.32,72);
+return outer.concat(inner);
+}
+
+function annulusSegs(){
+return ellipseSegs(.86,.86,120).concat(ellipseSegs(.34,.34,84));
+}
+
+function starSegs(pointsCount,rOuter,rInner,rot){
+const pts=[];
+const total=pointsCount*2;
+for(let i=0;i<total;i++){
+const a=rot+i/total*Math.PI*2;
+const r=i%2===0?rOuter:rInner;
+pts.push({x:Math.cos(a)*r,y:Math.sin(a)*r});
+}
+return polySegs(pts,true);
+}
+
+function cardioidSegs(){
+const steps=160,pts=[];
+for(let i=0;i<steps;i++){
+const t=i/steps*Math.PI*2;
+const r=.44*(1+Math.cos(t));
+pts.push({x:Math.cos(t)*r+.26,y:Math.sin(t)*r});
+}
+return polySegs(pts,true);
+}
+
+function lissajousSegs(){
+const steps=180,pts=[];
+for(let i=0;i<steps;i++){
+const t=i/steps*Math.PI*2;
+pts.push({x:Math.cos(3*t)*.82,y:Math.sin(2*t)*.78});
+}
+return polySegs(pts,true);
+}
+
+function sierpinskiSegs(){
+if(cachedSierpinski)return cachedSierpinski;
+const half=.86,size=half*2;
+const out=polySegs([
+{x:-half,y:-half},{x:half,y:-half},{x:half,y:half},{x:-half,y:half}
+],true);
+function carve(cx,cy,s,depth){
+if(depth<=0)return;
+const sub=s/3;
+const h=sub/2;
+out.push(...polySegs([
+{x:cx-h,y:cy-h},{x:cx+h,y:cy-h},{x:cx+h,y:cy+h},{x:cx-h,y:cy+h}
+],true));
+if(depth===1)return;
+for(let gy=-1;gy<=1;gy++){
+for(let gx=-1;gx<=1;gx++){
+if(gx===0&&gy===0)continue;
+carve(cx+gx*sub,cy+gy*sub,sub,depth-1);
+}
+}
+}
+carve(0,0,size,3);
+cachedSierpinski=out;
+return cachedSierpinski;
+}
+
+function penroseSegs(){
+const rx=.94,ry=.68;
+const slotHalfH=.048;
+const pocketDepth=.24;
+const pocketHalfH=.20;
+const steps=56;
+const pts=[];
+
+for(let i=0;i<=steps;i++){
+const th=Math.PI*(i/steps);
+pts.push({x:Math.cos(th)*rx,y:Math.sin(th)*ry});
+}
+
+pts.push({x:-rx,y:slotHalfH});
+pts.push({x:-rx+pocketDepth,y:slotHalfH});
+pts.push({x:-rx+pocketDepth,y:pocketHalfH});
+for(let i=0;i<=24;i++){
+const th=-Math.PI/2+Math.PI*(i/24);
+pts.push({
+x:-rx+pocketDepth+Math.cos(th)*.14,
+y:Math.sin(th)*pocketHalfH
+});
+}
+pts.push({x:-rx+pocketDepth,y:-pocketHalfH});
+pts.push({x:-rx+pocketDepth,y:-slotHalfH});
+pts.push({x:-rx,y:-slotHalfH});
+
+for(let i=0;i<=steps;i++){
+const th=Math.PI+Math.PI*(i/steps);
+pts.push({x:Math.cos(th)*rx,y:Math.sin(th)*ry});
+}
+
+pts.push({x:rx,y:-slotHalfH});
+pts.push({x:rx-pocketDepth,y:-slotHalfH});
+pts.push({x:rx-pocketDepth,y:-pocketHalfH});
+for(let i=0;i<=24;i++){
+const th=Math.PI/2+Math.PI*(i/24);
+pts.push({
+x:rx-pocketDepth+Math.cos(th)*.14,
+y:Math.sin(th)*pocketHalfH
+});
+}
+pts.push({x:rx-pocketDepth,y:pocketHalfH});
+pts.push({x:rx-pocketDepth,y:slotHalfH});
+pts.push({x:rx,y:slotHalfH});
+
+return polySegs(pts,true);
+}
+
+function mandelbrotSegs(){
+if(cachedMandelbrot)return cachedMandelbrot;
+const N=100,minRe=-2.05,maxRe=.72,minIm=-1.28,maxIm=1.28,maxIter=40,thr=maxIter-.5;
+const f=new Float32Array((N+1)*(N+1));
+for(let iy=0;iy<=N;iy++){
+const ci=minIm+iy/N*(maxIm-minIm);
+for(let ix=0;ix<=N;ix++){
+const cr=minRe+ix/N*(maxRe-minRe);
+let zr=0,zi=0,it=0;
+while(zr*zr+zi*zi<=4&&it<maxIter){
+const nz=zr*zr-zi*zi+cr;
+zi=2*zr*zi+ci;zr=nz;it++;
+}
+f[iy*(N+1)+ix]=it;
+}
+}
+const scale=.88/1.42;
+const toN=(gx,gy)=>({x:(minRe+gx/N*(maxRe-minRe)+.65)*scale,y:-(minIm+gy/N*(maxIm-minIm))*scale});
+const interp=(a,b)=>Math.abs(b-a)<1e-6?.5:Math.max(.05,Math.min(.95,(thr-a)/(b-a)));
+const out=[];
+const add=(p,q)=>{const s=makeSeg(p.x,p.y,q.x,q.y,false);if(s)out.push(s);};
+for(let iy=0;iy<N;iy++)for(let ix=0;ix<N;ix++){
+const v0=f[iy*(N+1)+ix],v1=f[iy*(N+1)+ix+1],
+v2=f[(iy+1)*(N+1)+ix+1],v3=f[(iy+1)*(N+1)+ix];
+const idx=((v0>=thr?1:0)<<3)|((v1>=thr?1:0)<<2)|((v2>=thr?1:0)<<1)|(v3>=thr?1:0);
+if(idx===0||idx===15)continue;
+const T=toN(ix+interp(v0,v1),iy),
+R=toN(ix+1,iy+interp(v1,v2)),
+B=toN(ix+interp(v3,v2),iy+1),
+L=toN(ix,iy+interp(v0,v3));
+if(idx===1||idx===14)add(L,B);
+else if(idx===2||idx===13)add(B,R);
+else if(idx===3||idx===12)add(L,R);
+else if(idx===4||idx===11)add(T,R);
+else if(idx===5){add(T,L);add(B,R);}
+else if(idx===6||idx===9)add(T,B);
+else if(idx===7||idx===8)add(T,L);
+else if(idx===10){add(T,R);add(L,B);}
+}
+cachedMandelbrot=out;
+return out;
+}
+
+function buildShape(id){
+if(id==='circle')return ellipseSegs(.84,.84,150);
+if(id==='rectangle')return polySegs([{x:-.86,y:-.56},{x:.86,y:-.56},{x:.86,y:.56},{x:-.86,y:.56}],true);
+if(id==='square')return polySegs([{x:-.78,y:-.78},{x:.78,y:-.78},{x:.78,y:.78},{x:-.78,y:.78}],true);
+if(id==='capsule')return capsuleSegs();
+if(id==='diamond')return regularPoly(4,.86,0);
+if(id==='ellipse')return ellipseSegs(.88,.58,150);
+if(id==='triangle')return regularPoly(3,.86,Math.PI/2);
+if(id==='reuleaux')return reuleauxSegs();
+if(id==='pentagon')return regularPoly(5,.84,Math.PI/2);
+if(id==='hexagon')return regularPoly(6,.84,0);
+if(id==='octagon')return regularPoly(8,.85,Math.PI/8);
+if(id==='cross')return crossSegs();
+if(id==='bowtie')return bowtieSegs();
+if(id==='stadium')return stadiumSegs();
+if(id==='sinai')return sinaiSegs();
+if(id==='annulus')return annulusSegs();
+if(id==='star')return starSegs(5,.88,.38,-Math.PI/2);
+if(id==='cardioid')return cardioidSegs();
+if(id==='astroid')return astroidSegs();
+if(id==='deltoid')return deltoidSegs();
+if(id==='crescent')return crescentSegs();
+if(id==='lissajous')return lissajousSegs();
+if(id==='sierpinski')return sierpinskiSegs();
+if(id==='penrose')return penroseSegs();
+if(id==='mandelbrot')return mandelbrotSegs();
+return[];
+}
+
+function rebuildGrid(){
+allSegments=baseSegments.concat(customSegments);
+const cols=26,minV=-1.3,cell=2.6/cols;
+const buckets=Array.from({length:cols*cols},()=>[]);
+for(let i=0;i<allSegments.length;i++){
+const s=allSegments[i];
+const x0=Math.max(0,Math.min(cols-1,Math.floor((Math.min(s.ax,s.bx)-minV)/cell)));
+const x1=Math.max(0,Math.min(cols-1,Math.floor((Math.max(s.ax,s.bx)-minV)/cell)));
+const y0=Math.max(0,Math.min(cols-1,Math.floor((Math.min(s.ay,s.by)-minV)/cell)));
+const y1=Math.max(0,Math.min(cols-1,Math.floor((Math.max(s.ay,s.by)-minV)/cell)));
+for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++)buckets[cy*cols+cx].push(i);
+}
+grid={cols,minV,cell,buckets};
+stampArr=new Int32Array(allSegments.length);
+stamp=1;
+}
+
+function trailsAllowed(){
+return state.trails&&balls.length<=MAX_TRAIL_BALLS;
+}
+
+function emitBalls(){
+balls=[];
+state.totalBounces=0;
+state.simTime=0;
+const base=state.angleDeg*Math.PI/180;
+const spr=state.spreadDeg*Math.PI/180;
+const full=state.spreadDeg>=359.5;
+const spd=.68;
+const keepTrails=trailsAllowed()||state.trails&&state.ballCount<=MAX_TRAIL_BALLS;
+for(let i=0;i<state.ballCount;i++){
+let a=base;
+if(state.ballCount>1){
+a=full?base+i/state.ballCount*Math.PI*2:base+(i/(state.ballCount-1)-.5)*spr;
+}
+const hue=state.ballCount===1?198:Math.round(190+i/state.ballCount*165)%360;
+balls.push({
+x:state.originX,y:state.originY,
+vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,
+color:'hsl('+hue+', 86%, 62%)',
+trail:keepTrails?[{x:state.originX,y:state.originY,t:0}]:[]
+});
+}
+}
+
+function addTrail(b,x,y){
+if(!trailsAllowed())return;
+const last=b.trail[b.trail.length-1];
+if(last&&Math.hypot(x-last.x,y-last.y)<.01)return;
+b.trail.push({x,y,t:state.simTime});
+if(!state.trailInfinite&&b.trail.length>MAX_TRAIL_POINTS)b.trail.shift();
+}
+
+function pruneTrail(b){
+if(state.trailInfinite||!b.trail.length)return;
+const cutoff=state.simTime-state.trailLifetime;
+let remove=0;
+while(remove<b.trail.length&&b.trail[remove].t<cutoff)remove++;
+if(remove)b.trail.splice(0,remove);
+}
+
+function stepSim(dt){
+state.simTime+=dt;
+if(!grid||!allSegments.length){
+for(const b of balls){
+b.x+=b.vx*dt;b.y+=b.vy*dt;
+if(Math.abs(b.x)>1.2){b.x=Math.sign(b.x)*1.199;b.vx=-b.vx;}
+if(Math.abs(b.y)>1.2){b.y=Math.sign(b.y)*1.199;b.vy=-b.vy;}
+addTrail(b,b.x,b.y);
+pruneTrail(b);
+}
+return;
+}
+
+for(let i=0;i<balls.length;i++){
+const b=balls[i];
+let rem=dt,it=0;
+while(rem>1e-7&&it<10){
+it++;
+const dx=b.vx*rem,dy=b.vy*rem;
+const nx=b.x+dx,ny=b.y+dy;
+const c0x=Math.max(0,Math.min(grid.cols-1,Math.floor((Math.min(b.x,nx)-.01-grid.minV)/grid.cell)));
+const c1x=Math.max(0,Math.min(grid.cols-1,Math.floor((Math.max(b.x,nx)+.01-grid.minV)/grid.cell)));
+const c0y=Math.max(0,Math.min(grid.cols-1,Math.floor((Math.min(b.y,ny)-.01-grid.minV)/grid.cell)));
+const c1y=Math.max(0,Math.min(grid.cols-1,Math.floor((Math.max(b.y,ny)+.01-grid.minV)/grid.cell)));
+let bestT=2,hit=null;
+stamp++;
+if(stamp>=2147483000){stampArr.fill(0);stamp=1;}
+for(let cy=c0y;cy<=c1y;cy++){
+for(let cx=c0x;cx<=c1x;cx++){
+const bk=grid.buckets[cy*grid.cols+cx];
+for(let k=0;k<bk.length;k++){
+const si=bk[k];
+if(stampArr[si]===stamp)continue;
+stampArr[si]=stamp;
+const s=allSegments[si],sx=s.bx-s.ax,sy=s.by-s.ay;
+const den=dx*sy-dy*sx;
+if(Math.abs(den)<1e-12)continue;
+const qx=s.ax-b.x,qy=s.ay-b.y;
+const t=(qx*sy-qy*sx)/den;
+if(t<0||t>1||t>=bestT)continue;
+const u=(qx*dy-qy*dx)/den;
+if(u<-.0005||u>1.0005)continue;
+bestT=t;hit=s;
+}
+}
+}
+if(hit){
+const hx=b.x+dx*bestT,hy=b.y+dy*bestT;
+let nmx=hit.nx,nmy=hit.ny;
+if(b.vx*nmx+b.vy*nmy>0){nmx=-nmx;nmy=-nmy;}
+const dot=b.vx*nmx+b.vy*nmy;
+b.vx-=2*dot*nmx;b.vy-=2*dot*nmy;
+b.x=hx+nmx*1e-5;b.y=hy+nmy*1e-5;
+state.totalBounces++;
+addTrail(b,hx,hy);
+rem*=Math.max(0,1-bestT);
+}else{
+b.x=nx;b.y=ny;rem=0;
+}
+}
+addTrail(b,b.x,b.y);
+pruneTrail(b);
+}
+}
+
+function perpDist(p,a,b){
+const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;
+if(l2<1e-12)return Math.hypot(p.x-a.x,p.y-a.y);
+const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l2));
+return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+}
+
+function dp(pts,eps){
+if(pts.length<=2)return pts;
+let maxD=0,idx=0;
+for(let i=1;i<pts.length-1;i++){
+const d=perpDist(pts[i],pts[0],pts[pts.length-1]);
+if(d>maxD){maxD=d;idx=i;}
+}
+if(maxD>eps)return dp(pts.slice(0,idx+1),eps).slice(0,-1).concat(dp(pts.slice(idx),eps));
+return[pts[0],pts[pts.length-1]];
+}
+
+function smartConvert(pts,strokeId){
+if(pts.length<2)return[];
+let minX=9,maxX=-9,minY=9,maxY=-9;
+for(const p of pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
+const w=maxX-minX,h=maxY-minY,diag=Math.hypot(w,h);
+if(diag<.03)return[];
+const closed=pts.length>=6&&Math.hypot(pts[0].x-pts[pts.length-1].x,pts[0].y-pts[pts.length-1].y)<Math.max(.14,diag*.28);
+if(!closed){
+let dev=0;
+for(const p of pts)dev=Math.max(dev,perpDist(p,pts[0],pts[pts.length-1]));
+if(dev<Math.max(.025,diag*.08)){
+lastSmartLabel='Snapped Line';
+return polySegs([pts[0],pts[pts.length-1]],false,true,strokeId);
+}
+}else{
+const cx=(minX+maxX)/2,cy=(minY+maxY)/2,rx=w/2,ry=h/2;
+if(rx>.02&&ry>.02){
+let err=0;
+for(const p of pts)err+=Math.abs(Math.hypot((p.x-cx)/rx,(p.y-cy)/ry)-1);
+const simp=dp(pts,diag*.065);
+if(err/pts.length<.13&&simp.length>=5){
+const isCirc=Math.min(rx,ry)/Math.max(rx,ry)>.84;
+const frx=isCirc?(rx+ry)/2:rx,fry=isCirc?(rx+ry)/2:ry;
+const cp=[];
+for(let i=0;i<90;i++){const a=i/90*Math.PI*2;cp.push({x:cx+Math.cos(a)*frx,y:cy+Math.sin(a)*fry});}
+lastSmartLabel=isCirc?'Circle':'Ellipse';
+return polySegs(cp,true,true,strokeId);
+}
+}
+}
+let poly=dp(pts,Math.max(.025,diag*.055));
+if(closed&&poly.length>=3){
+if(Math.hypot(poly[0].x-poly[poly.length-1].x,poly[0].y-poly[poly.length-1].y)<.08)poly=poly.slice(0,-1);
+lastSmartLabel=poly.length+'-gon';
+return polySegs(poly,true,true,strokeId);
+}
+lastSmartLabel='Polyline';
+return polySegs(poly,false,true,strokeId);
+}
+
+function getLayout(){
+const dpr=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;
+if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+}
+const scale=Math.min(w,h)*.44;
+return{w,h,dpr,cx:w/2,cy:h/2,scale};
+}
+
+function toWorld(clientX,clientY){
+const r=canvas.getBoundingClientRect(),L=getLayout();
+return{
+x:Math.max(-1.05,Math.min(1.05,(clientX-r.left-L.cx)/L.scale)),
+y:Math.max(-1.05,Math.min(1.05,-(clientY-r.top-L.cy)/L.scale))
+};
+}
+
+canvas.addEventListener('pointerdown',e=>{
+canvas.setPointerCapture(e.pointerId);
+const p=toWorld(e.clientX,e.clientY);
+if(state.tool==='origin'){pointerMode='origin';setOrigin(p.x,p.y);}
+else if(state.tool==='eraser'){pointerMode='eraser';eraseNear(p);}
+else{pointerMode=state.tool;drawingPts=[p];}
+});
+
+canvas.addEventListener('pointermove',e=>{
+if(!pointerMode)return;
+const p=toWorld(e.clientX,e.clientY);
+if(pointerMode==='origin')setOrigin(p.x,p.y);
+else if(pointerMode==='eraser')eraseNear(p);
+else if(drawingPts){
+const last=drawingPts[drawingPts.length-1];
+if(Math.hypot(p.x-last.x,p.y-last.y)>.014)drawingPts.push(p);
+}
+});
+
+canvas.addEventListener('pointerup',()=>{
+if((pointerMode==='smartPen'||pointerMode==='basicPen')&&drawingPts&&drawingPts.length>=2){
+const sid=state.nextStrokeId++;
+const segs=pointerMode==='smartPen'?smartConvert(drawingPts,sid):
+polySegs(drawingPts,Math.hypot(drawingPts[0].x-drawingPts[drawingPts.length-1].x,drawingPts[0].y-drawingPts[drawingPts.length-1].y)<.08,true,sid);
+if(segs.length){customSegments=customSegments.concat(segs);rebuildGrid();}
+}
+pointerMode=null;drawingPts=null;
+});
+
+function eraseNear(p){
+const before=customSegments.length;
+customSegments=customSegments.filter(s=>perpDist(p,{x:s.ax,y:s.ay},{x:s.bx,y:s.by})>.045);
+if(customSegments.length!==before)rebuildGrid();
+}
+
+function setOrigin(x,y){
+state.originX=Math.max(-1,Math.min(1,x));
+state.originY=Math.max(-1,Math.min(1,y));
+originXIn.value=state.originX.toFixed(2);
+originYIn.value=state.originY.toFixed(2);
+emitBalls();
+}
+
+function render(){
+const L=getLayout();
+ctx.setTransform(L.dpr,0,0,L.dpr,0,0);
+ctx.fillStyle='#0b1120';
+ctx.fillRect(0,0,L.w,L.h);
+const sx=wx=>L.cx+wx*L.scale;
+const sy=wy=>L.cy-wy*L.scale;
+
+ctx.strokeStyle='rgba(148,163,184,.08)';
+ctx.lineWidth=1;
+for(let g=-1;g<=1.001;g+=.25){
+ctx.beginPath();ctx.moveTo(sx(g),sy(-1));ctx.lineTo(sx(g),sy(1));ctx.stroke();
+ctx.beginPath();ctx.moveTo(sx(-1),sy(g));ctx.lineTo(sx(1),sy(g));ctx.stroke();
+}
+
+ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=2.2;
+for(const s of allSegments){
+ctx.strokeStyle=s.isCustom?'#f59e0b':'#e2e8f0';
+ctx.beginPath();ctx.moveTo(sx(s.ax),sy(s.ay));ctx.lineTo(sx(s.bx),sy(s.by));ctx.stroke();
+}
+
+if(drawingPts&&drawingPts.length>1){
+ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;ctx.beginPath();
+ctx.moveTo(sx(drawingPts[0].x),sy(drawingPts[0].y));
+for(let i=1;i<drawingPts.length;i++)ctx.lineTo(sx(drawingPts[i].x),sy(drawingPts[i].y));
+ctx.stroke();
+}
+
+if(trailsAllowed()){
+ctx.lineWidth=1.25;
+for(const b of balls){
+if(b.trail.length<2)continue;
+ctx.strokeStyle=b.color;ctx.globalAlpha=.42;ctx.beginPath();
+ctx.moveTo(sx(b.trail[0].x),sy(b.trail[0].y));
+for(let i=1;i<b.trail.length;i++)ctx.lineTo(sx(b.trail[i].x),sy(b.trail[i].y));
+ctx.stroke();
+}
+ctx.globalAlpha=1;
+}
+
+const radius=balls.length>120?2.4:3.2;
+for(const b of balls){
+ctx.fillStyle=b.color;ctx.beginPath();
+ctx.arc(sx(b.x),sy(b.y),radius,0,Math.PI*2);ctx.fill();
+}
+
+const ox=sx(state.originX),oy=sy(state.originY);
+ctx.strokeStyle='#f59e0b';ctx.lineWidth=1.6;ctx.beginPath();
+ctx.arc(ox,oy,7,0,Math.PI*2);
+ctx.moveTo(ox-11,oy);ctx.lineTo(ox+11,oy);
+ctx.moveTo(ox,oy-11);ctx.lineTo(ox,oy+11);ctx.stroke();
+
+hud.textContent='X: '+state.originX.toFixed(2)+' · Y: '+state.originY.toFixed(2)+
+' · Balls: '+balls.length.toLocaleString()+' · Bounces: '+state.totalBounces.toLocaleString()+
+(!trailsAllowed()&&state.trails?' · Trails paused (over 5,000 balls)':'')+
+(lastSmartLabel?' · '+lastSmartLabel:'');
+}
+
+function connectSlider(slider,number,min,max,setter,formatter,reemit){
+function update(value){
+if(value===''||value===null)return;
+let v=Number(value);
+if(!Number.isFinite(v))return;
+v=Math.max(min,Math.min(max,v));
+if(slider.step==='1')v=Math.round(v);
+slider.value=v;number.value=v;setter(v);formatter(v);
+if(reemit)emitBalls();
+}
+slider.addEventListener('input',()=>update(slider.value));
+number.addEventListener('change',()=>{
+if(number.value===''){number.value=slider.value;return;}
+update(number.value);
+});
+number.addEventListener('keydown',e=>{if(e.key==='Enter')number.blur();});
+}
+
+connectSlider(ballCountIn,ballCountNum,1,360000,
+v=>state.ballCount=v,
+v=>document.getElementById('ballCountVal').textContent=v.toLocaleString(),true);
+
+connectSlider(speedIn,speedNum,.1,20,
+v=>state.speed=v,
+v=>document.getElementById('speedVal').textContent=v.toFixed(1)+'×',false);
+
+connectSlider(angleIn,angleNum,0,360,
+v=>state.angleDeg=v,
+v=>document.getElementById('angleVal').textContent=v+'°',true);
+
+connectSlider(spreadIn,spreadNum,1,360,
+v=>state.spreadDeg=v,
+v=>document.getElementById('spreadVal').textContent=v+'°',true);
+
+lifetimeIn.addEventListener('change',()=>{
+let v=Number(lifetimeIn.value);
+if(!Number.isFinite(v)||v<=0)v=.1;
+v=Math.min(86400,v);
+state.trailLifetime=v;
+lifetimeIn.value=v;
+lifetimeVal.textContent=v+' seconds';
+});
+
+infiniteBtn.addEventListener('click',()=>{
+state.trailInfinite=!state.trailInfinite;
+infiniteBtn.classList.toggle('active',state.trailInfinite);
+lifetimeIn.disabled=state.trailInfinite;
+lifetimeIn.style.opacity=state.trailInfinite?'.4':'1';
+lifetimeVal.textContent=state.trailInfinite?'Infinite':state.trailLifetime+' seconds';
+});
+
+shapeSelect.addEventListener('change',()=>{
+state.shape=shapeSelect.value;
+shapeNote.textContent=SHAPE_NOTES[state.shape]||'Pure 2D specular reflection simulator';
+baseSegments=buildShape(state.shape);
+if(state.shape==='mandelbrot')setOrigin(.18,0);
+else if(state.shape==='penrose')setOrigin(0,0);
+else if(state.shape==='ellipse')setOrigin(.52,0);
+else if(state.shape==='sinai')setOrigin(.55,.55);
+else if(state.shape==='annulus')setOrigin(.6,0);
+else if(state.shape==='crescent')setOrigin(.12,0);
+else if(state.shape==='sierpinski')setOrigin(-.57,0);
+else setOrigin(0,0);
+rebuildGrid();emitBalls();
+});
+
+document.querySelectorAll('[data-tool]').forEach(btn=>{
+btn.addEventListener('click',()=>{
+state.tool=btn.getAttribute('data-tool');
+document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b===btn));
+});
+});
+
+playBtn.addEventListener('click',()=>{
+state.running=!state.running;
+playBtn.textContent=state.running?'Pause':'Play';
+});
+
+emitBtn.addEventListener('click',emitBalls);
+stepBtn.addEventListener('click',()=>{
+state.running=false;playBtn.textContent='Play';
+stepSim(.016*state.speed);
+});
+
+undoBtn.addEventListener('click',()=>{
+if(!customSegments.length)return;
+const lastId=customSegments[customSegments.length-1].strokeId;
+customSegments=customSegments.filter(s=>s.strokeId!==lastId);
+rebuildGrid();
+});
+
+clearWallsBtn.addEventListener('click',()=>{
+customSegments=[];rebuildGrid();
+});
+
+trailBtn.addEventListener('click',()=>{
+state.trails=!state.trails;
+trailState.textContent=state.trails?'ON':'OFF';
+trailBtn.classList.toggle('active',state.trails);
+if(state.trails&&balls.length<=MAX_TRAIL_BALLS){
+for(const b of balls)b.trail=[{x:b.x,y:b.y,t:state.simTime}];
+}else if(!state.trails){
+for(const b of balls)b.trail=[];
+}
+});
+
+originXIn.addEventListener('change',()=>{
+const v=Number(originXIn.value);
+setOrigin(Number.isFinite(v)?v:0,state.originY);
+});
+originYIn.addEventListener('change',()=>{
+const v=Number(originYIn.value);
+setOrigin(state.originX,Number.isFinite(v)?v:0);
+});
+
+let lastTime=performance.now();
+function loop(now){
+const dt=Math.min(.035,(now-lastTime)/1000);
+lastTime=now;
+if(state.running)stepSim(dt*state.speed);
+render();
+requestAnimationFrame(loop);
+}
+
+shapeNote.textContent=SHAPE_NOTES[state.shape]||'Pure 2D specular reflection simulator';
+baseSegments=buildShape(state.shape);
+rebuildGrid();
+emitBalls();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morse Operator: Survival</title>
+    <style>
+        body {
+            background-color: #0a0a0a;
+            color: #33ff33;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #terminal {
+            width: 90%;
+            max-width: 600px;
+            border: 2px solid #33ff33;
+            padding: 20px;
+            background: rgba(0, 40, 0, 0.2);
+            box-shadow: 0 0 20px #004400;
+            border-radius: 10px;
+        }
+
+        .screen-text {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            height: 60px;
+        }
+
+        #input-display {
+            font-size: 2rem;
+            letter-spacing: 5px;
+            height: 40px;
+            color: #fff;
+            text-shadow: 0 0 10px #fff;
+            text-align: center;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        button {
+            background: #004400;
+            color: #33ff33;
+            border: 1px solid #33ff33;
+            padding: 15px;
+            font-size: 1rem;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        button:active {
+            background: #33ff33;
+            color: #000;
+        }
+
+        #telegraph-key {
+            grid-column: span 2;
+            height: 80px;
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 0.8rem;
+        }
+
+        #feedback {
+            height: 20px;
+            text-align: center;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="terminal">
+        <div class="stats">
+            <span>STATION: BRAVO-6</span>
+            <span>SCORE: <span id="score">0</span></span>
+        </div>
+        <hr>
+        <div class="screen-text" id="mission-text">
+            INITIALIZING... TRANSLATE THE SIGNAL TO SAVE THE SQUAD!
+        </div>
+        
+        <div id="input-display"></div>
+        <div id="feedback"></div>
+
+        <div class="controls">
+            <button id="telegraph-key">TAP MORSE (Hold for Dash)</button>
+            <button onclick="submitCode()">SEND SIGNAL</button>
+            <button onclick="clearInput()">CLEAR BUFFER</button>
+        </div>
+    </div>
+
+    <script>
+        const morseMap = {
+            '.-': 'A', '-...': 'B', '-.-.': 'C', '-..': 'D', '.': 'E',
+            '..-.': 'F', '--.': 'G', '....': 'H', '..': 'I', '.---': 'J',
+            '-.-': 'K', '.-..': 'L', '--': 'M', '-.': 'N', '---': 'O',
+            '.--.': 'P', '--.-': 'Q', '.-.': 'R', '...': 'S', '-': 'T',
+            '..-': 'U', '...-': 'V', '.--': 'W', '-..-': 'X', '-.--': 'Y', '--..': 'Z'
+        };
+
+        const missions = ["SOS", "HELP", "SEND", "BASE", "LOST", "RADIO"];
+        let currentTarget = "";
+        let currentMorseInput = "";
+        let translatedWord = "";
+        let score = 0;
+        let pressStart = 0;
+
+        const key = document.getElementById('telegraph-key');
+        const display = document.getElementById('input-display');
+        const missionText = document.getElementById('mission-text');
+        const feedback = document.getElementById('feedback');
+
+        function startNewMission() {
+            currentTarget = missions[Math.floor(Math.random() * missions.length)];
+            missionText.innerText = `INCOMING SIGNAL: Translate "${currentTarget}" into Morse!`;
+            translatedWord = "";
+            currentMorseInput = "";
+            display.innerText = "";
+        }
+
+        // Handle the tapping logic
+        key.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            pressStart = Date.now();
+        });
+
+        key.addEventListener('mouseup', () => {
+            const duration = Date.now() - pressStart;
+            if (duration < 200) {
+                currentMorseInput += ".";
+            } else {
+                currentMorseInput += "-";
+            }
+            display.innerText = currentMorseInput;
+        });
+
+        function submitCode() {
+            const letter = morseMap[currentMorseInput];
+            if (letter) {
+                translatedWord += letter;
+                feedback.innerText = `Letter "${letter}" accepted.`;
+                currentMorseInput = "";
+                display.innerText = translatedWord;
+
+                if (translatedWord === currentTarget) {
+                    score += 100;
+                    document.getElementById('score').innerText = score;
+                    feedback.innerText = "SUCCESS! Signal sent.";
+                    setTimeout(startNewMission, 1500);
+                }
+            } else {
+                feedback.innerText = "INVALID CODE";
+                currentMorseInput = "";
+            }
+        }
+
+        function clearInput() {
+            currentMorseInput = "";
+            translatedWord = "";
+            display.innerText = "";
+            feedback.innerText = "Buffer cleared.";
+        }
+
+        // Start the game
+        startNewMission();
+    </script>
+</body>
+</html>

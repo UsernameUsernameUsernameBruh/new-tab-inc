@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro Chill Synth Pong Battle - Full Edition</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #0d0e15;
+            color: #00ffcc;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+        #game-container {
+            position: relative;
+            border: 4px solid #00ffcc;
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.3);
+        }
+        canvas {
+            display: block;
+            background-color: #050608;
+        }
+        .ui-text {
+            position: absolute;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(0, 255, 204, 0.6);
+        }
+        #score-board { top: 15px; left: 20px; }
+        #lives-board { top: 15px; left: 200px; color: #ff0055; text-shadow: 0 0 8px rgba(255, 0, 85, 0.6); }
+        #boss-health-bar {
+            display: none;
+            position: absolute;
+            top: 15px;
+            left: 65%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 15px;
+            border: 2px solid #ff0055;
+            background: #1a000a;
+        }
+        #boss-fill {
+            width: 100%;
+            height: 100%;
+            background: #ff0055;
+            box-shadow: 0 0 10px #ff0055;
+            transition: width 0.1s ease;
+        }
+        #menu-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(13, 14, 21, 0.95);
+            padding: 40px;
+            border: 3px solid #ff0055;
+            box-shadow: 0 0 30px rgba(255, 0, 85, 0.4);
+            min-width: 400px;
+        }
+        h1 { color: #ff0055; margin-top: 0; font-size: 32px; text-shadow: 0 0 10px #ff0055; }
+        p { color: #00ffcc; font-size: 16px; margin-bottom: 25px; line-height: 1.5; }
+        button {
+            background-color: #00ffcc;
+            color: #0d0e15;
+            border: none;
+            padding: 12px 30px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 255, 204, 0.5);
+        }
+        button:hover {
+            background-color: #ffffff;
+            box-shadow: 0 0 15px #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="score-board" class="ui-text">SCORE: <span id="score">0</span></div>
+    <div id="lives-board" class="ui-text">LIVES: <span id="lives">❤️❤️❤️</span></div>
+    <div id="boss-health-bar"><div id="boss-fill"></div></div>
+    
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+    <div id="menu-screen">
+        <h1 id="menu-title">CHILL PONG BATTLE</h1>
+        <p id="menu-desc">Move mouse to control the paddle.<br>Guard your 3 lives, hit rare 💚 items to heal, and win!</p>
+        <button id="start-btn" onclick="startGame()">PLAY GAME</button>
+    </div>
+</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let audioCtx = null;
+let musicInterval = null;
+let currentNoteIndex = 0;
+
+// Канал 1: Басовый чилл-ритм (Triangle)
+const bassLine = [
+    110.00, 110.00, 130.81, 130.81, 
+    146.83, 146.83, 164.81, 196.00, 
+    110.00, 110.00, 130.81, 130.81, 
+    146.83, 164.81, 98.00,  87.31    
+];
+
+// Канал 2: Пианино/Струнные пады (Sine)
+const stringLine = [
+    220.00, 329.63, 261.63, 392.00,
+    293.66, 440.00, 329.63, 493.88,
+    220.00, 329.63, 261.63, 392.00,
+    293.66, 329.63, 196.00, 174.61
+];
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+}
+
+// Запуск полифонического фонового синтезатора
+function startBackgroundMusic() {
+    if (musicInterval) clearInterval(musicInterval);
+    currentNoteIndex = 0;
+    
+    musicInterval = setInterval(() => {
+        if (!gameRunning || !audioCtx) return;
+        let now = audioCtx.currentTime;
+
+        // --- ЛИНИЯ БАСА ---
+        let oscBass = audioCtx.createOscillator();
+        let gainBass = audioCtx.createGain();
+        oscBass.connect(gainBass);
+        gainBass.connect(audioCtx.destination);
+        
+        oscBass.type = 'triangle';
+        oscBass.frequency.setValueAtTime(bassLine[currentNoteIndex], now);
+        
+        gainBass.gain.setValueAtTime(0, now);
+        gainBass.gain.linearRampToValueAtTime(0.06, now + 0.05);
+        gainBass.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        
+        oscBass.start(now);
+        oscBass.stop(now + 0.35);
+
+        // --- ЛИНИЯ СТРУННЫХ ПАДОВ (STRING MODE) ---
+        let oscString = audioCtx.createOscillator();
+        let gainString = audioCtx.createGain();
+        oscString.connect(gainString);
+        gainString.connect(audioCtx.destination);
+        
+        oscString.type = 'sine';
+        oscString.frequency.setValueAtTime(stringLine[currentNoteIndex], now);
+        
+        gainString.gain.setValueAtTime(0, now);
+        gainString.gain.linearRampToValueAtTime(0.03, now + 0.15); // Медленная Piano/Pad атака
+        gainString.gain.exponentialRampToValueAtTime(0.001, now + 0.6); // Длинный спад звука
+        
+        oscString.start(now);
+        oscString.stop(now + 0.6);
+        
+        currentNoteIndex = (currentNoteIndex + 1) % bassLine.length;
+    }, 350);
+}
+
+function stopBackgroundMusic() {
+    if (musicInterval) {
+        clearInterval(musicInterval);
+        musicInterval = null;
+    }
+}
+
+// Игровые звуковые эффекты
+function playSound(type) {
+    if (!audioCtx) return;
+    let osc = audioCtx.createOscillator();
+    let gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    let now = audioCtx.currentTime;
+    
+    if (type === 'hit') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(580, now + 0.08);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+    } 
+    else if (type === 'wall') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(130, now);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+    }
+    else if (type === 'score') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554, now + 0.06);
+        osc.frequency.setValueAtTime(659, now + 0.12);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.25);
+    }
+    else if (type === 'heal') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now); 
+        osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.3); 
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+    }
+    else if (type === 'lose_life') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.linearRampToValueAtTime(90, now + 0.3);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+    }
+    else if (type === 'gameover') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(60, now + 0.6);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.6);
+    }
+}
+
+let gameRunning = false;
+let score = 0;
+let playerLives = 3;
+const MAX_LIVES = 3;
+const INITIAL_BALL_SPEED = 6;
+
+let player = { x: 30, y: 200, width: 15, height: 90, speed: 8 };
+let ball = { x: 400, y: 250, radius: 8, vx: 5, vy: 3, speed: INITIAL_BALL_SPEED };
+let boss = { x: 740, y: 150, width: 25, height: 160, hp: 5, maxHp: 5, vy: 3.2, active: true };
+let healItem = { x: 0, y: 0, size: 20, active: false, pulse: 0 };
+canvas.addEventListener('mousemove', (e) => {
+    let rect = canvas.getBoundingClientRect();
+    let rootY = e.clientY - rect.top;
+    player.y = rootY - player.height / 2;
+    if (player.y < 0) player.y = 0;
+    if (player.y + player.height > canvas.height) player.y = canvas.height - player.height;
+});
+
+function startGame() {
+    initAudio(); 
+    document.getElementById('menu-screen').style.display = 'none';
+    document.getElementById('boss-health-bar').style.display = 'block';
+    score = 0;
+    playerLives = 3;
+    boss.hp = boss.maxHp;
+    healItem.active = false;
+    resetMatch();
+    gameRunning = true;
+    updateUI();
+    startBackgroundMusic();
+}
+
+function resetMatch() {
+    ball.x = canvas.width / 2;
+    ball.y = canvas.height / 2;
+    ball.speed = INITIAL_BALL_SPEED;
+    ball.vx = -ball.speed;
+    ball.vy = (Math.random() * 2 - 1) * 3;
+}
+
+function updateUI() {
+    document.getElementById('score').innerText = score;
+    document.getElementById('boss-fill').style.width = (boss.hp / boss.maxHp) * 100 + '%';
+    document.getElementById('lives').innerText = '❤️'.repeat(playerLives) || '💔';
+}
+
+function trySpawnHeal() {
+    // 10% шанс спавна аптечки при ударе, если у игрока меньше 3 сердец
+    if (!healItem.active && playerLives < MAX_LIVES && Math.random() < 0.10) {
+        healItem.active = true;
+        healItem.x = 150 + Math.random() * 400;
+        healItem.y = 50 + Math.random() * 380;
+    }
+}
+
+function endGame(isWin) {
+    gameRunning = false;
+    stopBackgroundMusic();
+    document.getElementById('boss-health-bar').style.display = 'none';
+    const title = document.getElementById('menu-title');
+    const desc = document.getElementById('menu-desc');
+    const btn = document.getElementById('start-btn');
+    
+    if (isWin) {
+        title.innerText = "VICTORY!";
+        title.style.color = "#00ffcc";
+        desc.innerText = `You have destroyed the Cyber-Boss!\nFinal Score: ${score}`;
+        btn.innerText = "PLAY AGAIN";
+    } else {
+        playSound('gameover');
+        title.innerText = "GAME OVER";
+        title.style.color = "#ff0055";
+        desc.innerText = `You lost all your lives.\nFinal Score: ${score}`;
+        btn.innerText = "TRY AGAIN";
+    }
+    document.getElementById('menu-screen').style.display = 'block';
+}
+
+function update() {
+    if (!gameRunning) return;
+
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    if (ball.y - ball.radius < 0) {
+        ball.y = ball.radius;
+        ball.vy = -ball.vy;
+        playSound('wall');
+    }
+    if (ball.y + ball.radius > canvas.height) {
+        ball.y = canvas.height - ball.radius;
+        ball.vy = -ball.vy;
+        playSound('wall');
+    }
+
+    if (boss.active) {
+        let bossCenter = boss.y + boss.height / 2;
+        if (bossCenter < ball.y - 20) boss.y += boss.vy;
+        else if (bossCenter > ball.y + 20) boss.y -= boss.vy;
+        if (boss.y < 0) boss.y = 0;
+        if (boss.y + boss.height > canvas.height) boss.y = canvas.height - boss.height;
+    }
+
+    // Коллизия с игроком
+    if (ball.vx < 0 && ball.x - ball.radius <= player.x + player.width && ball.x + ball.radius >= player.x) {
+        if (ball.y > player.y && ball.y < player.y + player.height) {
+            let relativeIntersectY = (player.y + (player.height / 2)) - ball.y;
+            let normalizedIntersectY = (relativeIntersectY / (player.height / 2));
+            ball.vx = Math.abs(ball.vx);
+            ball.vy = -normalizedIntersectY * 5;
+            ball.vx *= 1.05; 
+            score += 10;
+            playSound('hit');
+            trySpawnHeal(); 
+            updateUI();
+        }
+    }
+
+    // Коллизия с боссом
+    if (ball.vx > 0 && ball.x + ball.radius >= boss.x && ball.x - ball.radius <= boss.x + boss.width) {
+        if (ball.y > boss.y && ball.y < boss.y + boss.height) {
+            ball.vx = -Math.abs(ball.vx);
+            playSound('hit');
+        }
+    }
+
+    // Проверка сбора аптечки мячом
+    if (healItem.active) {
+        healItem.pulse += 0.05;
+        let closestX = Math.max(healItem.x, Math.min(ball.x, healItem.x + healItem.size));
+        let closestY = Math.max(healItem.y, Math.min(ball.y, healItem.y + healItem.size));
+        let distanceX = ball.x - closestX;
+        let distanceY = ball.y - closestY;
+        let distanceSquared = (distanceX * distanceX) + (distanceY * distanceY);
+
+        if (distanceSquared < (ball.radius * ball.radius)) {
+            healItem.active = false;
+            if (playerLives < MAX_LIVES) playerLives++;
+            playSound('heal');
+            updateUI();
+        }
+    }
+
+    if (ball.x + ball.radius > canvas.width) {
+        boss.hp--;
+        score += 100;
+        healItem.active = false;
+        updateUI();
+        playSound('score');
+        if (boss.hp <= 0) endGame(true);
+        else resetMatch();
+    }
+
+    if (ball.x - ball.radius < 0) {
+        playerLives--;
+        healItem.active = false;
+        updateUI();
+        if (playerLives <= 0) endGame(false);
+        else {
+            playSound('lose_life');
+            resetMatch();
+        }
+    }
+}
+
+function draw() {
+    ctx.fillStyle = '#050608';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = 'rgba(0, 255, 204, 0.08)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(canvas.width / 2, 0);
+    ctx.lineTo(canvas.width / 2, canvas.height);
+    ctx.stroke();
+
+    if (healItem.active) {
+        let sizeBonus = Math.sin(healItem.pulse) * 3;
+        ctx.fillStyle = '#ff0055';
+        ctx.shadowBlur = 15 + sizeBonus * 2;
+        ctx.shadowColor = '#00ffcc';
+        ctx.fillRect(healItem.x - sizeBonus/2, healItem.y - sizeBonus/2, healItem.size + sizeBonus, healItem.size + sizeBonus);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(healItem.x + healItem.size/2 - 2, healItem.y + 4, 4, healItem.size - 8);
+        ctx.fillRect(healItem.x + 4, healItem.y + healItem.size/2 - 2, healItem.size - 8, 4);
+    }
+
+    ctx.fillStyle = '#00ffcc';
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#00ffcc';
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+
+    ctx.fillStyle = '#ff0055';
+    ctx.shadowColor = '#ff0055';
+    ctx.fillRect(boss.x, boss.y, boss.width, boss.height);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#00ffcc';
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>

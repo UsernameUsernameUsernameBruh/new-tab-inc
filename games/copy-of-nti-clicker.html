@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tabminers | the new tab, inc.</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Font Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        cyber: {
+                            dark: '#06080d',
+                            panel: '#0f172a',
+                            border: '#1e293b',
+                            accent: '#00f0ff',
+                            purple: '#8b5cf6',
+                            pink: '#ec4899',
+                            gold: '#f59e0b',
+                            green: '#10b981'
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                        'spin-slow': 'spin 12s linear infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #06080d;
+            color: #f1f5f9;
+            user-select: none;
+            overflow-x: hidden;
+            transition: background-color 0.5s ease;
+        }
+
+        /* Themes */
+        body.theme-default { background-color: #06080d; }
+        body.theme-matrix { background-color: #021204; color: #00ff66; }
+        body.theme-synthwave { background-color: #1a002c; }
+        body.theme-cosmic { background-color: #03001e; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0a0d14; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+
+        .click-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            animation: floatUp 1s ease-out forwards;
+            z-index: 60;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-80px) scale(1.3); }
+        }
+
+        .gold-tab-btn {
+            animation: goldPulse 0.8s infinite alternate;
+        }
+
+        @keyframes goldPulse {
+            0% { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 10px #f59e0b); }
+            100% { transform: scale(1.15) rotate(5deg); filter: drop-shadow(0 0 25px #ec4899); }
+        }
+
+        .blackhole-glow {
+            box-shadow: 0 0 35px rgba(139, 92, 246, 0.6), inset 0 0 20px rgba(236, 72, 153, 0.4);
+            animation: bhPulse 2s infinite alternate;
+        }
+
+        @keyframes bhPulse {
+            0% { transform: scale(1); box-shadow: 0 0 25px rgba(139, 92, 246, 0.5); }
+            100% { transform: scale(1.02); box-shadow: 0 0 50px rgba(236, 72, 153, 0.8); }
+        }
+
+        .bg-grid {
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        }
+
+        .tab-btn:active { transform: scale(0.92) !important; }
+
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="theme-default font-sans min-h-screen flex flex-col justify-between bg-grid relative overflow-hidden">
+
+    <canvas id="particleCanvas"></canvas>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-cyber-panel/90 backdrop-blur-md border-b border-cyber-border px-4 py-3 sticky top-0 z-40 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyber-purple via-cyber-pink to-cyber-accent flex items-center justify-center shadow-lg shadow-cyber-accent/20">
+                <i class="fa-solid fa-folder-plus text-cyber-dark font-black text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyber-accent via-white to-cyber-purple text-lg leading-tight">
+                    TABMINERS
+                </h1>
+                <p class="text-[10px] text-slate-400 font-mono tracking-widest uppercase">by the new tab, inc.</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- World Switcher Indicator -->
+            <div id="worldPill" class="px-3 py-1 rounded-full bg-slate-900 border border-cyber-purple text-cyber-accent text-xs font-mono font-bold flex items-center gap-1.5">
+                <i id="worldIcon" class="fa-solid fa-globe text-cyber-green"></i>
+                <span id="worldLabel">World 1: Earth</span>
+            </div>
+
+            <!-- Theme Customizer Toggle -->
+            <button id="themesBtn" class="p-2 rounded-lg bg-cyber-dark border border-cyber-border hover:border-cyber-accent text-slate-300 hover:text-cyber-accent transition text-xs flex items-center gap-1.5 font-mono">
+                <i class="fa-solid fa-palette text-cyber-pink"></i>
+                <span class="hidden sm:inline">Skins</span>
+            </button>
+
+            <!-- Mini Terminal Game Launcher -->
+            <button id="hackBtn" class="p-2 rounded-lg bg-cyber-dark border border-cyber-border hover:border-cyber-accent text-slate-300 hover:text-cyber-accent transition text-xs flex items-center gap-1.5 font-mono relative">
+                <i class="fa-solid fa-terminal text-cyber-green"></i>
+                <span class="hidden sm:inline">Hacks</span>
+                <span id="hackBadge" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-cyber-green animate-ping hidden"></span>
+            </button>
+
+            <!-- Achievements Toggle -->
+            <button id="achieveBtn" class="p-2 rounded-lg bg-cyber-dark border border-cyber-border hover:border-cyber-accent text-slate-300 hover:text-cyber-accent transition text-xs flex items-center gap-1.5 font-mono">
+                <i class="fa-solid fa-trophy text-cyber-gold"></i>
+                <span class="hidden sm:inline">Badges</span>
+            </button>
+
+            <!-- Audio Toggle -->
+            <button id="soundToggle" class="p-2 rounded-lg bg-cyber-dark border border-cyber-border hover:border-cyber-accent text-slate-300 hover:text-cyber-accent transition text-xs flex items-center gap-1 font-mono">
+                <i id="soundIcon" class="fa-solid fa-volume-high text-cyber-accent"></i>
+            </button>
+
+            <!-- Stats & Settings -->
+            <button id="statsBtn" class="p-2 rounded-lg bg-cyber-dark border border-cyber-border hover:border-cyber-accent text-slate-300 hover:text-cyber-accent transition text-xs font-mono">
+                <i class="fa-solid fa-chart-line text-cyber-purple"></i>
+            </button>
+            <button id="settingsBtn" class="p-2 rounded-lg bg-cyber-dark border border-cyber-border hover:border-cyber-accent text-slate-300 hover:text-cyber-accent transition text-xs font-mono">
+                <i class="fa-solid fa-gear text-slate-400"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- World Navigation Bar -->
+    <div class="max-w-7xl w-full mx-auto px-4 mt-3">
+        <div class="bg-cyber-dark/90 border border-cyber-border rounded-2xl p-2 flex items-center justify-around font-mono text-xs gap-2">
+            <button id="btnWorldEarth" class="flex-1 py-2 px-3 rounded-xl border border-cyber-accent bg-cyber-accent/10 text-cyber-accent font-bold flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-earth-americas"></i> 1. Earth (Black Hole)
+            </button>
+            <button id="btnWorldMoon" class="flex-1 py-2 px-3 rounded-xl border border-slate-800 bg-slate-900/50 text-slate-500 font-bold flex items-center justify-center gap-2 transition cursor-not-allowed" disabled>
+                <i class="fa-solid fa-moon"></i> 2. Moon (AI Alien)
+            </button>
+            <button id="btnWorldMars" class="flex-1 py-2 px-3 rounded-xl border border-slate-800 bg-slate-900/50 text-slate-500 font-bold flex items-center justify-center gap-2 transition cursor-not-allowed" disabled>
+                <i class="fa-solid fa-meteor"></i> 3. Mars (Mars Rover)
+            </button>
+        </div>
+    </div>
+
+    <!-- World Objective Goal Tracker -->
+    <div class="max-w-7xl w-full mx-auto px-4 mt-3">
+        <div id="goalBanner" class="bg-gradient-to-r from-slate-900 via-cyber-panel to-purple-950/80 rounded-2xl p-4 border border-cyber-purple/50 blackhole-glow relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4 z-10">
+                <div class="w-14 h-14 rounded-full bg-black border-2 border-cyber-purple flex items-center justify-center relative shadow-[0_0_20px_#8b5cf6]">
+                    <i id="goalIcon" class="fa-solid fa-circle-notch text-2xl text-cyber-pink animate-spin-slow"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 id="goalTitle" class="font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyber-accent via-cyber-pink to-cyber-gold font-mono text-base uppercase">
+                            Earth Goal: The Black Hole
+                        </h2>
+                        <span id="goalRewardBadge" class="px-2 py-0.5 rounded text-[10px] bg-cyber-purple/30 text-cyber-accent border border-cyber-purple/50 font-mono font-bold">+100M TPS</span>
+                    </div>
+                    <p id="goalDesc" class="text-xs text-slate-400 font-mono mt-0.5">
+                        Get 1 Billion Tabs to buy The Black Hole & unlock travel to The Moon!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Progress Bar & World Goal Action Button -->
+            <div class="w-full md:w-80 flex flex-col gap-2 z-10 font-mono">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-400">Target Progress:</span>
+                    <span id="goalPercent" class="text-cyber-gold font-bold">0.0%</span>
+                </div>
+                <div class="w-full h-3 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
+                    <div id="goalBar" class="h-full bg-gradient-to-r from-cyber-accent via-cyber-purple to-cyber-pink w-0 transition-all duration-300"></div>
+                </div>
+                <button id="goalActionBtn" class="w-full py-2 rounded-xl bg-slate-800 text-slate-500 border border-slate-700 font-bold text-xs uppercase tracking-wider transition disabled:cursor-not-allowed" disabled>
+                    Buy The Black Hole (1B Tabs)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Game Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative z-10">
+
+        <!-- Left Column: Clicker & Main Stats -->
+        <section class="lg:col-span-5 flex flex-col justify-between items-center bg-cyber-panel/40 backdrop-blur-sm rounded-2xl p-6 border border-cyber-border/80 shadow-2xl relative min-h-[500px]">
+            
+            <!-- Location Badge -->
+            <div class="w-full flex justify-between items-center mb-2">
+                <span id="locationBadge" class="px-3 py-1 rounded-full bg-cyber-purple/20 border border-cyber-purple/50 text-cyber-accent font-mono text-xs flex items-center gap-2">
+                    <i class="fa-solid fa-desktop"></i> <span id="locationName">Local Desktop</span>
+                </span>
+                <span id="multiplierBadge" class="px-2 py-1 rounded bg-cyber-dark text-cyber-gold font-mono text-[11px] border border-cyber-gold/30">
+                    Boost: <span id="locationMultiplier">1x</span>
+                </span>
+            </div>
+
+            <!-- Currency Counter -->
+            <div class="text-center my-2 w-full">
+                <div class="text-xs font-mono text-slate-400 uppercase tracking-widest mb-1">Total Available Tabs</div>
+                <div id="tabCount" class="text-4xl sm:text-5xl font-black font-mono text-white tracking-tight drop-shadow-[0_0_15px_rgba(0,240,255,0.3)]">
+                    0
+                </div>
+                <div class="flex justify-center items-center gap-4 mt-2 text-xs font-mono text-slate-300">
+                    <div>
+                        <span class="text-slate-500">TPS:</span> 
+                        <span id="tpsCount" class="text-cyber-accent font-bold">0</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500">Per Click:</span> 
+                        <span id="tpcCount" class="text-cyber-green font-bold">1</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Mining Target (Big Tab Icon) -->
+            <div class="relative flex items-center justify-center my-auto py-6">
+                <div class="absolute inset-0 rounded-full bg-gradient-to-r from-cyber-accent to-cyber-purple blur-2xl opacity-20 animate-pulse-slow"></div>
+                
+                <button id="mineBtn" class="tab-btn relative group w-48 h-48 sm:w-56 sm:h-56 rounded-3xl bg-gradient-to-b from-slate-800/90 to-cyber-dark/90 border-2 border-cyber-accent/40 hover:border-cyber-accent flex flex-col items-center justify-center shadow-[0_0_40px_rgba(0,240,255,0.25)] transition-all duration-150 transform hover:scale-105 active:scale-95 cursor-pointer">
+                    <div class="absolute top-0 inset-x-0 h-8 bg-slate-900/80 rounded-t-[22px] border-b border-slate-700/50 flex items-center px-4 gap-2">
+                        <div class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></div>
+                        <div class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></div>
+                        <div class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></div>
+                        <div class="ml-2 flex-1 h-3 rounded bg-slate-800 border border-slate-700/50 text-[9px] font-mono text-slate-400 flex items-center px-2 truncate">
+                            https://tabminer.newtab.inc
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex flex-col items-center animate-float">
+                        <i id="mineIcon" class="fa-solid fa-window-restore text-6xl sm:text-7xl text-transparent bg-clip-text bg-gradient-to-tr from-cyber-accent via-white to-cyber-purple group-hover:scale-110 transition-transform duration-200"></i>
+                        <span class="mt-3 font-mono text-xs text-cyber-accent tracking-widest uppercase font-bold opacity-80 group-hover:opacity-100">MINE TAB</span>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Location Launch / Progression -->
+            <div class="w-full mt-2 bg-cyber-dark/80 rounded-xl p-3 border border-cyber-border">
+                <div class="flex justify-between text-xs font-mono mb-1">
+                    <span class="text-slate-400" id="nextLocationLabel">Next Launch: Cloud Data Center</span>
+                    <span class="text-cyber-gold font-bold" id="launchProgressPercent">0%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div id="launchProgressBar" class="h-full bg-gradient-to-r from-cyber-accent via-cyber-purple to-cyber-pink w-0 transition-all duration-300"></div>
+                </div>
+                <button id="launchBtn" class="w-full mt-2 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-500 font-mono text-xs uppercase tracking-wider font-bold transition disabled:cursor-not-allowed" disabled>
+                    <i class="fa-solid fa-rocket mr-1"></i> Launch Location Upgrade
+                </button>
+            </div>
+
+        </section>
+
+        <!-- Right Column: Workers, Standard & OP Upgrades -->
+        <section class="lg:col-span-7 flex flex-col bg-cyber-panel/40 backdrop-blur-sm rounded-2xl border border-cyber-border/80 shadow-2xl overflow-hidden">
+            
+            <div class="flex border-b border-cyber-border bg-cyber-dark/60 font-mono text-xs">
+                <button id="tabWorkers" class="flex-1 py-3 px-3 text-center font-bold text-cyber-accent border-b-2 border-cyber-accent bg-cyber-panel/30 transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-robot"></i> Workers (<span id="workerCountTotal">0</span>)
+                </button>
+                <button id="tabUpgrades" class="flex-1 py-3 px-3 text-center font-bold text-slate-400 border-b-2 border-transparent hover:text-slate-200 transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-microchip"></i> Upgrades (<span id="upgradeCountTotal">0</span>)
+                </button>
+                <button id="tabOPUpgrades" class="flex-1 py-3 px-3 text-center font-bold text-cyber-pink border-b-2 border-transparent hover:text-slate-200 transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-bolt"></i> OP Shop (<span id="opUpgradeCountTotal">0</span>)
+                </button>
+            </div>
+
+            <!-- Workers List Panel -->
+            <div id="panelWorkers" class="flex-1 p-4 space-y-3 overflow-y-auto max-h-[580px]"></div>
+
+            <!-- Upgrades List Panel -->
+            <div id="panelUpgrades" class="flex-1 p-4 space-y-3 overflow-y-auto max-h-[580px] hidden"></div>
+
+            <!-- Super OP Upgrades Shop Panel -->
+            <div id="panelOPUpgrades" class="flex-1 p-4 space-y-3 overflow-y-auto max-h-[580px] hidden"></div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer Stats / Branding -->
+    <footer class="border-t border-cyber-border/60 bg-cyber-dark/80 px-4 py-3 text-center text-xs text-slate-500 font-mono relative z-10 flex flex-col sm:flex-row justify-between items-center gap-2">
+        <div>
+            Tabminers &copy; <span id="year"></span> <span class="text-cyber-accent">the new tab, inc.</span> All rights reserved.
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-cyber-green animate-ping"></span>
+                Autosave Active
+            </span>
+            <button id="resetDataBtn" class="text-rose-400 hover:underline">Reset Game</button>
+        </div>
+    </footer>
+
+    <!-- Golden & Corrupted Glitch Floating Tabs -->
+    <button id="goldenTab" class="hidden absolute z-50 p-4 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black gold-tab-btn shadow-[0_0_30px_#f59e0b] cursor-pointer flex items-center gap-2">
+        <i class="fa-solid fa-bolt text-2xl"></i>
+        <div class="text-left font-mono leading-tight">
+            <div class="text-xs text-slate-900 font-extrabold uppercase">Golden Tab!</div>
+            <div class="text-[10px] text-slate-900 font-semibold">Click for Frenzy!</div>
+        </div>
+    </button>
+
+    <!-- Hacking Mini-Game Terminal Modal -->
+    <div id="hackModal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-950 border-2 border-cyber-green rounded-2xl max-w-lg w-full p-6 relative shadow-[0_0_40px_rgba(16,185,129,0.3)] font-mono">
+            <button id="closeHack" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="text-lg font-bold text-cyber-green flex items-center gap-2 mb-2">
+                <i class="fa-solid fa-terminal"></i> BYPASS FIREWALL TERMINAL
+            </h2>
+            <p class="text-xs text-slate-400 mb-4">Click the node with the matching access code before time runs out to steal tabs!</p>
+            
+            <div class="flex justify-between items-center bg-slate-900 p-3 rounded-lg border border-slate-800 mb-4 text-xs">
+                <div>Time Left: <span id="hackTimer" class="text-cyber-pink font-bold">10s</span></div>
+                <div>Surge Reward: <span id="hackReward" class="text-cyber-gold font-bold">+0 Tabs</span></div>
+            </div>
+
+            <div id="hackGrid" class="grid grid-cols-3 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- Theme Customizer Modal -->
+    <div id="themesModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-cyber-panel border border-cyber-border rounded-2xl max-w-md w-full p-6 relative shadow-2xl font-mono">
+            <button id="closeThemes" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="text-xl font-bold text-cyber-pink flex items-center gap-2 mb-4">
+                <i class="fa-solid fa-palette"></i> Dashboard Skins
+            </h2>
+            <div class="space-y-3" id="themeList"></div>
+        </div>
+    </div>
+
+    <!-- Achievements Modal -->
+    <div id="achieveModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-cyber-panel border border-cyber-border rounded-2xl max-w-xl w-full p-6 relative shadow-2xl font-mono">
+            <button id="closeAchieve" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="text-xl font-bold text-cyber-gold flex items-center gap-2 mb-2">
+                <i class="fa-solid fa-trophy"></i> Badges & Achievements
+            </h2>
+            <p class="text-xs text-slate-400 mb-4">Each unlocked achievement grants a permanent <span class="text-cyber-green font-bold">+2% Tab Output</span> bonus!</p>
+            <div id="achieveList" class="space-y-2.5 max-h-[400px] overflow-y-auto pr-2"></div>
+        </div>
+    </div>
+
+    <!-- Black Hole Victory Modal Cutscene -->
+    <div id="victoryModal" class="fixed inset-0 bg-black/95 backdrop-blur-xl z-50 flex items-center justify-center p-4 hidden text-center">
+        <div class="max-w-xl w-full p-8 border-2 border-cyber-purple rounded-3xl bg-gradient-to-b from-purple-950/80 to-black blackhole-glow font-mono relative">
+            <div class="w-24 h-24 mx-auto rounded-full bg-black border-4 border-cyber-pink flex items-center justify-center mb-6 shadow-[0_0_50px_#ec4899]">
+                <i class="fa-solid fa-circle-notch text-5xl text-cyber-accent animate-spin-slow"></i>
+            </div>
+            <h2 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyber-accent via-cyber-pink to-cyber-gold tracking-wider mb-2">
+                SINGULARITY ACHIEVED!
+            </h2>
+            <p class="text-sm text-slate-300 mb-6">
+                You bought <span class="text-cyber-purple font-bold">The Black Hole</span> for 1 Billion Tabs! You have collapsed all browser tabs in the universe into a central nexus, generating <span class="text-cyber-green font-bold">+100,000,000 TPS</span> permanently!
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="closeVictory" class="flex-1 py-3 rounded-xl bg-cyber-purple text-white font-bold hover:bg-cyber-purple/80 transition">
+                    Keep Playing
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats & Settings Modals -->
+    <div id="statsModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden font-mono">
+        <div class="bg-cyber-panel border border-cyber-border rounded-2xl max-w-md w-full p-6 relative shadow-2xl">
+            <button id="closeStats" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="text-xl font-bold text-cyber-accent flex items-center gap-2 mb-4">
+                <i class="fa-solid fa-chart-pie"></i> Empire Statistics
+            </h2>
+            <div class="space-y-3 text-xs">
+                <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Total Tabs Mined:</span><span id="statTotalTabs" class="text-white font-bold">0</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Manual Clicks:</span><span id="statClicks" class="text-white font-bold">0</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Golden Tabs Caught:</span><span id="statGoldenTabs" class="text-white font-bold">0</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Black Hole Owned:</span><span id="statBlackHole" class="text-cyber-purple font-bold">No</span></div>
+                <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Achievement Bonus:</span><span id="statAchieveBonus" class="text-cyber-green font-bold">+0%</span></div>
+                <div class="flex justify-between py-2"><span class="text-slate-400">Time Mining:</span><span id="statTimePlayed" class="text-cyber-accent font-bold">0s</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden font-mono">
+        <div class="bg-cyber-panel border border-cyber-border rounded-2xl max-w-md w-full p-6 relative shadow-2xl">
+            <button id="closeSettings" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2 mb-4">
+                <i class="fa-solid fa-sliders"></i> Game Settings
+            </h2>
+            <div class="space-y-4 text-xs">
+                <div class="p-3 bg-cyber-dark rounded-xl border border-slate-800">
+                    <div class="text-slate-300 font-bold mb-1">Save Data Management</div>
+                    <div class="flex gap-2 mt-3">
+                        <button id="exportSaveBtn" class="flex-1 py-2 rounded bg-cyber-purple/20 border border-cyber-purple text-cyber-accent hover:bg-cyber-purple/40">Export Save</button>
+                        <button id="importSaveBtn" class="flex-1 py-2 rounded bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700">Import Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME LOGIC SCRIPT -->
+    <script>
+        // --- Web Audio API Synth Effects ---
+        class SoundSystem {
+            constructor() { this.enabled = true; this.ctx = null; }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+            }
+            playClick() {
+                if (!this.enabled) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, this.ctx.currentTime + 0.05);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.05);
+            }
+            playBuy() {
+                if (!this.enabled) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(800, this.ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.2);
+            }
+            playGolden() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.1);
+                osc.frequency.setValueAtTime(783.99, now + 0.2);
+                osc.frequency.setValueAtTime(1046.50, now + 0.3);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(now + 0.5);
+            }
+            playBlackHoleSound() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 1.2);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(now + 1.5);
+            }
+        }
+
+        const audio = new SoundSystem();
+
+        // Canvas Particles
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function spawnParticles(x, y, color = '#00f0ff', count = 20) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    radius: Math.random() * 3 + 2,
+                    color,
+                    alpha: 1,
+                    life: Math.random() * 30 + 20
+                });
+            }
+        }
+
+        function updateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p, idx) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 1 / p.life;
+                if (p.alpha <= 0) {
+                    particles.splice(idx, 1);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            });
+            requestAnimationFrame(updateParticles);
+        }
+        requestAnimationFrame(updateParticles);
+
+        // --- Data Definitions ---
+        const BLACK_HOLE_COST = 1000000000;      // 1 Billion Tabs
+        const BLACK_HOLE_TPS = 100000000;        // +100M TPS
+
+        const AI_ALIEN_COST = 10000000000;        // 10 Billion Tabs
+        const AI_ALIEN_TPS = 1000000000;         // +1 Billion TPS
+
+        const MARS_ROVER_COST = 100000000000;     // 100 Billion Tabs
+        const MARS_ROVER_TPS = 1000000000000;    // +1 Trillion TPS
+
+        const WORKERS_DATA = [
+            // Earth Tier Workers
+            { id: "worker_refresher", world: "earth", name: "Auto-Refresher", baseCost: 15, baseTps: 0.5, icon: "fa-arrows-rotate", desc: "Refreshes background tabs automatically." },
+            { id: "worker_helper", world: "earth", name: "New Tab Helper", baseCost: 100, baseTps: 4, icon: "fa-plus", desc: "Spawns fresh tabs every second." },
+            { id: "worker_bot", world: "earth", name: "Extension Bot", baseCost: 1100, baseTps: 32, icon: "fa-puzzle-piece", desc: "Runs lightweight browser extensions." },
+            { id: "worker_rack", world: "earth", name: "Server Rack", baseCost: 12000, baseTps: 260, icon: "fa-server", desc: "Dedicated high-speed server hardware." },
+            { id: "worker_quantum", world: "earth", name: "Quantum Server", baseCost: 130000, baseTps: 1400, icon: "fa-atom", desc: "Superposition parallel tab processing." },
+            
+            // Moon Tier Workers
+            { id: "worker_lunar_array", world: "moon", name: "Lunar Ray Dish", baseCost: 5000000, baseTps: 25000, icon: "fa-satellite-dish", desc: "Beams tabs across space to Earth." },
+            { id: "worker_ai_alien", world: "moon", name: "AI Alien Worker", baseCost: AI_ALIEN_COST, baseTps: AI_ALIEN_TPS, icon: "fa-user-astronaut", desc: "Extraterrestrial intelligence harvesting 1 Billion Tabs/s!" },
+            
+            // Mars Tier Workers
+            { id: "worker_mars_rover", world: "mars", name: "Mars Rover Worker", baseCost: MARS_ROVER_COST, baseTps: MARS_ROVER_TPS, icon: "fa-robot", desc: "Autonomously mines Martian tabs (+1 Trillion TPS)!" }
+        ];
+
+        const UPGRADES_DATA = [
+            { id: "upg_click_1", name: "Double Clicking", cost: 100, effect: "click_mult", val: 2, desc: "Doubles manual tab click power." },
+            { id: "upg_click_2", name: "Fiber Optic Cable", cost: 1000, effect: "click_mult", val: 2, desc: "Doubles manual tab click power again." },
+            { id: "upg_refresher_1", name: "Turbo Refresh", cost: 500, effect: "worker_mult", workerId: "worker_refresher", val: 2, desc: "Auto-Refreshers are 2x as efficient." },
+            { id: "upg_helper_1", name: "Pin Tab Feature", cost: 5000, effect: "worker_mult", workerId: "worker_helper", val: 2, desc: "New Tab Helpers are 2x as efficient." },
+            { id: "upg_global_1", name: "RAM Upgrade", cost: 250000, effect: "global_mult", val: 1.5, desc: "Increases total TPS by 50%." },
+            { id: "upg_moon_beam", name: "Moon Beam Link", cost: 50000000, effect: "global_mult", val: 3, desc: "Triples all tab production on Moon." }
+        ];
+
+        const OP_UPGRADES_DATA = [
+            { id: "op_multiverse", name: "Quantum Multiverse Sync", cost: 100000000, effect: "global_mult", val: 10, desc: "Multiplies ALL Tab income by 10x!", icon: "fa-infinity" },
+            { id: "op_gpu", name: "Overclocked Singularity GPU", cost: 250000000, effect: "cps_click", val: 0.05, desc: "Clicks give +5% of your total TPS!", icon: "fa-microchip" },
+            { id: "op_ethernet", name: "Superconductive Ethernet", cost: 400000000, effect: "frenzy_boost", val: 3, desc: "Golden Tab Frenzies give massive click power!", icon: "fa-bolt-lightning" },
+            { id: "op_darkmatter", name: "Dark Matter Mining Rig", cost: 600000000, effect: "flat_tps", val: 50000000, desc: "Unlocks passive +50 Million Tabs/sec boost!", icon: "fa-volcano" }
+        ];
+
+        const THEMES = [
+            { id: "default", name: "Default Cyber", class: "theme-default", reqTabs: 0 },
+            { id: "matrix", name: "Matrix Code Rain", class: "theme-matrix", reqTabs: 100000 },
+            { id: "synthwave", name: "Synthwave Grid", class: "theme-synthwave", reqTabs: 5000000 },
+            { id: "cosmic", name: "Cosmic Void", class: "theme-cosmic", reqTabs: 50000000 }
+        ];
+
+        const ACHIEVEMENTS = [
+            { id: "ach_1", name: "First Click", desc: "Mine your very first tab.", check: () => state.manualClicks >= 1 },
+            { id: "ach_2", name: "Tab Novice", desc: "Accumulate 1,000 total tabs.", check: () => state.totalTabsMined >= 1000 },
+            { id: "ach_3", name: "Millionaire", desc: "Accumulate 1,000,000 total tabs.", check: () => state.totalTabsMined >= 1000000 },
+            { id: "ach_4", name: "Black Hole Owner", desc: "Purchase The Legendary Black Hole.", check: () => state.blackHoleOwned },
+            { id: "ach_5", name: "Moon Conqueror", desc: "Unlock The Moon & Buy AI Alien Worker.", check: () => state.aiAlienOwned },
+            { id: "ach_6", name: "Mars Overlord", desc: "Unlock Mars & Buy Mars Rover Worker.", check: () => state.marsRoverOwned }
+        ];
+
+        // --- Game State ---
+        let state = {
+            tabs: 0,
+            totalTabsMined: 0,
+            manualClicks: 0,
+            goldenTabsCaught: 0,
+            hacksCompleted: 0,
+            currentWorld: "earth", // earth, moon, mars
+            unlockedMoon: false,
+            unlockedMars: false,
+            blackHoleOwned: false,
+            aiAlienOwned: false,
+            marsRoverOwned: false,
+            currentTheme: "default",
+            startTime: Date.now(),
+            lastPlayed: Date.now(),
+            workers: {},
+            upgradesPurchased: [],
+            opUpgradesPurchased: [],
+            unlockedAchievements: [],
+            clickMultiplier: 1,
+            globalMultiplier: 1,
+            flatTpsBoost: 0,
+            cpsClickRatio: 0,
+            frenzyMultiplier: 1,
+            workerMultipliers: {}
+        };
+
+        WORKERS_DATA.forEach(w => {
+            state.workers[w.id] = 0;
+            state.workerMultipliers[w.id] = 1;
+        });
+
+        function formatNum(num) {
+            if (num < 1000) return Math.floor(num).toLocaleString();
+            const suffixes = ["", "K", "M", "B", "T", "Qa", "Qi"];
+            const i = Math.floor(Math.log10(num) / 3);
+            if (i >= suffixes.length) return num.toExponential(2);
+            const formatted = (num / Math.pow(10, i * 3)).toFixed(2);
+            return `${formatted} ${suffixes[i]}`;
+        }
+
+        function getWorkerCost(worker) {
+            const count = state.workers[worker.id] || 0;
+            return Math.floor(worker.baseCost * Math.pow(1.15, count));
+        }
+
+        function calculateTPS() {
+            let baseTps = 0;
+            WORKERS_DATA.forEach(w => {
+                const count = state.workers[w.id] || 0;
+                const mult = state.workerMultipliers[w.id] || 1;
+                baseTps += count * w.baseTps * mult;
+            });
+            const achieveBonus = 1 + (state.unlockedAchievements.length * 0.02);
+            let total = (baseTps * state.globalMultiplier * achieveBonus) + state.flatTpsBoost;
+            if (state.blackHoleOwned) total += BLACK_HOLE_TPS;
+            return total * state.frenzyMultiplier;
+        }
+
+        function calculateTPC() {
+            const achieveBonus = 1 + (state.unlockedAchievements.length * 0.02);
+            let tpc = state.clickMultiplier * achieveBonus;
+            if (state.cpsClickRatio > 0) {
+                tpc += calculateTPS() * state.cpsClickRatio;
+            }
+            return tpc * state.frenzyMultiplier;
+        }
+
+        // Elements
+        const tabCountEl = document.getElementById('tabCount');
+        const tpsCountEl = document.getElementById('tpsCount');
+        const tpcCountEl = document.getElementById('tpcCount');
+        const mineBtn = document.getElementById('mineBtn');
+        const panelWorkers = document.getElementById('panelWorkers');
+        const panelUpgrades = document.getElementById('panelUpgrades');
+        const panelOPUpgrades = document.getElementById('panelOPUpgrades');
+
+        const btnWorldEarth = document.getElementById('btnWorldEarth');
+        const btnWorldMoon = document.getElementById('btnWorldMoon');
+        const btnWorldMars = document.getElementById('btnWorldMars');
+
+        const goalTitle = document.getElementById('goalTitle');
+        const goalRewardBadge = document.getElementById('goalRewardBadge');
+        const goalDesc = document.getElementById('goalDesc');
+        const goalPercent = document.getElementById('goalPercent');
+        const goalBar = document.getElementById('goalBar');
+        const goalActionBtn = document.getElementById('goalActionBtn');
+
+        // Render Workers (ANY WORKER CAN BE BOUGHT AT ANY TIME IF AFFORDABLE)
+        function renderWorkers() {
+            panelWorkers.innerHTML = '';
+            let totalCount = 0;
+            WORKERS_DATA.forEach(w => {
+                const count = state.workers[w.id] || 0;
+                totalCount += count;
+                const cost = getWorkerCost(w);
+                const canAfford = state.tabs >= cost;
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                    canAfford ? 'bg-cyber-panel border-cyber-border hover:border-cyber-accent/50 cursor-pointer' : 'bg-cyber-dark/40 border-slate-800/80 opacity-60'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-cyber-dark border border-slate-700 flex items-center justify-center text-cyber-accent text-lg">
+                            <i class="fa-solid ${w.icon}"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold font-mono text-sm text-white flex items-center gap-2">
+                                ${w.name}
+                                <span class="text-xs px-2 py-0.5 rounded bg-cyber-purple/30 text-cyber-accent border border-cyber-purple/40">x${count}</span>
+                                <span class="text-[9px] uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">${w.world}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${w.desc}</div>
+                        </div>
+                    </div>
+                    <button class="px-3 py-2 rounded-lg font-mono text-xs font-bold flex flex-col items-end ${
+                        canAfford ? 'bg-cyber-purple/20 border border-cyber-purple text-cyber-accent hover:bg-cyber-purple/40' : 'bg-slate-800/50 border border-slate-700 text-slate-500'
+                    }">
+                        <span>BUY</span>
+                        <span class="text-[10px] ${canAfford ? 'text-cyber-gold' : 'text-slate-500'}">${formatNum(cost)} Tabs</span>
+                    </button>
+                `;
+                card.addEventListener('click', () => {
+                    if (state.tabs >= cost) {
+                        state.tabs -= cost;
+                        state.workers[w.id] = (state.workers[w.id] || 0) + 1;
+
+                        if (w.id === 'worker_ai_alien') state.aiAlienOwned = true;
+                        if (w.id === 'worker_mars_rover') state.marsRoverOwned = true;
+
+                        audio.playBuy();
+                        checkWorldUnlocks();
+                        updateUI();
+                    }
+                });
+                panelWorkers.appendChild(card);
+            });
+            document.getElementById('workerCountTotal').textContent = totalCount;
+        }
+
+        // Render Upgrades (NO PREREQUISITE LOCKS)
+        function renderUpgrades() {
+            panelUpgrades.innerHTML = '';
+            UPGRADES_DATA.forEach(u => {
+                if (state.upgradesPurchased.includes(u.id)) return;
+                const canAfford = state.tabs >= u.cost;
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                    canAfford ? 'bg-cyber-panel border-cyber-border hover:border-cyber-gold/50 cursor-pointer' : 'bg-cyber-dark/40 border-slate-800/80 opacity-60'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-cyber-dark border border-cyber-gold/40 flex items-center justify-center text-cyber-gold text-lg">
+                            <i class="fa-solid fa-microchip"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold font-mono text-sm text-white">${u.name}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${u.desc}</div>
+                        </div>
+                    </div>
+                    <button class="px-3 py-2 rounded-lg font-mono text-xs font-bold flex flex-col items-end ${
+                        canAfford ? 'bg-cyber-gold/20 border border-cyber-gold text-cyber-gold hover:bg-cyber-gold/40' : 'bg-slate-800/50 border border-slate-700 text-slate-500'
+                    }">
+                        <span>UNLOCK</span>
+                        <span class="text-[10px] ${canAfford ? 'text-cyber-gold' : 'text-slate-500'}">${formatNum(u.cost)} Tabs</span>
+                    </button>
+                `;
+                card.addEventListener('click', () => {
+                    if (state.tabs >= u.cost && !state.upgradesPurchased.includes(u.id)) {
+                        state.tabs -= u.cost;
+                        state.upgradesPurchased.push(u.id);
+                        if (u.effect === 'click_mult') state.clickMultiplier *= u.val;
+                        if (u.effect === 'global_mult') state.globalMultiplier *= u.val;
+                        if (u.effect === 'worker_mult') state.workerMultipliers[u.workerId] *= u.val;
+                        audio.playBuy();
+                        updateUI();
+                    }
+                });
+                panelUpgrades.appendChild(card);
+            });
+            document.getElementById('upgradeCountTotal').textContent = state.upgradesPurchased.length;
+        }
+
+        function renderOPUpgrades() {
+            panelOPUpgrades.innerHTML = '';
+            OP_UPGRADES_DATA.forEach(u => {
+                if (state.opUpgradesPurchased.includes(u.id)) return;
+                const canAfford = state.tabs >= u.cost;
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                    canAfford ? 'bg-cyber-panel border-cyber-pink/50 hover:border-cyber-pink cursor-pointer shadow-[0_0_15px_rgba(236,72,153,0.2)]' : 'bg-cyber-dark/40 border-slate-800/80 opacity-60'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-cyber-dark border border-cyber-pink flex items-center justify-center text-cyber-pink text-lg">
+                            <i class="fa-solid ${u.icon}"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold font-mono text-sm text-white">${u.name}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${u.desc}</div>
+                        </div>
+                    </div>
+                    <button class="px-3 py-2 rounded-lg font-mono text-xs font-bold flex flex-col items-end ${
+                        canAfford ? 'bg-cyber-pink/20 border border-cyber-pink text-cyber-pink hover:bg-cyber-pink/40' : 'bg-slate-800/50 border border-slate-700 text-slate-500'
+                    }">
+                        <span>UNLOCK</span>
+                        <span class="text-[10px] ${canAfford ? 'text-cyber-pink' : 'text-slate-500'}">${formatNum(u.cost)} Tabs</span>
+                    </button>
+                `;
+                card.addEventListener('click', () => {
+                    if (state.tabs >= u.cost && !state.opUpgradesPurchased.includes(u.id)) {
+                        state.tabs -= u.cost;
+                        state.opUpgradesPurchased.push(u.id);
+                        if (u.effect === 'global_mult') state.globalMultiplier *= u.val;
+                        if (u.effect === 'cps_click') state.cpsClickRatio = u.val;
+                        if (u.effect === 'flat_tps') state.flatTpsBoost += u.val;
+                        audio.playGolden();
+                        updateUI();
+                    }
+                });
+                panelOPUpgrades.appendChild(card);
+            });
+            document.getElementById('opUpgradeCountTotal').textContent = state.opUpgradesPurchased.length;
+        }
+
+        // Check World Unlocks
+        function checkWorldUnlocks() {
+            if (state.blackHoleOwned) state.unlockedMoon = true;
+            if (state.aiAlienOwned || (state.workers['worker_ai_alien'] > 0)) state.unlockedMars = true;
+
+            if (state.unlockedMoon) {
+                btnWorldMoon.disabled = false;
+                btnWorldMoon.className = "flex-1 py-2 px-3 rounded-xl border border-cyber-purple bg-cyber-purple/20 text-cyber-purple font-bold flex items-center justify-center gap-2 cursor-pointer transition hover:bg-cyber-purple/40";
+            }
+            if (state.unlockedMars) {
+                btnWorldMars.disabled = false;
+                btnWorldMars.className = "flex-1 py-2 px-3 rounded-xl border border-rose-500 bg-rose-500/20 text-rose-400 font-bold flex items-center justify-center gap-2 cursor-pointer transition hover:bg-rose-500/40";
+            }
+        }
+
+        // World Switchers
+        btnWorldEarth.addEventListener('click', () => switchWorld("earth"));
+        btnWorldMoon.addEventListener('click', () => { if(state.unlockedMoon) switchWorld("moon"); });
+        btnWorldMars.addEventListener('click', () => { if(state.unlockedMars) switchWorld("mars"); });
+
+        function switchWorld(world) {
+            state.currentWorld = world;
+            if (world === "earth") {
+                document.getElementById('worldLabel').textContent = "World 1: Earth";
+                document.getElementById('worldIcon').className = "fa-solid fa-earth-americas text-cyber-green";
+            } else if (world === "moon") {
+                document.getElementById('worldLabel').textContent = "World 2: The Moon";
+                document.getElementById('worldIcon').className = "fa-solid fa-moon text-cyber-purple";
+            } else {
+                document.getElementById('worldLabel').textContent = "World 3: Mars";
+                document.getElementById('worldIcon').className = "fa-solid fa-meteor text-rose-500";
+            }
+            updateGoalBanner();
+        }
+
+        function updateGoalBanner() {
+            if (state.currentWorld === "earth") {
+                goalTitle.textContent = "Earth Goal: The Black Hole";
+                goalRewardBadge.textContent = "+100M TPS";
+                goalDesc.textContent = "Get 1 Billion Tabs to buy The Black Hole & unlock travel to The Moon!";
+
+                const progress = Math.min(100, (state.totalTabsMined / BLACK_HOLE_COST) * 100);
+                goalBar.style.width = `${progress}%`;
+                goalPercent.textContent = `${progress.toFixed(1)}%`;
+
+                if (state.blackHoleOwned) {
+                    goalActionBtn.disabled = true;
+                    goalActionBtn.textContent = "Black Hole Owned (+100M TPS)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-cyber-purple/30 text-cyber-accent border border-cyber-purple font-bold text-xs uppercase tracking-wider cursor-default";
+                } else if (state.tabs >= BLACK_HOLE_COST) {
+                    goalActionBtn.disabled = false;
+                    goalActionBtn.textContent = "Buy The Black Hole (1B Tabs)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-gradient-to-r from-cyber-purple via-cyber-pink to-cyber-gold text-slate-950 font-extrabold text-xs uppercase tracking-wider cursor-pointer hover:brightness-125 shadow-lg shadow-cyber-purple/40 animate-pulse";
+                } else {
+                    goalActionBtn.disabled = true;
+                    goalActionBtn.textContent = "Buy The Black Hole (1B Tabs)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-slate-800 text-slate-500 border border-slate-700 font-bold text-xs uppercase tracking-wider transition disabled:cursor-not-allowed";
+                }
+            } else if (state.currentWorld === "moon") {
+                goalTitle.textContent = "Moon Goal: AI Alien Worker";
+                goalRewardBadge.textContent = "+1 Billion TPS";
+                goalDesc.textContent = "Buy the AI Alien Worker for 10 Billion Tabs to unlock travel to Mars!";
+
+                const progress = Math.min(100, (state.tabs / AI_ALIEN_COST) * 100);
+                goalBar.style.width = `${progress}%`;
+                goalPercent.textContent = `${progress.toFixed(1)}%`;
+
+                if (state.aiAlienOwned) {
+                    goalActionBtn.disabled = true;
+                    goalActionBtn.textContent = "AI Alien Worker Active (+1B TPS)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-cyber-purple/30 text-cyber-accent border border-cyber-purple font-bold text-xs uppercase tracking-wider cursor-default";
+                } else if (state.tabs >= AI_ALIEN_COST) {
+                    goalActionBtn.disabled = false;
+                    goalActionBtn.textContent = "Buy AI Alien Worker (10B Tabs)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-gradient-to-r from-cyber-accent via-cyber-purple to-cyber-pink text-slate-950 font-extrabold text-xs uppercase tracking-wider cursor-pointer hover:brightness-125 shadow-lg shadow-cyber-accent/40 animate-pulse";
+                } else {
+                    goalActionBtn.disabled = true;
+                    goalActionBtn.textContent = "Buy AI Alien Worker (10B Tabs)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-slate-800 text-slate-500 border border-slate-700 font-bold text-xs uppercase tracking-wider transition disabled:cursor-not-allowed";
+                }
+            } else {
+                goalTitle.textContent = "Mars Goal: Mars Rover Worker";
+                goalRewardBadge.textContent = "+1 Trillion TPS";
+                goalDesc.textContent = "Deploy the Mars Rover Worker for 100 Billion Tabs!";
+
+                const progress = Math.min(100, (state.tabs / MARS_ROVER_COST) * 100);
+                goalBar.style.width = `${progress}%`;
+                goalPercent.textContent = `${progress.toFixed(1)}%`;
+
+                if (state.marsRoverOwned) {
+                    goalActionBtn.disabled = true;
+                    goalActionBtn.textContent = "Mars Rover Active (+1 Trillion TPS)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-rose-950/50 text-rose-400 border border-rose-500 font-bold text-xs uppercase tracking-wider cursor-default";
+                } else if (state.tabs >= MARS_ROVER_COST) {
+                    goalActionBtn.disabled = false;
+                    goalActionBtn.textContent = "Buy Mars Rover Worker (100B Tabs)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-gradient-to-r from-rose-500 via-amber-500 to-cyber-gold text-slate-950 font-extrabold text-xs uppercase tracking-wider cursor-pointer hover:brightness-125 shadow-lg shadow-rose-500/40 animate-pulse";
+                } else {
+                    goalActionBtn.disabled = true;
+                    goalActionBtn.textContent = "Buy Mars Rover Worker (100B Tabs)";
+                    goalActionBtn.className = "w-full py-2 rounded-xl bg-slate-800 text-slate-500 border border-slate-700 font-bold text-xs uppercase tracking-wider transition disabled:cursor-not-allowed";
+                }
+            }
+        }
+
+        goalActionBtn.addEventListener('click', () => {
+            if (state.currentWorld === "earth" && state.tabs >= BLACK_HOLE_COST && !state.blackHoleOwned) {
+                state.tabs -= BLACK_HOLE_COST;
+                state.blackHoleOwned = true;
+                audio.playBlackHoleSound();
+                spawnParticles(window.innerWidth / 2, window.innerHeight / 2, "#8b5cf6", 150);
+                document.getElementById('victoryModal').classList.remove('hidden');
+                checkWorldUnlocks();
+                updateUI();
+            } else if (state.currentWorld === "moon" && state.tabs >= AI_ALIEN_COST && !state.aiAlienOwned) {
+                state.tabs -= AI_ALIEN_COST;
+                state.aiAlienOwned = true;
+                state.workers['worker_ai_alien'] = (state.workers['worker_ai_alien'] || 0) + 1;
+                audio.playGolden();
+                spawnParticles(window.innerWidth / 2, window.innerHeight / 2, "#00f0ff", 150);
+                checkWorldUnlocks();
+                updateUI();
+            } else if (state.currentWorld === "mars" && state.tabs >= MARS_ROVER_COST && !state.marsRoverOwned) {
+                state.tabs -= MARS_ROVER_COST;
+                state.marsRoverOwned = true;
+                state.workers['worker_mars_rover'] = (state.workers['worker_mars_rover'] || 0) + 1;
+                audio.playGolden();
+                spawnParticles(window.innerWidth / 2, window.innerHeight / 2, "#f43f5e", 150);
+                checkWorldUnlocks();
+                updateUI();
+            }
+        });
+
+        // Mine click handler
+        mineBtn.addEventListener('click', (e) => {
+            const tpc = calculateTPC();
+            state.tabs += tpc;
+            state.totalTabsMined += tpc;
+            state.manualClicks++;
+
+            audio.playClick();
+            const rect = mineBtn.getBoundingClientRect();
+            const x = e.clientX || (rect.left + rect.width / 2);
+            const y = e.clientY || (rect.top + rect.height / 2);
+
+            spawnParticles(x, y, '#00f0ff', 8);
+            checkAchievements();
+            updateUI();
+        });
+
+        // UI Refresh
+        function updateUI() {
+            tabCountEl.textContent = formatNum(state.tabs);
+            tpsCountEl.textContent = formatNum(calculateTPS());
+            tpcCountEl.textContent = formatNum(calculateTPC());
+
+            renderWorkers();
+            renderUpgrades();
+            renderOPUpgrades();
+            checkWorldUnlocks();
+            updateGoalBanner();
+        }
+
+        // Main Ticker
+        let lastTick = Date.now();
+        setInterval(() => {
+            const now = Date.now();
+            const delta = (now - lastTick) / 1000;
+            lastTick = now;
+
+            const gained = calculateTPS() * delta;
+            state.tabs += gained;
+            state.totalTabsMined += gained;
+
+            tabCountEl.textContent = formatNum(state.tabs);
+            tpsCountEl.textContent = formatNum(calculateTPS());
+            updateGoalBanner();
+            checkAchievements();
+        }, 100);
+
+        function saveGame() {
+            state.lastPlayed = Date.now();
+            localStorage.setItem('tabminers_save_data', JSON.stringify(state));
+        }
+
+        window.onload = () => {
+            document.getElementById('year').textContent = new Date().getFullYear();
+            const saved = localStorage.getItem('tabminers_save_data');
+            const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+            if (saved) {
+                try {
+                    const parsedSave = JSON.parse(saved);
+                    const lastPlayed = parsedSave.lastPlayed || 0;
+                    
+                    if (Date.now() - lastPlayed > ONE_DAY_MS) {
+                        localStorage.removeItem('tabminers_save_data');
+                        const modal = document.createElement('div');
+                        modal.className = "fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-rose-950 border border-rose-500 text-rose-200 px-4 py-2 rounded-xl text-xs font-mono shadow-2xl animate-bounce";
+                        modal.innerHTML = `<i class="fa-solid fa-clock-rotate-left mr-2"></i> Your previous save was older than 24 hours and expired! Starting fresh today.`;
+                        document.body.appendChild(modal);
+                        setTimeout(() => modal.remove(), 6000);
+                    } else {
+                        state = { ...state, ...parsedSave };
+                    }
+                } catch(e){}
+            }
+
+            // Immediately bump lastPlayed on launch to refresh the 24-hour window
+            saveGame();
+            checkWorldUnlocks();
+            updateUI();
+        };
+
+        window.addEventListener('beforeunload', () => saveGame());
+        setInterval(() => saveGame(), 5000);
+    </script>
+</body>
+</html>

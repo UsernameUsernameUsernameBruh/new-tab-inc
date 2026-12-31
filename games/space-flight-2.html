@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Glider 3D</title>
+    <!-- Tailwind CSS for UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0c10;
+            font-family: 'Orbitron', sans-serif;
+            touch-action: none; /* Prevent pull-to-refresh on mobile */
+        }
+        
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none; /* Let clicks pass through to canvas if needed */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .hud-element {
+            pointer-events: auto;
+        }
+
+        .glass-panel {
+            background: rgba(11, 12, 16, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(69, 252, 255, 0.3);
+            box-shadow: 0 0 20px rgba(69, 252, 255, 0.2);
+        }
+
+        .neon-text {
+            color: #fff;
+            text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px #45fcff, 0 0 40px #45fcff, 0 0 80px #45fcff;
+        }
+
+        .neon-btn {
+            background: linear-gradient(45deg, #1f2833, #0b0c10);
+            border: 2px solid #45fcff;
+            color: #45fcff;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+        }
+
+        .neon-btn:hover {
+            background: #45fcff;
+            color: #0b0c10;
+            box-shadow: 0 0 15px #45fcff, 0 0 30px #45fcff;
+        }
+
+        #score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            display: none;
+        }
+
+        #multiplier-display {
+            color: #ffaa00;
+            font-size: 1rem;
+            margin-left: 10px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        
+        <!-- Score (Top Left) -->
+        <div id="score-display" class="hud-element z-20">
+            SCORE: <span id="score-val">0</span>
+            <span id="multiplier-display">x1</span>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="glass-panel p-8 rounded-2xl flex flex-col items-center justify-center hud-element transform transition-transform duration-500 scale-100">
+            <h1 class="text-5xl md:text-7xl font-black mb-2 neon-text text-center">NEON<br>GLIDER</h1>
+            <p class="text-gray-300 mb-8 text-center max-w-md">Dodge the obsidian pillars. Collect the core fragments. Survive the speed.</p>
+            
+            <div class="flex gap-4 text-sm text-gray-400 mb-6 text-center">
+                <div>💻 WASD / Arrows to Move</div>
+                <div>📱 Drag to Move</div>
+            </div>
+
+            <button id="start-btn" class="neon-btn px-8 py-4 rounded-lg font-bold text-xl w-full max-w-xs">INITIALIZE</button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="glass-panel p-8 rounded-2xl flex flex-col items-center justify-center hud-element hidden">
+            <h2 class="text-4xl md:text-5xl font-bold mb-4 text-red-500" style="text-shadow: 0 0 10px red, 0 0 20px red;">SYSTEM FAILURE</h2>
+            <div class="text-2xl text-white mb-2">FINAL SCORE</div>
+            <div id="final-score" class="text-6xl font-black neon-text mb-8">0</div>
+            
+            <button id="restart-btn" class="neon-btn px-8 py-4 rounded-lg font-bold text-xl w-full max-w-xs">REBOOT</button>
+        </div>
+
+    </div>
+
+    <!-- Game Logic -->
+    <script>
+        // --- Core Variables ---
+        let scene, camera, renderer;
+        let player, engineGlow;
+        let obstacles = [];
+        let collectibles = [];
+        let particles = [];
+        let groundChunks = [];
+        
+        // Game State
+        let gameState = 'START'; // START, PLAYING, GAMEOVER
+        let score = 0;
+        let gameSpeed = 60; // Initial speed
+        let maxSpeed = 150;
+        let speedMultiplier = 1;
+        let distanceTravelled = 0;
+        let lastTime = 0;
+
+        // Input Setup
+        const input = { x: 0, y: 0 };
+        const playerLimits = { minX: -12, maxX: 12, minY: 1, maxY: 10 };
+        let targetPlayerPos = new THREE.Vector3(0, 3, 0);
+        let isDragging = false;
+        let previousTouch = { x: 0, y: 0 };
+
+        // Colors & Materials
+        const colors = {
+            bg: 0x1a0f2e,
+            fog: 0x1a0f2e,
+            player: 0x45fcff,
+            obstacle: 0x111118,
+            obstacleEdge: 0xff0055,
+            collectible: 0xffdd00,
+            ground: 0x0f172a,
+            grid: 0x38bdf8
+        };
+
+        // --- Initialization ---
+        function init() {
+            const canvas = document.getElementById('game-canvas');
+            
+            // Renderer Setup
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap pixel ratio for performance
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            // Scene Setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(colors.bg);
+            scene.fog = new THREE.Fog(colors.fog, 20, 100);
+
+            // Camera Setup
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 150);
+            camera.position.set(0, 5, 12); // Positioned behind and slightly above player
+            
+            setupLighting();
+            createEnvironment();
+            createPlayer();
+            initObjectPools();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+            document.addEventListener('keydown', onKeyDown, false);
+            document.addEventListener('keyup', onKeyUp, false);
+            
+            // Touch/Mouse events for dragging
+            document.addEventListener('mousedown', onPointerDown, false);
+            document.addEventListener('mousemove', onPointerMove, false);
+            document.addEventListener('mouseup', onPointerUp, false);
+            document.addEventListener('touchstart', onPointerDown, {passive: false});
+            document.addEventListener('touchmove', onPointerMove, {passive: false});
+            document.addEventListener('touchend', onPointerUp, false);
+
+            // UI Listeners
+            document.getElementById('start-btn').addEventListener('click', startGame);
+            document.getElementById('restart-btn').addEventListener('click', resetGame);
+
+            // Start Animation Loop
+            lastTime = performance.now();
+            requestAnimationFrame(animate);
+        }
+
+        // --- Lighting ---
+        function setupLighting() {
+            // Ambient light for base visibility
+            const ambientLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.4);
+            scene.add(ambientLight);
+
+            // Directional light for shadows and highlights
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(20, 40, -20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 10;
+            dirLight.shadow.camera.far = 100;
+            dirLight.shadow.camera.left = -30;
+            dirLight.shadow.camera.right = 30;
+            dirLight.shadow.camera.top = 30;
+            dirLight.shadow.camera.bottom = -30;
+            scene.add(dirLight);
+
+            // Add a subtle colored light from below to emphasize the neon look
+            const bottomLight = new THREE.DirectionalLight(colors.player, 0.3);
+            bottomLight.position.set(0, -10, 0);
+            scene.add(bottomLight);
+        }
+
+        // --- Environment Creation ---
+        function createEnvironment() {
+            // Create endless ground using scrolling chunks
+            const groundMat = new THREE.MeshStandardMaterial({ 
+                color: colors.ground,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+
+            const gridGeo = new THREE.PlaneGeometry(60, 100, 10, 10);
+            
+            for (let i = 0; i < 3; i++) {
+                const chunk = new THREE.Group();
+
+                // Main ground plane
+                const ground = new THREE.Mesh(gridGeo, groundMat);
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                chunk.add(ground);
+
+                // Add grid lines (simulated using wireframe on top)
+                const wireMat = new THREE.MeshBasicMaterial({ color: colors.grid, wireframe: true, transparent: true, opacity: 0.15 });
+                const wire = new THREE.Mesh(gridGeo, wireMat);
+                wire.rotation.x = -Math.PI / 2;
+                wire.position.y = 0.05; // Slightly above ground
+                chunk.add(wire);
+
+                // Add some scenic low-poly mountains on the sides
+                addMountains(chunk, -25);
+                addMountains(chunk, 25);
+
+                chunk.position.z = -i * 100; // Position chunks sequentially
+                scene.add(chunk);
+                groundChunks.push(chunk);
+            }
+        }
+
+        function addMountains(parent, xOffset) {
+            const geo = new THREE.ConeGeometry(5, 10, 4);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x111, flatShading: true });
+            
+            for(let i=0; i<3; i++) {
+                const mountain = new THREE.Mesh(geo, mat);
+                mountain.position.set(
+                    xOffset + (Math.random() * 10 - 5),
+                    (Math.random() * 5) + 2,
+                    (Math.random() * 80) - 40
+                );
+                mountain.rotation.y = Math.random() * Math.PI;
+                
+                // Scale variablity
+                const scale = 0.5 + Math.random() * 1.5;
+                mountain.scale.set(scale, scale, scale);
+                
+                parent.add(mountain);
+            }
+        }
+
+        // --- Player Creation ---
+        function createPlayer() {
+            player = new THREE.Group();
+
+            // Ship Body (Sleek aerodynamic shape)
+            const bodyGeo = new THREE.ConeGeometry(0.8, 3, 4);
+            const bodyMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffffff, 
+                metalness: 0.8, 
+                roughness: 0.2,
+                flatShading: true
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.rotation.x = -Math.PI / 2;
+            body.castShadow = true;
+            player.add(body);
+
+            // Ship Wings
+            const wingGeo = new THREE.BoxGeometry(4, 0.2, 1);
+            const wingMat = new THREE.MeshStandardMaterial({ color: colors.player, metalness: 0.5, roughness: 0.5 });
+            const wings = new THREE.Mesh(wingGeo, wingMat);
+            wings.position.set(0, 0, 0.5);
+            wings.castShadow = true;
+            player.add(wings);
+
+            // Engine Glow
+            const glowGeo = new THREE.SphereGeometry(0.4, 8, 8);
+            const glowMat = new THREE.MeshBasicMaterial({ color: colors.player, transparent: true, opacity: 0.8 });
+            engineGlow = new THREE.Mesh(glowGeo, glowMat);
+            engineGlow.position.set(0, 0, 1.5);
+            player.add(engineGlow);
+
+            // Engine Light
+            const engineLight = new THREE.PointLight(colors.player, 1, 10);
+            engineLight.position.set(0, 0, 1.5);
+            player.add(engineLight);
+
+            player.position.copy(targetPlayerPos);
+            scene.add(player);
+        }
+
+        // --- Object Pools (Obstacles & Collectibles) ---
+        function initObjectPools() {
+            // Obstacles (Spiky Obsidian pillars)
+            const obsGeo = new THREE.CylinderGeometry(0, 1.5, 8, 5); // Pyramid-like
+            const obsMat = new THREE.MeshStandardMaterial({ 
+                color: colors.obstacle, 
+                metalness: 0.9, 
+                roughness: 0.1,
+                flatShading: true
+            });
+            
+            // To make obstacles pop, add a wireframe overlay
+            const edgeMat = new THREE.MeshBasicMaterial({ color: colors.obstacleEdge, wireframe: true, transparent: true, opacity: 0.5 });
+
+            for (let i = 0; i < 20; i++) {
+                const group = new THREE.Group();
+                const mesh = new THREE.Mesh(obsGeo, obsMat);
+                const edges = new THREE.Mesh(obsGeo, edgeMat);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                
+                group.add(mesh);
+                group.add(edges);
+                
+                group.position.set(0, -100, 0); // Hide initially
+                group.active = false;
+                
+                // Add bounding sphere radius for collision
+                group.hitRadius = 1.2;
+                
+                scene.add(group);
+                obstacles.push(group);
+            }
+
+            // Collectibles (Glowing Octahedrons)
+            const colGeo = new THREE.OctahedronGeometry(0.8, 0);
+            const colMat = new THREE.MeshStandardMaterial({ 
+                color: colors.collectible, 
+                emissive: colors.collectible,
+                emissiveIntensity: 0.5,
+                metalness: 1, 
+                roughness: 0,
+                flatShading: true
+            });
+
+            for (let i = 0; i < 15; i++) {
+                const mesh = new THREE.Mesh(colGeo, colMat);
+                mesh.position.set(0, -100, 0);
+                mesh.active = false;
+                mesh.hitRadius = 1.0;
+                
+                // Add a local light to collectibles
+                const colLight = new THREE.PointLight(colors.collectible, 0.5, 5);
+                mesh.add(colLight);
+
+                scene.add(mesh);
+                collectibles.push(mesh);
+            }
+        }
+
+        function spawnObject(type, zPosition) {
+            let pool = type === 'obstacle' ? obstacles : collectibles;
+            
+            // Find inactive object
+            let obj = pool.find(o => !o.active);
+            if (!obj) return; // Pool empty (rare if balanced)
+
+            obj.active = true;
+            
+            // Randomize X and Y positions within limits
+            const x = (Math.random() * (playerLimits.maxX - playerLimits.minX)) + playerLimits.minX;
+            // Obstacles grow from ground, collectibles float in air
+            let y = type === 'obstacle' ? 4 : (Math.random() * (playerLimits.maxY - playerLimits.minY)) + playerLimits.minY;
+            
+            // Randomize obstacle scale and rotation for variety
+            if (type === 'obstacle') {
+                const scaleY = 0.5 + Math.random() * 1.5;
+                obj.scale.set(1, scaleY, 1);
+                y = (8 * scaleY) / 2; // Adjust Y based on height to rest on ground
+                obj.rotation.y = Math.random() * Math.PI;
+                obj.rotation.x = (Math.random() - 0.5) * 0.2; // Slight tilt
+                obj.hitRadius = 1.2 * Math.max(1, scaleY * 0.5); // Adjust hitbox slightly
+            } else {
+                obj.scale.set(1, 1, 1);
+                obj.rotation.set(0,0,0);
+            }
+
+            obj.position.set(x, y, zPosition);
+        }
+
+        // --- Particle System ---
+        function createExplosion(position, color, count) {
+            const geo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+            const mat = new THREE.MeshBasicMaterial({ color: color });
+
+            for (let i = 0; i < count; i++) {
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(position);
+                
+                // Random velocity
+                p.velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 10,
+                    (Math.random() - 0.5) * 10,
+                    (Math.random() - 0.5) * 10
+                );
+                
+                p.life = 1.0; // 1 second lifetime
+                scene.add(p);
+                particles.push(p);
+            }
+        }
+
+        function updateParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.position.addScaledVector(p.velocity, dt);
+                p.rotation.x += dt * 5;
+                p.rotation.y += dt * 5;
+                p.life -= dt * 2;
+                p.scale.setScalar(Math.max(0, p.life));
+
+                if (p.life <= 0) {
+                    scene.remove(p);
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        // --- Input Handling ---
+        function onKeyDown(e) {
+            if (gameState !== 'PLAYING') return;
+            switch(e.code) {
+                case 'ArrowLeft':
+                case 'KeyA': input.x = -1; break;
+                case 'ArrowRight':
+                case 'KeyD': input.x = 1; break;
+                case 'ArrowUp':
+                case 'KeyW': input.y = 1; break;
+                case 'ArrowDown':
+                case 'KeyS': input.y = -1; break;
+            }
+        }
+
+        function onKeyUp(e) {
+            switch(e.code) {
+                case 'ArrowLeft':
+                case 'KeyA': if(input.x === -1) input.x = 0; break;
+                case 'ArrowRight':
+                case 'KeyD': if(input.x === 1) input.x = 0; break;
+                case 'ArrowUp':
+                case 'KeyW': if(input.y === 1) input.y = 0; break;
+                case 'ArrowDown':
+                case 'KeyS': if(input.y === -1) input.y = 0; break;
+            }
+        }
+
+        function onPointerDown(e) {
+            if (e.target.closest('.hud-element')) return; // Ignore clicks on UI
+            
+            if (gameState === 'START') {
+                startGame();
+                return;
+            }
+            if (gameState === 'GAMEOVER') return;
+
+            isDragging = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            previousTouch = { x: clientX, y: clientY };
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging || gameState !== 'PLAYING') return;
+            e.preventDefault(); // Prevent scrolling on touch
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            const deltaX = clientX - previousTouch.x;
+            const deltaY = clientY - previousTouch.y;
+
+            // Map screen movement to game space movement
+            const sensitivity = 0.05;
+            targetPlayerPos.x += deltaX * sensitivity;
+            targetPlayerPos.y -= deltaY * sensitivity; // Invert Y
+
+            // Clamp targets
+            targetPlayerPos.x = Math.max(playerLimits.minX, Math.min(playerLimits.maxX, targetPlayerPos.x));
+            targetPlayerPos.y = Math.max(playerLimits.minY, Math.min(playerLimits.maxY, targetPlayerPos.y));
+
+            previousTouch = { x: clientX, y: clientY };
+        }
+
+        function onPointerUp() {
+            isDragging = false;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- Game Logic ---
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('score-display').style.display = 'block';
+            gameState = 'PLAYING';
+            score = 0;
+            distanceTravelled = 0;
+            gameSpeed = 60;
+            speedMultiplier = 1;
+            updateScoreUI();
+        }
+
+        function resetGame() {
+            document.getElementById('game-over-screen').classList.add('hidden');
+            
+            // Reset player
+            targetPlayerPos.set(0, 3, 0);
+            player.position.copy(targetPlayerPos);
+            player.rotation.set(-Math.PI/2, 0, 0); // Reset body rotation if we change it later
+            
+            // Hide all active objects
+            [...obstacles, ...collectibles].forEach(obj => {
+                obj.active = false;
+                obj.position.y = -100;
+            });
+
+            // Reset variables
+            input.x = 0;
+            input.y = 0;
+            isDragging = false;
+            
+            startGame();
+        }
+
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            document.getElementById('score-display').style.display = 'none';
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            document.getElementById('final-score').innerText = Math.floor(score);
+            
+            // Player death effect
+            createExplosion(player.position, colors.player, 50);
+            player.position.set(0, -100, 0); // Hide player
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score-val').innerText = Math.floor(score);
+        }
+
+        // --- Main Animation Loop ---
+        function animate(currentTime) {
+            requestAnimationFrame(animate);
+
+            // Calculate delta time
+            const dt = Math.min((currentTime - lastTime) / 1000, 0.1); // Cap dt to prevent massive jumps
+            lastTime = currentTime;
+
+            if (gameState === 'PLAYING') {
+                updateGame(dt);
+            }
+
+            // Always update particles and render (even on game over)
+            updateParticles(dt);
+            
+            // Idle animation for start screen
+            if (gameState === 'START') {
+                camera.position.x = Math.sin(currentTime * 0.001) * 5;
+                camera.lookAt(0, 5, -50);
+                updateEnvironment(dt, 20); // Slow movement
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function updateGame(dt) {
+            // 1. Update Speed and Score
+            gameSpeed = Math.min(maxSpeed, 60 + (distanceTravelled * 0.01));
+            speedMultiplier = 1 + Math.floor(distanceTravelled / 2000) * 0.5;
+            
+            const frameDistance = gameSpeed * dt;
+            distanceTravelled += frameDistance;
+            score += frameDistance * 0.1 * speedMultiplier;
+
+            if (Math.floor(score) % 10 === 0) updateScoreUI();
+
+            // 2. Update Player Position based on Input (Keyboard)
+            if (!isDragging) {
+                const moveSpeed = 20;
+                targetPlayerPos.x += input.x * moveSpeed * dt;
+                targetPlayerPos.y += input.y * moveSpeed * dt;
+                
+                targetPlayerPos.x = Math.max(playerLimits.minX, Math.min(playerLimits.maxX, targetPlayerPos.x));
+                targetPlayerPos.y = Math.max(playerLimits.minY, Math.min(playerLimits.maxY, targetPlayerPos.y));
+            }
+
+            // Smoothly move player to target
+            player.position.lerp(targetPlayerPos, 10 * dt);
+
+            // Bank effect (rotate Z based on horizontal movement)
+            const targetBank = (targetPlayerPos.x - player.position.x) * -0.5;
+            player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, targetBank, 10 * dt);
+            
+            // Pitch effect (rotate X based on vertical movement)
+            const targetPitch = (targetPlayerPos.y - player.position.y) * 0.2;
+            player.rotation.x = THREE.MathUtils.lerp(player.rotation.x, targetPitch, 10 * dt);
+
+            // Engine pulse
+            const pulse = 0.8 + Math.sin(Date.now() * 0.01) * 0.2;
+            engineGlow.scale.set(pulse, pulse, pulse);
+
+            // 3. Move Environment
+            updateEnvironment(dt, gameSpeed);
+
+            // 4. Update Objects and Collision Detection
+            updateObjects(dt, gameSpeed);
+
+            // 5. Spawner logic
+            // Base chance + increasing chance based on speed
+            if (Math.random() < (0.05 + (gameSpeed/maxSpeed)*0.05)) {
+                spawnObject('obstacle', -120); // Spawn far away
+            }
+            if (Math.random() < 0.03) {
+                spawnObject('collectible', -120);
+            }
+            
+            // Camera follow (slight dynamic movement based on player)
+            camera.position.x = THREE.MathUtils.lerp(camera.position.x, player.position.x * 0.5, 5 * dt);
+            camera.position.y = THREE.MathUtils.lerp(camera.position.y, player.position.y + 3, 5 * dt);
+            camera.lookAt(player.position.x * 0.2, player.position.y, player.position.z - 20);
+        }
+
+        function updateEnvironment(dt, speed) {
+            // Scroll ground chunks
+            groundChunks.forEach(chunk => {
+                chunk.position.z += speed * dt;
+                // If chunk passes camera, loop it back
+                if (chunk.position.z > 20) {
+                    chunk.position.z -= 300; // 3 chunks * 100 length
+                }
+            });
+        }
+
+        function updateObjects(dt, speed) {
+            const playerPos = player.position;
+
+            // Arrays to iterate
+            const activeObstacles = obstacles.filter(o => o.active);
+            const activeCollectibles = collectibles.filter(c => c.active);
+
+            // Update Obstacles
+            for (let i = 0; i < activeObstacles.length; i++) {
+                const obs = activeObstacles[i];
+                obs.position.z += speed * dt;
+
+                // Collision Check (Simple Sphere)
+                if (obs.position.z > -2 && obs.position.z < 2) {
+                    const dist = playerPos.distanceTo(obs.position);
+                    if (dist < obs.hitRadius + 0.8) { // 0.8 is approx player radius
+                        gameOver();
+                        return; // Stop processing updates this frame
+                    }
+                }
+
+                // Despawn
+                if (obs.position.z > 15) {
+                    obs.active = false;
+                    obs.position.y = -100; // Hide
+                }
+            }
+
+            // Update Collectibles
+            for (let i = 0; i < activeCollectibles.length; i++) {
+                const col = activeCollectibles[i];
+                col.position.z += speed * dt;
+                
+                // Animation (Spin and Bob)
+                col.rotation.y += 2 * dt;
+                col.rotation.x += 1 * dt;
+                col.position.y += Math.sin(Date.now() * 0.005) * 0.02;
+
+                // Collision Check
+                if (col.position.z > -2 && col.position.z < 2) {
+                    const dist = playerPos.distanceTo(col.position);
+                    if (dist < col.hitRadius + 1.5) { // slightly generous hitbox for collectibles
+                        // Collect!
+                        col.active = false;
+                        col.position.y = -100;
+                        score += 50 * speedMultiplier;
+                        updateScoreUI();
+                        createExplosion(col.position, colors.collectible, 15);
+                        
+                        // Flash UI
+                        const multDisplay = document.getElementById('multiplier-display');
+                        multDisplay.innerText = '+50';
+                        multDisplay.style.opacity = 1;
+                        setTimeout(() => multDisplay.style.opacity = 0, 500);
+                        continue;
+                    }
+                }
+
+                // Despawn
+                if (col.position.z > 15) {
+                    col.active = false;
+                    col.position.y = -100;
+                }
+            }
+        }
+
+        // Initialize game on load
+        window.onload = init;
+
+    </script>
+</body>
+</html>

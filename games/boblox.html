@@ -1,0 +1,1287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BloxForge 2D — Single-File Embed</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0f172a;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+  }
+  canvas.build-cursor { cursor: crosshair; }
+  .hidden { display: none !important; }
+
+  /* HUD & Overlays */
+  .overlay-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px;
+    z-index: 10;
+  }
+  .panel {
+    pointer-events: auto;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(51, 65, 85, 0.9);
+    border-radius: 14px;
+    color: #f8fafc;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+  .top-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hud-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+  }
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+  }
+  .world-title {
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .mono-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fcd34d;
+    background: #1e293b;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+  .meta-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: #cbd5e1;
+    font-variant-numeric: tabular-nums;
+  }
+  .seg-group {
+    display: inline-flex;
+    background: #020617;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+  button {
+    font-family: inherit;
+    border: none;
+    cursor: pointer;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 7px 11px;
+    transition: background-color 140ms ease, transform 120ms ease;
+    white-space: nowrap;
+  }
+  button:active { transform: translateY(1px); }
+  .btn-primary { background: #fbbf24; color: #0f172a; }
+  .btn-primary:hover { background: #fcd34d; }
+  .btn-sky { background: #38bdf8; color: #0f172a; }
+  .btn-sky:hover { background: #7dd3fc; }
+  .btn-dark { background: #1e293b; color: #f1f5f9; }
+  .btn-dark:hover { background: #334155; }
+  .btn-ghost { background: transparent; color: #cbd5e1; }
+  .btn-ghost:hover { color: #ffffff; background: #1e293b; }
+
+  /* Build Dock */
+  .build-dock {
+    margin: 0 auto;
+    max-width: 920px;
+    width: 100%;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dock-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    flex-wrap: wrap;
+  }
+  .block-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #0f172a;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    padding: 6px 10px;
+    border-radius: 9px;
+  }
+  .block-btn.active {
+    border-color: #fbbf24;
+    background: #1e293b;
+    color: #ffffff;
+  }
+  .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid #020617;
+    display: inline-block;
+  }
+  .color-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 2px solid #0f172a;
+    padding: 0;
+  }
+  .color-dot.active { border-color: #ffffff; transform: scale(1.1); }
+
+  /* Title Screen */
+  .title-card {
+    max-width: 440px;
+    padding: 28px;
+    margin: auto 0;
+  }
+  .title-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .title-hint {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 0 2px 0 rgba(15, 23, 42, 0.75);
+  }
+
+  /* Modal Backdrop */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(2, 6, 23, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-box {
+    width: 100%;
+    max-width: 520px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+    max-height: 86vh;
+    overflow-y: auto;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .modal-header h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .input-field {
+    width: 100%;
+    background: #020617;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  .world-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    background: #020617;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+  .chat-drawer {
+    position: fixed;
+    left: 16px;
+    bottom: 92px;
+    width: 290px;
+    z-index: 25;
+    padding: 10px;
+  }
+  .chat-log {
+    height: 135px;
+    overflow-y: auto;
+    font-size: 12px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+</style>
+</head>
+<body data-state="title">
+<div id="app">
+  <canvas id="game-canvas" data-testid="game-canvas" tabindex="0"></canvas>
+
+  <!-- Title Screen -->
+  <div id="title-overlay" class="overlay-layer">
+    <div class="top-row">
+      <div class="panel" style="padding: 7px 12px; display:flex; align-items:center; gap:8px;">
+        <label for="player-name-input" class="meta-text">Builder</label>
+        <input id="player-name-input" class="input-field" style="width:130px; padding:5px 9px;" maxlength="18" value="Builder" />
+      </div>
+    </div>
+
+    <div class="panel title-card">
+      <svg viewBox="0 0 380 78" style="width:100%; height:auto; margin-bottom:6px;" role="img" aria-label="BloxForge 2D">
+        <rect x="6" y="8" width="14" height="5" rx="2" fill="#f87171" stroke="#0f172a" stroke-width="2"></rect>
+        <rect x="26" y="8" width="14" height="5" rx="2" fill="#f87171" stroke="#0f172a" stroke-width="2"></rect>
+        <rect x="3" y="13" width="40" height="38" rx="6" fill="#ef4444" stroke="#0f172a" stroke-width="2.5"></rect>
+        <rect x="11" y="28" width="24" height="12" rx="3" fill="#fef08a" stroke="#0f172a" stroke-width="2"></rect>
+        <text x="56" y="42" fill="#ffffff" font-family="system-ui, sans-serif" font-weight="900" font-size="34">BLOXFORGE</text>
+        <rect x="272" y="14" width="52" height="30" rx="7" fill="#fbbf24" stroke="#0f172a" stroke-width="2.5"></rect>
+        <text x="298" y="36" text-anchor="middle" fill="#0f172a" font-family="system-ui, sans-serif" font-weight="900" font-size="20">2D</text>
+        <text x="57" y="64" fill="#cbd5e1" font-family="system-ui, sans-serif" font-weight="600" font-size="13">Standalone Single-File Sandbox &amp; Live Friend Visit</text>
+      </svg>
+
+      <div class="title-actions">
+        <button id="btn-start" type="button" data-start="true" class="btn-primary" style="font-size:15px; padding:11px 20px;">Play Now</button>
+        <button id="btn-title-worlds" type="button" class="btn-dark" style="font-size:13px; padding:11px 16px;">Worlds &amp; Share</button>
+      </div>
+    </div>
+
+    <div class="title-hint">A / D Move · Space Jump · B Build Mode · V Worlds · T Chat · Enter to Play</div>
+  </div>
+
+  <!-- Active Playing HUD -->
+  <div id="hud-overlay" class="overlay-layer hidden">
+    <div class="top-row">
+      <div class="panel hud-left">
+        <span id="hud-world-name" class="world-title">Skyline Obby</span>
+        <span id="hud-world-code" class="mono-code">SKY2026</span>
+        <span id="hud-coins" class="meta-text">Coins 0/0</span>
+        <span class="meta-text" aria-hidden="true">·</span>
+        <span id="hud-online" class="meta-text">1 in world</span>
+
+        <div class="seg-group">
+          <button id="btn-mode-play" type="button" class="btn-primary">Play</button>
+          <button id="btn-mode-build" type="button" class="btn-ghost">Build [B]</button>
+        </div>
+      </div>
+
+      <div class="panel hud-right">
+        <button id="btn-worlds" type="button" class="btn-sky">Worlds [V]</button>
+        <button id="btn-chat" type="button" class="btn-dark">Chat [T]</button>
+        <button id="btn-mute" type="button" class="btn-dark">Mute [M]</button>
+        <button id="btn-pause" type="button" class="btn-dark">Pause [P]</button>
+      </div>
+    </div>
+
+    <!-- Build Dock -->
+    <div id="build-dock" class="panel build-dock hidden">
+      <div class="dock-row" style="justify-content:space-between;">
+        <span class="meta-text">Left-click place · Right-click erase</span>
+        <div id="blueprint-row" class="dock-row"></div>
+      </div>
+      <div id="palette-row" class="dock-row"></div>
+      <div id="color-row" class="dock-row"></div>
+    </div>
+  </div>
+
+  <!-- Chat Drawer -->
+  <div id="chat-drawer" class="panel chat-drawer hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <strong style="font-size:12px;">World Chat</strong>
+      <button id="btn-close-chat" type="button" class="btn-ghost" style="padding:2px 6px;">✕</button>
+    </div>
+    <div id="chat-log" class="chat-log"></div>
+    <form id="chat-form" style="display:flex; gap:6px;">
+      <input id="chat-input" class="input-field" style="padding:6px 8px; font-size:12px;" maxlength="120" placeholder="Message world..." />
+      <button type="submit" class="btn-sky">Send</button>
+    </form>
+  </div>
+
+  <!-- Worlds / Share Modal -->
+  <div id="worlds-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Worlds">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Worlds &amp; Real-Time Sync</h2>
+        <button id="btn-close-worlds" type="button" class="btn-dark">Close</button>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+        <input id="new-world-input" class="input-field" style="flex:1;" maxlength="30" placeholder="New world name..." />
+        <button id="btn-create-world" type="button" class="btn-primary">Create World</button>
+      </div>
+
+      <div id="worlds-list"></div>
+
+      <div style="margin-top:14px; padding-top:14px; border-top:1px solid #1e293b;">
+        <div class="meta-text" style="margin-bottom:6px;">Share World JSON or Connect Live WebSocket Server:</div>
+        <div style="display:flex; gap:8px; margin-bottom:8px;">
+          <input id="ws-url-input" class="input-field" placeholder="Optional ws://localhost:3000/ws" />
+          <button id="btn-connect-ws" type="button" class="btn-sky">Connect</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-export-world" type="button" class="btn-dark">Copy World Code</button>
+          <button id="btn-import-world" type="button" class="btn-dark">Import World JSON</button>
+        </div>
+        <textarea id="import-json-area" class="input-field hidden" rows="3" style="margin-top:8px;" placeholder="Paste exported world JSON here and click Apply Import"></textarea>
+        <button id="btn-apply-import" type="button" class="btn-primary hidden" style="margin-top:6px;">Apply Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Paused">
+    <div class="modal-box" style="max-width:340px; text-align:center;">
+      <h2 style="margin:0 0 14px 0;">Paused</h2>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btn-resume" type="button" class="btn-primary">Resume</button>
+        <button id="btn-respawn" type="button" class="btn-dark">Reset to Spawn</button>
+        <button id="btn-to-title" type="button" class="btn-ghost">Title Screen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Course Cleared">
+    <div class="modal-box" style="max-width:340px; text-align:center;">
+      <h2 style="margin:0 0 8px 0;">Course Cleared!</h2>
+      <p id="victory-stats" class="meta-text" style="margin-bottom:16px;"></p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btn-play-again" type="button" class="btn-primary">Play Again</button>
+        <button id="btn-victory-worlds" type="button" class="btn-dark">Switch World</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const TILE = 32;
+  const W_TILES = 80;
+  const H_TILES = 36;
+  const CLIENT_ID = 'em_' + Math.random().toString(36).slice(2, 10);
+
+  const PALETTE = [
+    { type: 'grass', label: 'Grass', key: '1', color: '#22c55e', solid: true },
+    { type: 'stone', label: 'Stone', key: '2', color: '#64748b', solid: true },
+    { type: 'wood', label: 'Wood', key: '3', color: '#b45309', solid: true },
+    { type: 'brick', label: 'Brick', key: '4', color: '#dc2626', solid: true },
+    { type: 'plastic', label: 'Stud', key: '5', color: '#3b82f6', solid: true },
+    { type: 'glass', label: 'Glass', key: '6', color: '#38bdf8', solid: true },
+    { type: 'bounce', label: 'Bounce', key: '7', color: '#f59e0b', solid: true },
+    { type: 'lava', label: 'Lava', key: '8', color: '#f97316', solid: false },
+    { type: 'coin', label: 'Coin', key: '9', color: '#eab308', solid: false },
+    { type: 'checkpoint', label: 'Flag', key: '0', color: '#0ea5e9', solid: false },
+    { type: 'goal', label: 'Goal', key: '-', color: '#facc15', solid: false },
+    { type: 'spawn', label: 'Spawn', key: '=', color: '#10b981', solid: false },
+  ];
+
+  const SWATCHES = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f8fafc'];
+
+  const BLUEPRINTS = {
+    house: {
+      name: 'Stud House',
+      offsets: [
+        [-2,0,'wood'],[-1,0,'wood'],[0,0,'wood'],[1,0,'wood'],[2,0,'wood'],
+        [-2,-2,'brick'],[-2,-3,'brick'],[2,-1,'brick'],[2,-2,'brick'],[2,-3,'brick'],
+        [0,-2,'glass'],
+        [-3,-3,'plastic'],[-2,-4,'plastic'],[-1,-4,'plastic'],[0,-4,'plastic'],[1,-4,'plastic'],[2,-4,'plastic'],[3,-3,'plastic']
+      ]
+    },
+    tower: {
+      name: 'Jump Tower',
+      offsets: [
+        [0,0,'stone'],[1,0,'bounce'],[2,0,'stone'],
+        [0,-1,'stone'],[0,-2,'stone'],[0,-3,'stone'],[0,-4,'stone'],
+        [-1,-4,'plastic'],[1,-4,'plastic'],[0,-5,'coin']
+      ]
+    },
+    bridge: {
+      name: 'Stud Bridge',
+      offsets: [
+        [-3,0,'stone'],[-2,0,'wood'],[-1,0,'wood'],[0,0,'wood'],[1,0,'wood'],[2,0,'wood'],[3,0,'stone'],
+        [-1,-1,'coin'],[0,-1,'coin'],[1,-1,'coin']
+      ]
+    }
+  };
+
+  const SOLID_TYPES = new Set(['grass', 'dirt', 'stone', 'wood', 'brick', 'glass', 'plastic', 'bounce']);
+
+  function key(gx, gy) { return gx + ',' + gy; }
+  function fill(blocks, x0, y0, x1, y1, type, color) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        blocks[key(x, y)] = color ? { type, color } : { type };
+      }
+    }
+  }
+
+  function makeStarterWorlds() {
+    const b1 = {};
+    fill(b1, 1, 26, 11, 26, 'grass');
+    fill(b1, 1, 27, 11, 29, 'dirt');
+    b1[key(4, 25)] = { type: 'spawn' };
+    fill(b1, 14, 24, 17, 24, 'plastic', '#ef4444');
+    b1[key(15, 23)] = { type: 'coin' };
+    b1[key(16, 23)] = { type: 'coin' };
+    fill(b1, 20, 22, 23, 22, 'plastic', '#3b82f6');
+    b1[key(22, 21)] = { type: 'bounce' };
+    fill(b1, 26, 16, 34, 16, 'wood');
+    b1[key(28, 15)] = { type: 'checkpoint' };
+    b1[key(31, 15)] = { type: 'coin' };
+    fill(b1, 36, 20, 48, 21, 'stone');
+    fill(b1, 37, 19, 47, 19, 'lava');
+    fill(b1, 38, 16, 40, 16, 'glass');
+    fill(b1, 43, 15, 45, 15, 'glass');
+    fill(b1, 50, 16, 58, 16, 'grass');
+    b1[key(56, 15)] = { type: 'bounce' };
+    fill(b1, 60, 10, 67, 10, 'plastic', '#f59e0b');
+    b1[key(64, 9)] = { type: 'coin' };
+    b1[key(66, 9)] = { type: 'goal' };
+
+    const b2 = {};
+    fill(b2, 0, 26, W_TILES - 1, 26, 'grass');
+    fill(b2, 0, 27, W_TILES - 1, 30, 'dirt');
+    b2[key(6, 25)] = { type: 'spawn' };
+    for (const [dx, dy, t] of BLUEPRINTS.house.offsets) {
+      b2[key(16 + dx, 25 + dy)] = t === 'plastic' ? { type: t, color: '#ef4444' } : { type: t };
+    }
+    for (const [dx, dy, t] of BLUEPRINTS.tower.offsets) {
+      b2[key(28 + dx, 25 + dy)] = t === 'plastic' ? { type: t, color: '#3b82f6' } : { type: t };
+    }
+
+    return [
+      { id: 'world_sky2026', code: 'SKY2026', name: 'Skyline Obby', skyTheme: 'day', width: W_TILES, height: H_TILES, blocks: b1 },
+      { id: 'world_brk101', code: 'BRK101', name: 'Brickyard Plaza', skyTheme: 'sunset', width: W_TILES, height: H_TILES, blocks: b2 },
+    ];
+  }
+
+  // Audio
+  let audioCtx = null;
+  let muted = false;
+  function beep(f1, f2, dur, type, vol) {
+    if (muted) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const now = audioCtx.currentTime;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(f1, now);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), now + dur);
+    g.gain.setValueAtTime(vol || 0.1, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(now); o.stop(now + dur);
+  }
+
+  // State
+  const worlds = makeStarterWorlds();
+  try {
+    const saved = localStorage.getItem('bloxforge_embed_worlds_v1');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length) {
+        worlds.splice(0, worlds.length, ...parsed);
+      }
+    }
+  } catch {}
+
+  let currentWorld = worlds[0];
+  let screenState = new URLSearchParams(window.location.search).get('autostart') === '1' ? 'playing' : 'title';
+  let mode = 'play';
+  let selectedBlock = 'brick';
+  let selectedColor = '#3b82f6';
+  let selectedBlueprint = null;
+  let eraserActive = false;
+  let avatar = { name: 'Builder' + Math.floor(10 + Math.random() * 89), headColor: '#fde047', torsoColor: '#2563eb', legsColor: '#16a34a' };
+
+  const collectedCoins = new Set();
+  const remotePlayers = new Map();
+  const particles = [];
+  for (let i = 0; i < 120; i++) particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, size: 4, color: '#fff', life: 0, maxLife: 0.4 });
+  let pCursor = 0;
+
+  function spawnParticles(x, y, color, count, speed) {
+    for (let i = 0; i < count; i++) {
+      const p = particles[pCursor];
+      pCursor = (pCursor + 1) % particles.length;
+      const a = Math.random() * Math.PI * 2;
+      const m = speed * (0.4 + Math.random() * 0.7);
+      p.active = true; p.x = x; p.y = y;
+      p.vx = Math.cos(a) * m; p.vy = Math.sin(a) * m - 40;
+      p.size = 3 + Math.random() * 3; p.color = color;
+      p.maxLife = 0.3 + Math.random() * 0.25; p.life = p.maxLife;
+    }
+  }
+
+  function findSpawn(world) {
+    for (const [k, cell] of Object.entries(world.blocks)) {
+      if (cell.type === 'spawn') {
+        const [gx, gy] = k.split(',').map(Number);
+        return { x: gx * TILE + 4, y: gy * TILE - 42 };
+      }
+    }
+    return { x: 4 * TILE, y: 20 * TILE };
+  }
+
+  function countCoins(world) {
+    let c = 0;
+    for (const cell of Object.values(world.blocks)) if (cell.type === 'coin') c++;
+    return c;
+  }
+
+  function createPlayer(world) {
+    const sp = findSpawn(world);
+    return {
+      x: sp.x, y: sp.y, vx: 0, vy: 0, width: 24, height: 42,
+      facing: 1, onGround: false, coyote: 0, jbuf: 0, walkDist: 0,
+      sx: 1, sy: 1, spawnX: sp.x, spawnY: sp.y,
+      coins: 0, totalCoins: countCoins(world), elapsed: 0, hurt: 0, finished: false
+    };
+  }
+
+  let player = createPlayer(currentWorld);
+  const cam = { x: 0, y: 0 };
+  const keys = new Set();
+  let jumpPressed = false;
+  let jumpReleased = false;
+  let hoverTile = null;
+  let paintButton = null;
+  let lastPaintKey = null;
+  let localChat = null;
+
+  function saveWorlds() {
+    try { localStorage.setItem('bloxforge_embed_worlds_v1', JSON.stringify(worlds)); } catch {}
+  }
+
+  // Real-time BroadcastChannel (multi-tab friend visit offline) + optional WebSocket
+  const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bloxforge-2d-embed') : null;
+  let ws = null;
+
+  function broadcastEvent(payload) {
+    if (channel) {
+      channel.postMessage({ ...payload, senderId: CLIENT_ID, worldCode: currentWorld.code });
+    }
+  }
+
+  if (channel) {
+    channel.onmessage = (ev) => {
+      const msg = ev.data;
+      if (!msg || msg.senderId === CLIENT_ID) return;
+      if (msg.worldCode !== currentWorld.code) return;
+      if (msg.type === 'move') {
+        remotePlayers.set(msg.senderId, { ...msg.player, lastSeen: Date.now() });
+        updateHud();
+      } else if (msg.type === 'block') {
+        for (const pl of msg.placements) {
+          if (pl.cell) currentWorld.blocks[key(pl.gx, pl.gy)] = pl.cell;
+          else delete currentWorld.blocks[key(pl.gx, pl.gy)];
+        }
+        player.totalCoins = countCoins(currentWorld);
+        saveWorlds();
+        updateHud();
+      } else if (msg.type === 'chat') {
+        appendChat(msg.name, msg.text, '#38bdf8');
+        const rp = remotePlayers.get(msg.senderId);
+        if (rp) { rp.chatText = msg.text; rp.chatExp = Date.now() + 5000; }
+      }
+    };
+  }
+
+  function connectWebSocket(url) {
+    if (!url) return;
+    try {
+      if (ws) ws.close();
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'world:join', worldCode: currentWorld.code, avatar }));
+        appendChat('System', 'Connected to live server!', '#22c55e');
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'world:init' && msg.world) {
+            currentWorld = msg.world;
+            remotePlayers.clear();
+            for (const p of (msg.players || [])) remotePlayers.set(p.id, { ...p, lastSeen: Date.now() });
+            collectedCoins.clear();
+            player = createPlayer(currentWorld);
+            updateHud();
+          } else if (msg.type === 'player:moved' && msg.player) {
+            remotePlayers.set(msg.player.id, { ...msg.player, lastSeen: Date.now() });
+            updateHud();
+          } else if (msg.type === 'player:left') {
+            remotePlayers.delete(msg.playerId);
+            updateHud();
+          } else if (msg.type === 'block:updated') {
+            for (const pl of (msg.placements || [])) {
+              if (pl.cell) currentWorld.blocks[key(pl.gx, pl.gy)] = pl.cell;
+              else delete currentWorld.blocks[key(pl.gx, pl.gy)];
+            }
+            player.totalCoins = countCoins(currentWorld);
+            updateHud();
+          } else if (msg.type === 'chat:message' && msg.message) {
+            appendChat(msg.message.senderName, msg.message.text, msg.message.senderColor || '#38bdf8');
+          }
+        } catch {}
+      };
+    } catch {}
+  }
+
+  // DOM Refs
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const titleOverlay = document.getElementById('title-overlay');
+  const hudOverlay = document.getElementById('hud-overlay');
+  const buildDock = document.getElementById('build-dock');
+  const chatDrawer = document.getElementById('chat-drawer');
+  const chatLog = document.getElementById('chat-log');
+  const worldsModal = document.getElementById('worlds-modal');
+  const pauseModal = document.getElementById('pause-modal');
+  const victoryModal = document.getElementById('victory-modal');
+
+  function setScreenState(next) {
+    screenState = next;
+    document.body.dataset.state = next;
+    titleOverlay.classList.toggle('hidden', next !== 'title');
+    hudOverlay.classList.toggle('hidden', next !== 'playing');
+    pauseModal.classList.toggle('hidden', next !== 'paused');
+    victoryModal.classList.toggle('hidden', next !== 'gameover');
+    if (next === 'playing') {
+      keys.clear();
+      canvas.focus();
+    }
+  }
+
+  function updateHud() {
+    document.getElementById('hud-world-name').textContent = currentWorld.name;
+    document.getElementById('hud-world-code').textContent = currentWorld.code;
+    document.getElementById('hud-coins').textContent = 'Coins ' + player.coins + '/' + player.totalCoins;
+    document.getElementById('hud-online').textContent = (1 + remotePlayers.size) + ' in world';
+    document.getElementById('btn-mode-play').className = mode === 'play' ? 'btn-primary' : 'btn-ghost';
+    document.getElementById('btn-mode-build').className = mode === 'build' ? 'btn-sky' : 'btn-ghost';
+    buildDock.classList.toggle('hidden', mode !== 'build');
+    canvas.classList.toggle('build-cursor', screenState === 'playing' && mode === 'build');
+  }
+
+  function renderDock() {
+    const pRow = document.getElementById('palette-row');
+    pRow.innerHTML = '';
+    for (const item of PALETTE) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'block-btn' + (!eraserActive && !selectedBlueprint && selectedBlock === item.type ? ' active' : '');
+      b.innerHTML = '<span class="swatch" style="background:' + (item.type === 'plastic' ? selectedColor : item.color) + '"></span><span>' + item.label + '</span>';
+      b.onclick = () => { selectedBlock = item.type; selectedBlueprint = null; eraserActive = false; renderDock(); b.blur(); };
+      pRow.appendChild(b);
+    }
+    const er = document.createElement('button');
+    er.type = 'button';
+    er.className = 'block-btn' + (eraserActive ? ' active' : '');
+    er.textContent = 'Erase [E]';
+    er.onclick = () => { eraserActive = !eraserActive; renderDock(); er.blur(); };
+    pRow.appendChild(er);
+
+    const bpRow = document.getElementById('blueprint-row');
+    bpRow.innerHTML = '';
+    for (const [id, bp] of Object.entries(BLUEPRINTS)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = !eraserActive && selectedBlueprint === id ? 'btn-primary' : 'btn-dark';
+      btn.textContent = bp.name;
+      btn.onclick = () => { selectedBlueprint = selectedBlueprint === id ? null : id; eraserActive = false; renderDock(); btn.blur(); };
+      bpRow.appendChild(btn);
+    }
+
+    const cRow = document.getElementById('color-row');
+    cRow.innerHTML = '';
+    for (const col of SWATCHES) {
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'color-dot' + (selectedColor === col ? ' active' : '');
+      d.style.backgroundColor = col;
+      d.onclick = () => { selectedColor = col; renderDock(); d.blur(); };
+      cRow.appendChild(d);
+    }
+  }
+
+  function appendChat(sender, text, color) {
+    const row = document.createElement('div');
+    const nameSpan = document.createElement('strong');
+    nameSpan.style.color = color || '#fcd34d';
+    nameSpan.textContent = sender + ': ';
+    const msgSpan = document.createElement('span');
+    msgSpan.textContent = text;
+    row.appendChild(nameSpan);
+    row.appendChild(msgSpan);
+    chatLog.appendChild(row);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function renderWorldsList() {
+    const list = document.getElementById('worlds-list');
+    list.innerHTML = '';
+    for (const w of worlds) {
+      const row = document.createElement('div');
+      row.className = 'world-item';
+      const info = document.createElement('div');
+      const title = document.createElement('div');
+      title.innerHTML = '<strong>' + w.name.replace(/</g, '&lt;') + '</strong> <span class="mono-code">' + w.code + '</span>';
+      const meta = document.createElement('div');
+      meta.className = 'meta-text';
+      meta.textContent = Object.keys(w.blocks).length + ' blocks';
+      info.appendChild(title);
+      info.appendChild(meta);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = w.code === currentWorld.code ? 'btn-dark' : 'btn-primary';
+      btn.textContent = w.code === currentWorld.code ? 'In World' : 'Visit';
+      btn.disabled = w.code === currentWorld.code;
+      btn.onclick = () => {
+        currentWorld = w;
+        collectedCoins.clear();
+        remotePlayers.clear();
+        player = createPlayer(currentWorld);
+        worldsModal.classList.add('hidden');
+        setScreenState('playing');
+        updateHud();
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'world:join', worldCode: currentWorld.code, avatar }));
+        }
+      };
+      row.appendChild(info);
+      row.appendChild(btn);
+      list.appendChild(row);
+    }
+  }
+
+  // UI Handlers
+  document.getElementById('player-name-input').value = avatar.name;
+  document.getElementById('player-name-input').addEventListener('input', (e) => {
+    avatar.name = e.target.value.trim().slice(0, 18) || 'Builder';
+  });
+
+  document.getElementById('btn-start').onclick = () => setScreenState('playing');
+  document.getElementById('btn-title-worlds').onclick = () => { renderWorldsList(); worldsModal.classList.remove('hidden'); };
+  document.getElementById('btn-worlds').onclick = () => { renderWorldsList(); worldsModal.classList.remove('hidden'); };
+  document.getElementById('btn-close-worlds').onclick = () => worldsModal.classList.add('hidden');
+
+  document.getElementById('btn-create-world').onclick = () => {
+    const inp = document.getElementById('new-world-input');
+    const name = inp.value.trim() || 'Custom World';
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const blocks = {};
+    fill(blocks, 2, 26, 16, 26, 'grass');
+    fill(blocks, 2, 27, 16, 28, 'dirt');
+    blocks[key(6, 25)] = { type: 'spawn' };
+    const nw = { id: 'w_' + code, code, name, skyTheme: 'day', width: W_TILES, height: H_TILES, blocks };
+    worlds.unshift(nw);
+    currentWorld = nw;
+    collectedCoins.clear();
+    player = createPlayer(currentWorld);
+    saveWorlds();
+    inp.value = '';
+    worldsModal.classList.add('hidden');
+    setScreenState('playing');
+    updateHud();
+  };
+
+  document.getElementById('btn-mode-play').onclick = () => { mode = 'play'; updateHud(); };
+  document.getElementById('btn-mode-build').onclick = () => { mode = 'build'; updateHud(); renderDock(); };
+  document.getElementById('btn-chat').onclick = () => chatDrawer.classList.toggle('hidden');
+  document.getElementById('btn-close-chat').onclick = () => chatDrawer.classList.add('hidden');
+  document.getElementById('btn-mute').onclick = (e) => { muted = !muted; e.target.textContent = muted ? 'Unmute [M]' : 'Mute [M]'; e.target.blur(); };
+  document.getElementById('btn-pause').onclick = () => setScreenState('paused');
+  document.getElementById('btn-resume').onclick = () => setScreenState('playing');
+  document.getElementById('btn-respawn').onclick = () => {
+    player.x = player.spawnX; player.y = player.spawnY; player.vx = 0; player.vy = 0;
+    setScreenState('playing');
+  };
+  document.getElementById('btn-to-title').onclick = () => setScreenState('title');
+  document.getElementById('btn-play-again').onclick = () => {
+    collectedCoins.clear();
+    player = createPlayer(currentWorld);
+    setScreenState('playing');
+    updateHud();
+  };
+  document.getElementById('btn-victory-worlds').onclick = () => { renderWorldsList(); worldsModal.classList.remove('hidden'); };
+
+  document.getElementById('chat-form').onsubmit = (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('chat-input');
+    const text = inp.value.trim().slice(0, 120);
+    if (!text) return;
+    inp.value = '';
+    localChat = { text, exp: Date.now() + 5000 };
+    appendChat(avatar.name, text, '#fcd34d');
+    broadcastEvent({ type: 'chat', name: avatar.name, text });
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'chat:send', text }));
+    }
+  };
+
+  document.getElementById('btn-connect-ws').onclick = () => {
+    const url = document.getElementById('ws-url-input').value.trim();
+    if (url) connectWebSocket(url);
+  };
+  document.getElementById('btn-export-world').onclick = () => {
+    const json = JSON.stringify(currentWorld);
+    if (navigator.clipboard) navigator.clipboard.writeText(json).catch(() => {});
+    appendChat('System', 'Copied world JSON to clipboard!', '#fcd34d');
+  };
+  document.getElementById('btn-import-world').onclick = () => {
+    document.getElementById('import-json-area').classList.toggle('hidden');
+    document.getElementById('btn-apply-import').classList.toggle('hidden');
+  };
+  document.getElementById('btn-apply-import').onclick = () => {
+    try {
+      const parsed = JSON.parse(document.getElementById('import-json-area').value);
+      if (parsed && parsed.blocks) {
+        currentWorld = parsed;
+        worlds.unshift(parsed);
+        saveWorlds();
+        collectedCoins.clear();
+        player = createPlayer(currentWorld);
+        worldsModal.classList.add('hidden');
+        setScreenState('playing');
+        updateHud();
+      }
+    } catch {}
+  };
+
+  // Building
+  function applyBuild(gx, gy, erase) {
+    if (gx < 0 || gy < 0 || gx >= currentWorld.width || gy >= currentWorld.height) return;
+    const placements = [];
+    if (erase) {
+      placements.push({ gx, gy, cell: null });
+    } else if (selectedBlueprint && BLUEPRINTS[selectedBlueprint]) {
+      for (const [dx, dy, t] of BLUEPRINTS[selectedBlueprint].offsets) {
+        const tx = gx + dx, ty = gy + dy;
+        if (tx >= 0 && ty >= 0 && tx < currentWorld.width && ty < currentWorld.height) {
+          placements.push({ gx: tx, gy: ty, cell: t === 'plastic' ? { type: t, color: selectedColor } : { type: t } });
+        }
+      }
+    } else {
+      placements.push({ gx, gy, cell: selectedBlock === 'plastic' ? { type: 'plastic', color: selectedColor } : { type: selectedBlock } });
+    }
+
+    for (const pl of placements) {
+      if (pl.cell) currentWorld.blocks[key(pl.gx, pl.gy)] = pl.cell;
+      else delete currentWorld.blocks[key(pl.gx, pl.gy)];
+    }
+    saveWorlds();
+    player.totalCoins = countCoins(currentWorld);
+    updateHud();
+    if (erase) {
+      beep(210, 110, 0.08, 'sawtooth', 0.06);
+      spawnParticles(gx * TILE + 16, gy * TILE + 16, '#94a3b8', 6, 110);
+    } else {
+      beep(360, 480, 0.06, 'square', 0.06);
+      spawnParticles(gx * TILE + 16, gy * TILE + 16, selectedColor, 6, 100);
+    }
+    broadcastEvent({ type: 'block', placements });
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'block:batch', placements }));
+    }
+  }
+
+  function toTile(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    return { gx: Math.floor((cx - r.left + cam.x) / TILE), gy: Math.floor((cy - r.top + cam.y) / TILE) };
+  }
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => {
+    if (screenState !== 'playing' || mode !== 'build') return;
+    if (e.button !== 0 && e.button !== 2) return;
+    paintButton = e.button;
+    const t = toTile(e.clientX, e.clientY);
+    const erase = e.button === 2 || eraserActive;
+    lastPaintKey = t.gx + ',' + t.gy + ',' + erase;
+    applyBuild(t.gx, t.gy, erase);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const t = toTile(e.clientX, e.clientY);
+    hoverTile = t;
+    if (paintButton !== null && screenState === 'playing' && mode === 'build' && !selectedBlueprint) {
+      const erase = paintButton === 2 || eraserActive;
+      const pk = t.gx + ',' + t.gy + ',' + erase;
+      if (pk !== lastPaintKey) { lastPaintKey = pk; applyBuild(t.gx, t.gy, erase); }
+    }
+  });
+  canvas.addEventListener('pointerup', () => { paintButton = null; lastPaintKey = null; });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (screenState === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
+      e.preventDefault(); setScreenState('playing'); return;
+    }
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (!worldsModal.classList.contains('hidden')) { worldsModal.classList.add('hidden'); return; }
+      if (screenState === 'playing') setScreenState('paused');
+      else if (screenState === 'paused') setScreenState('playing');
+      return;
+    }
+    if (screenState !== 'playing') return;
+    if (e.code === 'KeyB') { mode = mode === 'play' ? 'build' : 'play'; updateHud(); renderDock(); return; }
+    if (e.code === 'KeyV') { renderWorldsList(); worldsModal.classList.remove('hidden'); return; }
+    if (e.code === 'KeyT') { chatDrawer.classList.toggle('hidden'); return; }
+    if (e.code === 'KeyM') { muted = !muted; return; }
+    if (e.code === 'KeyE' && mode === 'build') { eraserActive = !eraserActive; renderDock(); return; }
+    const pal = PALETTE.find((p) => p.key === e.key);
+    if (pal) { selectedBlock = pal.type; selectedBlueprint = null; eraserActive = false; mode = 'build'; updateHud(); renderDock(); return; }
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (!keys.has(e.code)) jumpPressed = true;
+    }
+    keys.add(e.code);
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') jumpReleased = true;
+    keys.delete(e.code);
+  });
+  window.addEventListener('blur', () => { keys.clear(); paintButton = null; });
+
+  // Physics Step
+  function stepPhysics(dt) {
+    if (player.finished) return;
+    player.elapsed += dt;
+    if (player.hurt > 0) player.hurt = Math.max(0, player.hurt - dt);
+    const relax = Math.min(1, dt * 14);
+    player.sx += (1 - player.sx) * relax;
+    player.sy += (1 - player.sy) * relax;
+
+    const dir = ((keys.has('ArrowRight') || keys.has('KeyD')) ? 1 : 0) - ((keys.has('ArrowLeft') || keys.has('KeyA')) ? 1 : 0);
+    const accel = player.onGround ? 2100 : 1450;
+    const fric = player.onGround ? 2300 : 650;
+    if (dir !== 0) {
+      player.facing = dir;
+      player.vx = Math.max(-270, Math.min(270, player.vx + dir * accel * dt));
+    } else {
+      player.vx = Math.sign(player.vx) * Math.max(0, Math.abs(player.vx) - fric * dt);
+    }
+
+    player.coyote = player.onGround ? 0.1 : Math.max(0, player.coyote - dt);
+    player.jbuf = jumpPressed ? 0.12 : Math.max(0, player.jbuf - dt);
+    if (player.jbuf > 0 && player.coyote > 0) {
+      player.vy = -510; player.onGround = false; player.coyote = 0; player.jbuf = 0;
+      player.sx = 0.84; player.sy = 1.18;
+      beep(240, 520, 0.12, 'triangle', 0.11);
+      spawnParticles(player.x + 12, player.y + 42, '#e2e8f0', 5, 85);
+    }
+    if (jumpReleased && player.vy < -120) player.vy *= 0.48;
+    jumpPressed = false; jumpReleased = false;
+
+    player.vy = Math.min(860, player.vy + 1480 * dt);
+    const px = player.x;
+    player.x = Math.max(0, Math.min(currentWorld.width * TILE - player.width, player.x + player.vx * dt));
+
+    const topY = Math.floor((player.y + 2) / TILE);
+    const botY = Math.floor((player.y + player.height - 2) / TILE);
+    if (player.vx > 0) {
+      const rx = Math.floor((player.x + player.width) / TILE);
+      for (let gy = topY; gy <= botY; gy++) {
+        if (SOLID_TYPES.has(currentWorld.blocks[key(rx, gy)]?.type)) { player.x = rx * TILE - player.width - 0.01; player.vx = 0; break; }
+      }
+    } else if (player.vx < 0) {
+      const lx = Math.floor(player.x / TILE);
+      for (let gy = topY; gy <= botY; gy++) {
+        if (SOLID_TYPES.has(currentWorld.blocks[key(lx, gy)]?.type)) { player.x = (lx + 1) * TILE + 0.01; player.vx = 0; break; }
+      }
+    }
+    if (player.onGround) player.walkDist += Math.abs(player.x - px);
+
+    const wasGround = player.onGround;
+    const landVy = player.vy;
+    player.y += player.vy * dt;
+    player.onGround = false;
+    const lc = Math.floor((player.x + 2) / TILE);
+    const rc = Math.floor((player.x + player.width - 2) / TILE);
+
+    if (player.vy >= 0) {
+      const fy = Math.floor((player.y + player.height) / TILE);
+      for (let gx = lc; gx <= rc; gx++) {
+        const cell = currentWorld.blocks[key(gx, fy)];
+        if (SOLID_TYPES.has(cell?.type)) {
+          player.y = fy * TILE - player.height - 0.01;
+          if (cell.type === 'bounce') {
+            player.vy = -780; player.sx = 0.78; player.sy = 1.24;
+            beep(220, 860, 0.2, 'triangle', 0.14);
+            spawnParticles(player.x + 12, player.y + 42, '#facc15', 10, 170);
+          } else {
+            player.vy = 0; player.onGround = true;
+            if (!wasGround && landVy > 180) { player.sx = 1.2; player.sy = 0.8; }
+          }
+          break;
+        }
+      }
+    } else {
+      const hy = Math.floor(player.y / TILE);
+      for (let gx = lc; gx <= rc; gx++) {
+        if (SOLID_TYPES.has(currentWorld.blocks[key(gx, hy)]?.type)) { player.y = (hy + 1) * TILE + 0.01; player.vy = 0; break; }
+      }
+    }
+
+    const gx0 = Math.floor(player.x / TILE), gx1 = Math.floor((player.x + player.width) / TILE);
+    const gy0 = Math.floor(player.y / TILE), gy1 = Math.floor((player.y + player.height) / TILE);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const k = key(gx, gy);
+        const c = currentWorld.blocks[k];
+        if (!c) continue;
+        if (c.type === 'coin' && !collectedCoins.has(k)) {
+          collectedCoins.add(k); player.coins++;
+          beep(880, 1320, 0.1, 'sine', 0.12);
+          spawnParticles(gx * TILE + 16, gy * TILE + 16, '#fde047', 10, 140);
+          updateHud();
+        } else if (c.type === 'checkpoint') {
+          player.spawnX = gx * TILE + 4; player.spawnY = gy * TILE - 10;
+        } else if (c.type === 'lava') {
+          player.x = player.spawnX; player.y = player.spawnY; player.vx = 0; player.vy = 0; player.hurt = 0.45;
+          beep(220, 80, 0.2, 'sawtooth', 0.12);
+          return;
+        } else if (c.type === 'goal') {
+          player.finished = true;
+          beep(523, 1046, 0.25, 'triangle', 0.14);
+          document.getElementById('victory-stats').textContent = 'Time: ' + player.elapsed.toFixed(1) + 's · Coins: ' + player.coins + '/' + player.totalCoins;
+          setScreenState('gameover');
+          return;
+        }
+      }
+    }
+    if (player.y > currentWorld.height * TILE + 120) {
+      player.x = player.spawnX; player.y = player.spawnY; player.vx = 0; player.vy = 0; player.hurt = 0.45;
+    }
+  }
+
+  // Rendering
+  function drawAvatar(x, y, facing, walk, onGround, sx, sy, av, chatText) {
+    const cx = x + 12, by = y + 42;
+    const sw = onGround && walk > 0.1 ? Math.sin(walk * 0.16) * 0.45 : (onGround ? 0 : 0.3);
+    ctx.save();
+    ctx.translate(cx, by);
+    ctx.scale(sx, sy);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#0f172a';
+    // Legs
+    ctx.save(); ctx.translate(-3 * facing, -14); ctx.rotate(-sw); ctx.fillStyle = av.legsColor; ctx.fillRect(-4, 0, 8, 14); ctx.strokeRect(-4, 0, 8, 14); ctx.restore();
+    ctx.save(); ctx.translate(3 * facing, -14); ctx.rotate(sw); ctx.fillStyle = av.legsColor; ctx.fillRect(-4, 0, 8, 14); ctx.strokeRect(-4, 0, 8, 14); ctx.restore();
+    // Torso
+    ctx.fillStyle = av.torsoColor; ctx.fillRect(-9, -28, 18, 15); ctx.strokeRect(-9, -28, 18, 15);
+    // Head
+    ctx.fillStyle = av.headColor; ctx.fillRect(-8, -42, 16, 14); ctx.strokeRect(-8, -42, 16, 14);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(facing * 2.5 - 3, -37, 2, 3);
+    ctx.fillRect(facing * 2.5 + 2, -37, 2, 3);
+    ctx.restore();
+
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const nw = ctx.measureText(av.name).width + 10;
+    ctx.fillStyle = 'rgba(15,23,42,0.75)';
+    ctx.fillRect(cx - nw / 2, y - 26, nw, 15);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(av.name, cx, y - 15);
+    if (chatText) {
+      const bw = Math.min(180, ctx.measureText(chatText).width + 14);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - bw / 2, y - 48, bw, 18);
+      ctx.fillStyle = '#0f172a'; ctx.fillText(chatText.slice(0, 28), cx, y - 35);
+    }
+  }
+
+  let vw = window.innerWidth, vh = window.innerHeight;
+  function resize() {
+    vw = window.innerWidth; vh = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  let prev = performance.now(), lastSend = 0, emaFrameMs = 16;
+  function loop(now) {
+    const rawDt = (now - prev) / 1000;
+    const dt = Math.min(rawDt, 0.05);
+    prev = now;
+    if (rawDt > 0 && rawDt < 0.25) emaFrameMs = emaFrameMs * 0.8 + rawDt * 1000 * 0.2;
+    const t = now / 1000;
+
+    if (screenState === 'title') {
+      cam.x = (0.5 - 0.5 * Math.cos(t * 0.22)) * Math.max(0, Math.min(currentWorld.width * TILE - vw, 950));
+      cam.y = Math.max(0, 25 * TILE - vh * 0.7);
+    } else if (screenState === 'playing') {
+      stepPhysics(dt);
+      const tx = Math.max(0, Math.min(currentWorld.width * TILE - vw, player.x - vw * 0.46));
+      const ty = Math.max(0, Math.min(currentWorld.height * TILE - vh, player.y - vh * 0.56));
+      cam.x += (tx - cam.x) * Math.min(1, dt * 8.5);
+      cam.y += (ty - cam.y) * Math.min(1, dt * 8.5);
+
+      if (now - lastSend > 60) {
+        lastSend = now;
+        const animState = !player.onGround ? 'jump' : Math.abs(player.vx) > 18 ? 'run' : 'idle';
+        broadcastEvent({ type: 'move', player: { id: CLIENT_ID, x: player.x, y: player.y, facing: player.facing, animState, avatar } });
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'player:move', x: player.x, y: player.y, vx: player.vx, vy: player.vy, facing: player.facing, animState }));
+        }
+      }
+    }
+
+    // Prune stale broadcast-channel peers
+    const cutoff = Date.now() - 6000;
+    for (const [id, rp] of remotePlayers) if (rp.lastSeen && rp.lastSeen < cutoff) remotePlayers.delete(id);
+
+    // Draw sky
+    const g = ctx.createLinearGradient(0, 0, 0, vh);
+    g.addColorStop(0, currentWorld.skyTheme === 'sunset' ? '#fb7185' : '#38bdf8');
+    g.addColorStop(1, currentWorld.skyTheme === 'sunset' ? '#fde68a' : '#e0f2fe');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, vw, vh);
+
+    // Clouds & hills
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 320 + t * 10 - cam.x * 0.15) % (vw + 240) + vw + 240) % (vw + 240) - 120;
+      ctx.fillRect(cx, 60 + (i % 3) * 46, 84, 22);
+    }
+
+    const gx0 = Math.max(0, Math.floor(cam.x / TILE));
+    const gx1 = Math.min(currentWorld.width - 1, Math.ceil((cam.x + vw) / TILE));
+    const gy0 = Math.max(0, Math.floor(cam.y / TILE));
+    const gy1 = Math.min(currentWorld.height - 1, Math.ceil((cam.y + vh) / TILE));
+
+    if (mode === 'build') {
+      ctx.strokeStyle = 'rgba(15,23,42,0.14)';
+      ctx.beginPath();
+      for (let gx = gx0; gx <= gx1 + 1; gx++) { const px = Math.round(gx * TILE - cam.x) + 0.5; ctx.moveTo(px, 0); ctx.lineTo(px, vh); }
+      for (let gy = gy0; gy <= gy1 + 1; gy++) { const py = Math.round(gy * TILE - cam.y) + 0.5; ctx.moveTo(0, py); ctx.lineTo(vw, py); }
+      ctx.stroke();
+    }
+
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const k = key(gx, gy);
+        const c = currentWorld.blocks[k];
+        if (!c || (c.type === 'coin' && collectedCoins.has(k))) continue;
+        const sx = Math.round(gx * TILE - cam.x);
+        const sy = Math.round(gy * TILE - cam.y);
+        const col = c.color || (PALETTE.find((p) => p.type === c.type)?.color || '#854d0e');
+        if (c.type === 'coin') {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(sx + 16, sy + 16 + Math.sin(t * 4 + gx) * 3, 9, 0, Math.PI * 2); ctx.fill();
+        } else if (c.type === 'goal') {
+          ctx.fillStyle = '#facc15'; ctx.fillRect(sx + 8, sy + 6, 16, 20);
+        } else if (c.type === 'checkpoint') {
+          ctx.fillStyle = '#0ea5e9'; ctx.fillRect(sx + 8, sy + 6, 16, 12); ctx.fillStyle = '#cbd5e1'; ctx.fillRect(sx + 6, sy + 4, 4, 28);
+        } else if (c.type === 'spawn') {
+          ctx.fillStyle = '#10b981'; ctx.fillRect(sx + 2, sy + 24, 28, 8);
+        } else if (c.type === 'glass') {
+          ctx.fillStyle = 'rgba(125,211,252,0.45)'; ctx.fillRect(sx, sy, TILE, TILE);
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
+        } else {
+          ctx.fillStyle = c.type === 'grass' ? '#854d0e' : col;
+          ctx.fillRect(sx, sy, TILE, TILE);
+          if (c.type === 'grass') { ctx.fillStyle = '#22c55e'; ctx.fillRect(sx, sy, TILE, 10); }
+          if (c.type === 'bounce') { ctx.fillStyle = '#334155'; ctx.fillRect(sx + 2, sy + 12, TILE - 4, 20); ctx.fillStyle = '#fbbf24'; ctx.fillRect(sx, sy + 4, TILE, 8); }
+          if (!currentWorld.blocks[key(gx, gy - 1)] && SOLID_TYPES.has(c.type)) {
+            ctx.fillStyle = c.type === 'grass' ? '#22c55e' : col;
+            ctx.fillRect(sx + 4, sy - 3, 9, 3); ctx.fillRect(sx + 19, sy - 3, 9, 3);
+          }
+          ctx.strokeStyle = 'rgba(15,23,42,0.22)'; ctx.strokeRect(sx + 0.5, sy + 0.5, TILE - 1, TILE - 1);
+        }
+      }
+    }
+
+    if (mode === 'build' && hoverTile) {
+      ctx.strokeStyle = eraserActive ? '#ef4444' : '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(Math.round(hoverTile.gx * TILE - cam.x) + 1, Math.round(hoverTile.gy * TILE - cam.y) + 1, TILE - 2, TILE - 2);
+      ctx.lineWidth = 1;
+    }
+
+    for (const rp of remotePlayers.values()) {
+      const chat = rp.chatText && rp.chatExp > Date.now() ? rp.chatText : undefined;
+      drawAvatar(rp.x - cam.x, rp.y - cam.y, rp.facing || 1, rp.animState === 'run' ? t * 200 : 0, rp.animState !== 'jump', 1, 1, rp.avatar, chat);
+    }
+
+    if (screenState !== 'title') {
+      const myChat = localChat && localChat.exp > Date.now() ? localChat.text : undefined;
+      drawAvatar(player.x - cam.x, player.y - cam.y, player.facing, player.walkDist, player.onGround, player.sx, player.sy, avatar, myChat);
+    }
+
+    for (const p of particles) {
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.active = false; continue; }
+      p.vy += 420 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    if (emaFrameMs > 20) {
+      setTimeout(() => requestAnimationFrame(loop), 16);
+    } else {
+      requestAnimationFrame(loop);
+    }
+  }
+
+  setScreenState(screenState);
+  updateHud();
+  renderDock();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

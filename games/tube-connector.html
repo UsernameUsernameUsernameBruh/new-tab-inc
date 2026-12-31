@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Tube Connector</title>
+
+<style>
+    *{
+        box-sizing:border-box;
+    }
+
+    body{
+        margin:0;
+        background:#0f172a;
+        font-family:Arial, sans-serif;
+        color:white;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:center;
+        min-height:100vh;
+    }
+
+    h1{
+        margin-bottom:5px;
+    }
+
+    p{
+        margin-top:0;
+        color:#cbd5e1;
+    }
+
+    #game{
+        display:grid;
+        grid-template-columns:repeat(10, 42px);
+        gap:4px;
+        margin-top:15px;
+    }
+
+    .tile{
+        width:42px;
+        height:42px;
+        background:#1e293b;
+        border-radius:8px;
+        cursor:pointer;
+        transition:0.15s;
+    }
+
+    .tile:hover{
+        transform:scale(1.08);
+    }
+
+    svg{
+        width:100%;
+        height:100%;
+    }
+
+    .pipe{
+        stroke:#64748b;
+        stroke-width:8;
+        fill:none;
+        stroke-linecap:round;
+        transition:0.2s;
+    }
+
+    .water{
+        stroke:#38bdf8;
+        filter:drop-shadow(0 0 4px #38bdf8);
+    }
+
+    button{
+        margin-top:18px;
+        padding:10px 20px;
+        border:none;
+        border-radius:10px;
+        background:#38bdf8;
+        color:white;
+        font-size:15px;
+        font-weight:bold;
+        cursor:pointer;
+    }
+
+    button:hover{
+        background:#0ea5e9;
+    }
+
+    #win{
+        position:fixed;
+        inset:0;
+        background:rgba(0,0,0,0.8);
+        display:none;
+        align-items:center;
+        justify-content:center;
+    }
+
+    .winBox{
+        background:#1e293b;
+        padding:35px;
+        border-radius:18px;
+        text-align:center;
+        box-shadow:0 0 25px #38bdf8;
+    }
+
+    .winBox h2{
+        margin-top:0;
+        color:#38bdf8;
+        font-size:36px;
+    }
+</style>
+</head>
+<body>
+
+<h1>Tube Connector</h1>
+<p>Rotate pipes until ALL pipes become blue</p>
+
+<div id="game"></div>
+
+<button onclick="generateBoard()">New Puzzle</button>
+
+<div id="win">
+    <div class="winBox">
+        <h2>🎉 YOU WIN!</h2>
+        <p>Every tube is connected!</p>
+        <button onclick="generateBoard()">Play Again</button>
+    </div>
+</div>
+
+<script>
+
+const SIZE = 10;
+
+const game = document.getElementById("game");
+
+const DIRS = {
+    top:[0,-1],
+    right:[1,0],
+    bottom:[0,1],
+    left:[-1,0]
+};
+
+const opposite = {
+    top:"bottom",
+    right:"left",
+    bottom:"top",
+    left:"right"
+};
+
+const pieces = {
+
+    straight:[
+        ["top","bottom"],
+        ["left","right"]
+    ],
+
+    corner:[
+        ["top","right"],
+        ["right","bottom"],
+        ["bottom","left"],
+        ["left","top"]
+    ],
+
+    tee:[
+        ["top","left","right"],
+        ["top","right","bottom"],
+        ["right","bottom","left"],
+        ["top","bottom","left"]
+    ],
+
+    cross:[
+        ["top","right","bottom","left"]
+    ]
+};
+
+let board = [];
+
+function random(arr){
+    return arr[Math.floor(Math.random()*arr.length)];
+}
+
+function generateBoard(){
+
+    document.getElementById("win").style.display = "none";
+
+    board = [];
+
+    for(let y=0;y<SIZE;y++){
+
+        let row = [];
+
+        for(let x=0;x<SIZE;x++){
+
+            let type = random([
+                "straight",
+                "corner",
+                "tee",
+                "cross"
+            ]);
+
+            let rotation =
+                Math.floor(Math.random() * pieces[type].length);
+
+            row.push({
+                x,
+                y,
+                type,
+                rotation,
+                water:false
+            });
+        }
+
+        board.push(row);
+    }
+
+    updateWater();
+    drawBoard();
+}
+
+function getConnections(cell){
+    return pieces[cell.type][cell.rotation];
+}
+
+function updateWater(){
+
+    for(let row of board){
+        for(let cell of row){
+            cell.water = false;
+        }
+    }
+
+    let queue = [];
+
+    board[0][0].water = true;
+    queue.push(board[0][0]);
+
+    while(queue.length){
+
+        let cell = queue.shift();
+
+        let cons = getConnections(cell);
+
+        for(let dir of cons){
+
+            let [dx,dy] = DIRS[dir];
+
+            let nx = cell.x + dx;
+            let ny = cell.y + dy;
+
+            if(nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE)
+                continue;
+
+            let next = board[ny][nx];
+
+            let nextCons = getConnections(next);
+
+            if(nextCons.includes(opposite[dir])){
+
+                if(!next.water){
+
+                    next.water = true;
+
+                    queue.push(next);
+                }
+            }
+        }
+    }
+}
+
+function drawBoard(){
+
+    game.innerHTML = "";
+
+    let allBlue = true;
+
+    for(let y=0;y<SIZE;y++){
+
+        for(let x=0;x<SIZE;x++){
+
+            let cell = board[y][x];
+
+            if(!cell.water){
+                allBlue = false;
+            }
+
+            let tile = document.createElement("div");
+
+            tile.className = "tile";
+
+            tile.innerHTML = createSVG(cell);
+
+            tile.onclick = () => {
+
+                cell.rotation++;
+
+                if(cell.rotation >= pieces[cell.type].length){
+                    cell.rotation = 0;
+                }
+
+                updateWater();
+                drawBoard();
+            };
+
+            game.appendChild(tile);
+        }
+    }
+
+    if(allBlue){
+
+        setTimeout(()=>{
+            document.getElementById("win").style.display = "flex";
+        },200);
+    }
+}
+
+function createSVG(cell){
+
+    const cons = getConnections(cell);
+
+    const cls = cell.water ? "pipe water" : "pipe";
+
+    let html = "";
+
+    if(cons.includes("top")){
+        html += `<line class="${cls}" x1="21" y1="21" x2="21" y2="4"/>`;
+    }
+
+    if(cons.includes("right")){
+        html += `<line class="${cls}" x1="21" y1="21" x2="38" y2="21"/>`;
+    }
+
+    if(cons.includes("bottom")){
+        html += `<line class="${cls}" x1="21" y1="21" x2="21" y2="38"/>`;
+    }
+
+    if(cons.includes("left")){
+        html += `<line class="${cls}" x1="21" y1="21" x2="4" y2="21"/>`;
+    }
+
+    return `
+    <svg viewBox="0 0 42 42">
+
+        ${html}
+
+        <circle
+            cx="21"
+            cy="21"
+            r="5"
+            fill="${cell.water ? '#38bdf8' : '#94a3b8'}"
+        />
+
+    </svg>
+    `;
+}
+
+generateBoard();
+
+</script>
+
+</body>
+</html>

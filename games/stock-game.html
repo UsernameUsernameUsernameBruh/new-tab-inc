@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Market Trader Game</title>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: #151f32;
+            --text-color: #ffffff;
+            --green: #00ff66;
+            --red: #ff3333;
+            --button-blue: #2563eb;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        /* Dashboard Stats */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background-color: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #233554;
+        }
+
+        .stat-card h3 {
+            margin: 0 0 5px 0;
+            font-size: 0.85rem;
+            color: #8892b0;
+            text-transform: uppercase;
+        }
+
+        .stat-card p {
+            margin: 0;
+            font-size: 1.6rem;
+            font-weight: bold;
+        }
+
+        /* Market Table */
+        .market-table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px -15px rgba(0,0,0,0.5);
+        }
+
+        .market-table th {
+            background-color: #1e2d4a;
+            padding: 15px;
+            text-align: left;
+            font-size: 0.9rem;
+            color: #cbd5e1;
+        }
+
+        .market-table td {
+            padding: 15px;
+            border-bottom: 1px solid #233554;
+            font-size: 1.1rem;
+            transition: background-color 0.3s ease;
+        }
+
+        /* Up and Down Visual Flash Effects */
+        .flash-up {
+            animation: flashGreen 0.6s ease-out;
+        }
+
+        .flash-down {
+            animation: flashRed 0.6s ease-out;
+        }
+
+        @keyframes flashGreen {
+            0% { background-color: rgba(0, 255, 102, 0.25); color: var(--green); }
+            100% { background-color: transparent; }
+        }
+
+        @keyframes flashRed {
+            0% { background-color: rgba(255, 51, 51, 0.25); color: var(--red); }
+            100% { background-color: transparent; }
+        }
+
+        .price-up { color: var(--green); font-weight: bold; }
+        .price-down { color: var(--red); font-weight: bold; }
+
+        /* Action Buttons */
+        .btn {
+            padding: 8px 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+
+        .btn-buy {
+            background-color: #10b981;
+            color: white;
+        }
+
+        .btn-buy:hover { background-color: #059669; }
+
+        .btn-sell {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .btn-sell:hover { background-color: #dc2626; }
+
+        .ticker-symbol {
+            color: #8892b0;
+            font-size: 0.85rem;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1 style="color: #64ffda; margin-bottom: 5px;">⚡ Live Market Simulator</h1>
+        <p style="color: #8892b0; margin-top: 0;">Prices change every 1.5 seconds. Use the quick buttons to Buy or Sell!</p>
+    </header>
+
+    <div class="dashboard">
+        <div class="stat-card">
+            <h3>Your Cash</h3>
+            <p id="balance" style="color: #64ffda;">$10,000.00</p>
+        </div>
+        <div class="stat-card">
+            <h3>Crypto/Stock Value</h3>
+            <p id="portfolio-value">$0.00</p>
+        </div>
+        <div class="stat-card">
+            <h3>Total Net Worth</h3>
+            <p id="net-worth" style="color: #f3f4f6;">$10,000.00</p>
+        </div>
+    </div>
+
+    <table class="market-table">
+        <thead>
+            <tr>
+                <th>Asset Name</th>
+                <th>Live Price</th>
+                <th>24h Change</th>
+                <th>You Own</th>
+                <th>Quick Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr id="row-BTC">
+                <td><strong>Bitcoin</strong><span class="ticker-symbol">BTC</span></td>
+                <td id="price-BTC">$65,000.00</td>
+                <td id="change-BTC" class="price-up">+0.00%</td>
+                <td id="owned-BTC">0.0000</td>
+                <td>
+                    <button class="btn btn-buy" onclick="quickTrade('BTC', 'buy')">Buy 1</button>
+                    <button class="btn btn-sell" onclick="quickTrade('BTC', 'sell')">Sell 1</button>
+                </td>
+            </tr>
+            <tr id="row-ETH">
+                <td><strong>Ethereum</strong><span class="ticker-symbol">ETH</span></td>
+                <td id="price-ETH">$3,500.00</td>
+                <td id="change-ETH" class="price-up">+0.00%</td>
+                <td id="owned-ETH">0.0000</td>
+                <td>
+                    <button class="btn btn-buy" onclick="quickTrade('ETH', 'buy')">Buy 1</button>
+                    <button class="btn btn-sell" onclick="quickTrade('ETH', 'sell')">Sell 1</button>
+                </td>
+            </tr>
+            <tr id="row-AAPL">
+                <td><strong>Apple Stock</strong><span class="ticker-symbol">AAPL</span></td>
+                <td id="price-AAPL">$175.00</td>
+                <td id="change-AAPL" class="price-up">+0.00%</td>
+                <td id="owned-AAPL">0.0000</td>
+                <td>
+                    <button class="btn btn-buy" onclick="quickTrade('AAPL', 'buy')">Buy 1</button>
+                    <button class="btn btn-sell" onclick="quickTrade('AAPL', 'sell')">Sell 1</button>
+                </td>
+            </tr>
+            <tr id="row-MEME">
+                <td><strong>Doge Coin</strong><span class="ticker-symbol">DOGE</span></td>
+                <td id="price-MEME">$0.15</td>
+                <td id="change-MEME" class="price-up">+0.00%</td>
+                <td id="owned-MEME">0.0000</td>
+                <td>
+                    <button class="btn btn-buy" onclick="quickTrade('MEME', 'buy')">Buy 1</button>
+                    <button class="btn btn-sell" onclick="quickTrade('MEME', 'sell')">Sell 1</button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    // Game Data State
+    let user = {
+        cash: 10000.00,
+        portfolio: { BTC: 0, ETH: 0, AAPL: 0, MEME: 0 }
+    };
+
+    const assets = {
+        BTC: { price: 65000.00, startPrice: 65000.00, volatility: 0.04 },
+        ETH: { price: 3500.00, startPrice: 3500.00, volatility: 0.05 },
+        AAPL: { price: 175.00, startPrice: 175.00, volatility: 0.015 },
+        MEME: { price: 0.15, startPrice: 0.15, volatility: 0.12 } // High volatility!
+    };
+
+    // Formats numbers to currency style
+    function formatMoney(num) {
+        return num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // Main Market Simulator Logic
+    function simulateMarket() {
+        for (let key in assets) {
+            let asset = assets[key];
+            let oldPrice = asset.price;
+
+            // Generate random up/down movement
+            let changePercent = (Math.random() - 0.48) * 2 * asset.volatility; 
+            asset.price = asset.price * (1 + changePercent);
+            if (asset.price < 0.001) asset.price = 0.001; // Prevent going negative
+
+            // Identify DOM Elements
+            let priceEl = document.getElementById(`price-${key}`);
+            let changeEl = document.getElementById(`change-${key}`);
+            let rowEl = document.getElementById(`row-${key}`);
+
+            // Update Price Text
+            priceEl.innerText = `$${formatMoney(asset.price)}`;
+
+            // Calculate overall change from original starting price
+            let overallChange = ((asset.price - asset.startPrice) / asset.startPrice * 100).toFixed(2);
+            
+            // Handle visual up/down formatting
+            if (asset.price >= oldPrice) {
+                changeEl.innerText = `+${overallChange}%`;
+                changeEl.className = 'price-up';
+                
+                // Trigger Green Flash Animation
+                rowEl.classList.remove('flash-up', 'flash-down');
+                void rowEl.offsetWidth; // Trigger reflow to restart CSS animation
+                rowEl.classList.add('flash-up');
+            } else {
+                changeEl.innerText = `${overallChange}%`;
+                changeEl.className = 'price-down';
+
+                // Trigger Red Flash Animation
+                rowEl.classList.remove('flash-up', 'flash-down');
+                void rowEl.offsetWidth; 
+                rowEl.classList.add('flash-down');
+            }
+        }
+        updateDashboard();
+    }
+
+    // Process Quick Trade Actions
+    function quickTrade(symbol, type) {
+        let asset = assets[symbol];
+        
+        if (type === 'buy') {
+            if (user.cash >= asset.price) {
+                user.cash -= asset.price;
+                user.portfolio[symbol] += 1;
+            } else {
+                alert("Not enough cash to buy 1 unit!");
+            }
+        } else if (type === 'sell') {
+            if (user.portfolio[symbol] >= 1) {
+                user.cash += asset.price;
+                user.portfolio[symbol] -= 1;
+            } else {
+                alert("You don't own any units to sell!");
+            }
+        }
+
+        // Update Owned display instantly
+        document.getElementById(`owned-${symbol}`).innerText = user.portfolio[symbol].toFixed(0);
+        updateDashboard();
+    }
+
+    // Refresh Portfolio calculations
+    function updateDashboard() {
+        document.getElementById('balance').innerText = `$${formatMoney(user.cash)}`;
+        
+        let portfolioValue = 0;
+        for (let key in user.portfolio) {
+            portfolioValue += user.portfolio[key] * assets[key].price;
+        }
+        
+        let netWorth = user.cash + portfolioValue;
+        document.getElementById('portfolio-value').innerText = `$${formatMoney(portfolioValue)}`;
+        document.getElementById('net-worth').innerText = `$${formatMoney(netWorth)}`;
+    }
+
+    // Loop market ticks every 1500ms (1.5 seconds)
+    setInterval(simulateMarket, 1500);
+</script>
+
+</body>
+</html>

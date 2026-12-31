@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>2D Beam Driving Mini</title>
+    <style>
+        body { margin: 0; background: #333; display: flex; flex-direction: column; align-items: center; color: white; font-family: sans-serif; }
+        canvas { background: #555; border: 5px solid #222; margin-top: 20px; cursor: crosshair; }
+        .controls { margin: 10px; padding: 10px; background: #444; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <h2>2D Beam-ish Physics Sim</h2>
+    <canvas id="gameCanvas"></canvas>
+    <div class="controls">
+        <b>WASD / Arrows</b> to Drive | <b>R</b> to Repair/Reset
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 800;
+    canvas.height = 600;
+
+    const car = {
+        x: 400, y: 300,
+        width: 40, height: 20,
+        angle: 0,
+        speed: 0,
+        accel: 0.2,
+        friction: 0.96,
+        steer: 0.06,
+        health: 100,
+        color: "#3498db"
+    };
+
+    const walls = [
+        {x: 100, y: 100, w: 20, h: 400},
+        {x: 680, y: 100, w: 20, h: 400},
+        {x: 100, y: 100, w: 600, h: 20},
+        {x: 100, y: 480, w: 600, h: 20}
+    ];
+
+    const keys = {};
+    window.onkeydown = (e) => keys[e.code] = true;
+    window.onkeyup = (e) => keys[e.code] = false;
+
+    function update() {
+        if (car.health <= 0) return; // Car is "totaled"
+
+        // Input
+        if (keys['KeyW'] || keys['ArrowUp']) car.speed += car.accel;
+        if (keys['KeyS'] || keys['ArrowDown']) car.speed -= car.accel;
+        
+        // Steering (only works if moving)
+        if (Math.abs(car.speed) > 0.1) {
+            const direction = car.speed > 0 ? 1 : -1;
+            if (keys['KeyA'] || keys['ArrowLeft']) car.angle -= car.steer * direction;
+            if (keys['KeyD'] || keys['ArrowRight']) car.angle += car.steer * direction;
+        }
+
+        // Physics
+        car.speed *= car.friction;
+        car.x += Math.cos(car.angle) * car.speed;
+        car.y += Math.sin(car.angle) * car.speed;
+
+        // Collision Logic
+        walls.forEach(w => {
+            if (car.x > w.x && car.x < w.x + w.w && car.y > w.y && car.y < w.y + w.h) {
+                if (Math.abs(car.speed) > 3) {
+                    car.health -= car.speed * 5;
+                    car.color = "#e74c3c"; // Turn red on crash
+                }
+                car.speed *= -0.5; // Bounce back
+            }
+        });
+
+        if (keys['KeyR']) {
+            car.x = 400; car.y = 300; car.speed = 0; car.health = 100; car.color = "#3498db"; car.angle = 0;
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Walls
+        ctx.fillStyle = "#222";
+        walls.forEach(w => ctx.fillRect(w.x, w.y, w.w, w.h));
+
+        // Draw Car
+        ctx.save();
+        ctx.translate(car.x, car.y);
+        ctx.rotate(car.angle);
+        
+        // Body
+        ctx.fillStyle = car.color;
+        ctx.fillRect(-car.width/2, -car.height/2, car.width, car.height);
+        
+        // Windshield (Front)
+        ctx.fillStyle = "rgba(255,255,255,0.5)";
+        ctx.fillRect(5, -8, 10, 16);
+
+        ctx.restore();
+
+        // UI
+        ctx.fillStyle = "white";
+        ctx.fillText(`Integrity: ${Math.max(0, Math.floor(car.health))}%`, 20, 30);
+        if(car.health <= 0) ctx.fillText("VEHICLE TOTALED - Press R", 350, 250);
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+    loop();
+</script>
+</body>
+</html>

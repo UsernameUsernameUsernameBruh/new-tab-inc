@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Books vs Zondys</title>
+<style>
+body{ margin:0; overflow:hidden; font-family:Arial, sans-serif; background:#1a1a2e; color:white; }
+#topbar{ height:70px; background:#222244; display:flex; align-items:center; justify-content:space-between; padding:0 20px; box-sizing:border-box; user-select:none; }
+#currency{ font-size:28px; color:gold; font-weight:bold; }
+#shop{ display:flex; gap:10px; }
+.card{ background:#4444aa; border:3px solid white; border-radius:10px; padding:8px 12px; cursor:pointer; font-weight:bold; font-size:13px; transition: transform 0.1s, background 0.1s; }
+.card:hover{ background: #5555cc; }
+.card.selected{ border-color: gold; background: #2b7cff; transform: scale(1.05); }
+#shovel-btn { background: #7f8c8d; border: 3px solid white; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-weight: bold; font-size: 13px; }
+#shovel-btn.selected { background: #c0392b; border-color: gold; }
+#game{ position:relative; width:100vw; height:calc(100vh - 70px); background:#2e6b2e; display:grid; grid-template-columns:repeat(9,1fr); grid-template-rows:repeat(5,1fr); }
+.cell{ border:1px solid rgba(255,255,255,0.1); }
+.book{ position:absolute; width:70px; height:70px; border:3px solid white; border-radius:15px; display:flex; align-items:center; justify-content:center; font-size:40px; transition: transform 0.1s; z-index: 10; }
+.book.shooter { background:#2b7cff; }
+.book.generator { background:#e67e22; }
+.book.shield { background:#7f8c8d; border-color: #bdc3c7; }
+.book.cactus { background:#27ae60; border-color: #2ecc71; }
+.book.dictionary { background:#9b59b6; border-color: #8e44ad; }
+.book.corn { background:#f1c40f; border-color: #f39c12; cursor: pointer; }
+.book.corn.ready { box-shadow: 0 0 15px gold; animation: pulseCorn 1s infinite alternate; }
+@keyframes pulseCorn { from { transform: scale(1); } to { transform: scale(1.1); } }
+.zondy{ position:absolute; width:70px; height:70px; background:#7a2cbf; border:3px solid #d9a3ff; border-radius:15px; display:flex; align-items:center; justify-content:center; font-size:40px; z-index: 20; transition: background 0.1s, transform 0.1s; }
+.zondy.balloon { background: #2980b9; border-color: #3498db; box-shadow: 0 10px 20px rgba(0,0,0,0.4); z-index: 30; }
+.projectile{ position:absolute; width:18px; height:18px; background:yellow; border-radius:50%; box-shadow:0 0 10px yellow; }
+.projectile.spike { background: #e74c3c; box-shadow: 0 0 10px #e74c3c; border-radius: 30%; width: 22px; height: 10px; }
+.projectile.corncob { background: gold; width: 40px; height: 20px; border-radius: 10px; border: 2px solid orange; }
+.explosion-effect { position:absolute; background:rgba(231, 76, 60, 0.6); border: 4px solid #e74c3c; border-radius:20px; z-index:40; pointer-events:none; animation: popout 0.4s ease-out forwards; }
+.corn-explosion { position:absolute; background:rgba(241, 196, 15, 0.7); border: 5px solid gold; border-radius:50%; z-index:45; pointer-events:none; animation: popout 0.5s ease-out forwards; }
+@keyframes popout { from { transform:scale(0.5); opacity:1; } to { transform:scale(1.3); opacity:0; } }
+#gameover{ position:absolute; inset:0; background:rgba(0,0,0,0.9); display:none; align-items:center; justify-content:center; flex-direction:column; z-index:100; }
+#gameover h1{ font-size:70px; color:red; }
+#gameover button{ padding:15px 30px; font-size:24px; border:none; border-radius:10px; cursor:pointer; background: white; color: black; font-weight: bold; }
+.shovel-active { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://w3.org" width="32" height="32" viewBox="0 0 24 24"><text y="20" font-size="20">🪓</text></svg>'), pointer !important; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+    <div id="currency">📚 150</div>
+    <div id="shop">
+        <div class="card selected" onclick="selectBook('shooter', 100, this)">📘 Shooter (100)</div>
+        <div class="card" onclick="selectBook('generator', 50, this)">📙 Generator (50)</div>
+        <div class="card" onclick="selectBook('shield', 50, this)">📕 Encyclopedia (50)</div>
+        <div class="card" onclick="selectBook('cactus', 125, this)">🌧️ Rainy day (125)</div>
+        <div class="card" onclick="selectBook('dictionary', 150, this)">😱 Math Test (325)</div>
+        <div class="card" onclick="selectBook('corn', 300, this)">🤓 Math (300)</div>
+        <div id="shovel-btn" onclick="selectShovel(this)">🪓 Shovel</div>
+    </div>
+</div>
+
+<div id="game"></div>
+
+<div id="gameover">
+    <h1>!ZONDYS INSIDE THE LIBRARY!</h1>
+    <button onclick="location.reload()">Restart</button>
+</div>
+<script>
+const game = document.getElementById("game");
+const currencyText = document.getElementById("currency");
+const gameover = document.getElementById("gameover");
+
+const rows = 5; const cols = 9;
+const cellWidth = window.innerWidth / cols;
+const cellHeight = (window.innerHeight - 70) / rows;
+
+let currency = 150; let selectedType = 'shooter'; let selectedCost = 100; let shovelActive = false;
+let books = []; let zondys = []; let projectiles = []; let running = true;
+
+for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.addEventListener("click",()=> handleCellClick(r,c));
+        game.appendChild(cell);
+    }
+}
+
+function selectBook(type, cost, element) {
+    shovelActive = false; selectedType = type; selectedCost = cost;
+    game.classList.remove('shovel-active');
+    document.querySelectorAll('.card, #shovel-btn').forEach(el => el.classList.remove('selected'));
+    element.classList.add('selected');
+}
+
+function selectShovel(element) {
+    shovelActive = true;
+    game.classList.add('shovel-active');
+    document.querySelectorAll('.card, #shovel-btn').forEach(el => el.classList.remove('selected'));
+    element.classList.add('selected');
+}
+
+function updateCurrency(){ currencyText.innerHTML = "📚 " + currency; }
+
+function handleCellClick(row, col) {
+    let existIndex = books.findIndex(b=>b.row===row && b.col===col);
+    
+    if (shovelActive) {
+        if (existIndex !== -1) {
+            books[existIndex].el.remove();
+            books.splice(existIndex, 1);
+        }
+        return;
+    }
+    
+    if(currency < selectedCost || existIndex !== -1) return;
+
+    currency -= selectedCost;
+    updateCurrency();
+
+    const el = document.createElement("div");
+    el.className = `book ${selectedType}`;
+    let emoji = "📘"; let hp = 4; let cooldown = 0;
+
+    if (selectedType === 'generator') { emoji = "📙"; hp = 3; cooldown = 200; }
+    else if (selectedType === 'shield') { emoji = "📕"; hp = 25; }
+    else if (selectedType === 'cactus') { emoji = "🌧️"; hp = 5; }
+    else if (selectedType === 'dictionary') { emoji = "📚"; hp = 999; cooldown = 90; }
+    else if (selectedType === 'corn') { emoji = "🤓"; hp = 0.1; cooldown = 300; }
+
+    el.innerHTML = emoji;
+    const x = col * cellWidth + cellWidth/2 - 35;
+    const y = row * cellHeight + cellHeight/2 - 35;
+    el.style.left = x + "px"; el.style.top = y + "px";
+    
+    if(selectedType === 'corn') {
+        el.addEventListener("click", (e) => {
+            let currentBook = books.find(b => b.el === el);
+            if(currentBook && currentBook.type === 'corn' && currentBook.cooldown <= 0 && !shovelActive) {
+                e.stopPropagation();
+                fireCornCannon(currentBook);
+            }
+        });
+    }
+
+    game.appendChild(el);
+    books.push({ row, col, x, y, el, type: selectedType, hp, cooldown });
+}
+</script>
+<script>
+function fireCornCannon(book) {
+    book.cooldown = 300; 
+    book.el.classList.remove('ready');
+    
+    const el = document.createElement("div");
+    el.className = "projectile corncob";
+    
+    const p = { row: book.row, x: book.x + 60, y: book.y + 25, speed: 6, isCorn: true, el };
+    el.style.left = p.x + "px"; el.style.top = p.y + "px";
+    game.appendChild(el);
+    projectiles.push(p);
+}
+
+function explodeCorn(targetX, targetY, targetRow) {
+    const visual = document.createElement("div");
+    visual.className = "corn-explosion";
+    
+    const radius = 160;
+    visual.style.left = (targetX - radius/2) + "px";
+    visual.style.top = (targetY - radius/2) + "px";
+    visual.style.width = radius + "px";
+    visual.style.height = radius + "px";
+    game.appendChild(visual);
+    setTimeout(() => visual.remove(), 500);
+
+    for(let i = zondys.length - 1; i >= 0; i--) {
+        let z = zondys[i];
+        if(Math.abs(z.row - targetRow) <= 1 && Math.abs(z.x - targetX) < 120) {
+            z.hp -= 20; 
+            z.el.style.background = "orange";
+            if(z.hp <= 0) {
+                z.el.remove();
+                currency += z.type === 'giga' ? 100 : (z.type === 'bucket' ? 50 : 25);
+                zondys.splice(i, 1);
+            }
+        }
+    }
+    updateCurrency();
+}
+
+function spawnZondy(){
+    if(!running) return;
+    const row = Math.floor(Math.random()*rows);
+    const el = document.createElement("div");
+    el.className = "zondy";
+    const rand = Math.random();
+    let type, emoji, hp, speed;
+
+    if(rand < 0.35) { type = "normal"; emoji = "🧟"; hp = 5; speed = 0.4 + Math.random()*0.2; }
+    else if(rand < 0.55) { type = "runner"; emoji = "🏃‍♂️"; hp = 7; speed = 1.2 + Math.random()*0.3; el.style.borderColor = "#ff4757"; }
+    else if(rand < 0.75) { type = "bucket"; emoji = "🪣"; hp = 25; speed = 0.2 + Math.random()*0.1; el.style.borderColor = "#ffa502"; }
+    else if(rand < 0.90) { type = "balloon"; emoji = "🎈"; hp = 10; speed = 0.6 + Math.random()*0.2; el.classList.add("balloon"); }
+    else { type = "giga"; emoji = "👹"; hp = 150; speed = 0.15; el.style.borderColor = "#ff0000"; el.style.transform = "scale(1.25)"; }
+
+    el.innerHTML = emoji;
+    const z = { row, x:window.innerWidth, y:row * cellHeight + cellHeight/2 - 35, hp, speed, type, el, biteCooldown: 0, isFlying: (type === "balloon") };
+    el.style.left = z.x + "px"; el.style.top = z.y + "px";
+    game.appendChild(el);
+    zondys.push(z);
+}
+
+function shoot(book, isSpike = false) {
+    const el = document.createElement("div");
+    el.className = isSpike ? "projectile spike" : "projectile";
+    const p = { row:book.row, x:book.x + 60, y:book.y + 25, speed: 8, isSpike, el };
+    el.style.left = p.x + "px"; el.style.top = p.y + "px";
+    game.appendChild(el);
+    projectiles.push(p);
+}
+
+function explodeDictionary(book) {
+    const visual = document.createElement("div");
+    visual.className = "explosion-effect";
+    const startRow = Math.max(0, book.row - 1);
+    const endRow = Math.min(rows - 1, book.row + 1);
+    const topY = startRow * cellHeight;
+    const heightH = ((endRow - startRow) + 1) * cellHeight;
+    
+    visual.style.left = "0px"; visual.style.width = "100vw";
+    visual.style.top = topY + "px"; visual.style.height = heightH + "px";
+    game.appendChild(visual);
+    setTimeout(() => visual.remove(), 400);
+
+    for(let i = zondys.length - 1; i >= 0; i--) {
+        let z = zondys[i];
+        if(z.row >= startRow && z.row <= endRow) {
+            z.el.remove();
+            currency += z.type === 'giga' ? 100 : (z.type === 'bucket' ? 50 : 25);
+            zondys.splice(i, 1);
+        }
+    }
+    updateCurrency();
+}
+
+function update(){
+    if(!running) return;
+
+    for(let bIdx = books.length - 1; bIdx >= 0; bIdx--) {
+        let book = books[bIdx];
+        if(book.type === 'shooter' || book.type === 'cactus') {
+            book.cooldown--;
+            let enemy = zondys.find(z => z.row === book.row && z.x > book.x);
+            if(enemy && book.cooldown <= 0){ shoot(book, book.type === 'cactus'); book.cooldown = 60; }
+        } 
+        else if (book.type === 'generator') {
+            book.cooldown--;
+            if(book.cooldown <= 0) {
+                currency += 25; updateCurrency(); book.cooldown = 300;
+                book.el.style.transform = "scale(1.2)"; setTimeout(() => book.el.style.transform = "scale(1)", 150);
+            }
+        }
+        else if (book.type === 'corn') {
+            if(book.cooldown > 0) {
+                book.cooldown--;
+                if(book.cooldown <= 0) { book.el.classList.add('ready'); }
+            }
+        }
+        else if (book.type === 'dictionary') {
+            book.cooldown--;
+            if(book.cooldown % 10 === 0) { book.el.style.background = book.el.style.background === "red" ? "#9b59b6" : "red"; }
+            if(book.cooldown <= 0) { explodeDictionary(book); book.el.remove(); books.splice(bIdx, 1); continue; }
+        }
+        if(book.hp <= 0) { book.el.remove(); books.splice(bIdx, 1); }
+    }
+
+    for(let pi = projectiles.length - 1; pi >= 0; pi--) {
+        let p = projectiles[pi]; p.x += p.speed; p.el.style.left = p.x + "px";
+        let hit = false;
+        
+        if (p.isCorn) {
+            let enemyAhead = zondys.find(z => z.row === p.row && Math.abs(p.x - z.x) < 40);
+            if (enemyAhead || p.x > window.innerWidth - 100) {
+                explodeCorn(p.x, p.y, p.row);
+                p.el.remove();
+                projectiles.splice(pi, 1);
+                continue;
+            }
+        } else {
+            for(let zi = zondys.length - 1; zi >= 0; zi--) {
+                let z = zondys[zi];
+                if(p.row === z.row && Math.abs(p.x - z.x) < 30) {
+                    if(z.isFlying && !p.isSpike) continue;
+                    z.hp--;
+                    if(z.isFlying && p.isSpike) { z.isFlying = false; z.el.classList.remove("balloon"); z.el.innerHTML = "🧟"; z.speed = 0.4; }
+                    p.el.remove(); projectiles.splice(pi, 1); hit = true;
+                    z.el.style.background = "#ff4757";
+                    setTimeout(() => { if(z.el) z.el.style.background = z.type === "balloon" && z.isFlying ? "#2980b9" : "#7a2cbf"; }, 100);
+                    if(z.hp <= 0){
+                        currency += z.type === 'giga' ? 100 : (z.type === 'bucket' ? 50 : 25); updateCurrency();
+                        z.el.remove(); zondys.splice(zi, 1);
+                    }
+                    break;
+                }
+            }
+            if(!hit && p.x > window.innerWidth){ p.el.remove(); projectiles.splice(pi, 1); }
+        }
+    }
+
+    zondys.forEach(z => {
+        let blocker = books.find(b => b.row === z.row && Math.abs(z.x - b.x) < 45);
+        if(blocker && !z.isFlying && blocker.type !== 'dictionary') {
+            z.biteCooldown--;
+            if(z.biteCooldown <= 0) {
+                blocker.hp -= (z.type === "giga" ? 3 : 1); z.biteCooldown = 30;
+                z.el.style.transform = z.type === "giga" ? "scale(1.25) translateX(-10px)" : "translateX(-10px)";
+                setTimeout(() => { if(z.el) z.el.style.transform = z.type === "giga" ? "scale(1.25) translateX(0)" : "translateX(0)"; }, 100);
+            }
+        } else { z.x -= z.speed; z.el.style.left = z.x + "px"; }
+        if(z.x < 0) endGame();
+    });
+
+    requestAnimationFrame(update);
+}
+
+function endGame(){ running = false; gameover.style.display = "flex"; }
+setInterval(spawnZondy, 3000);
+setInterval(()=>{ if(running){ currency += 25; updateCurrency(); } }, 6000);
+update();
+</script>
+</body>
+</html>

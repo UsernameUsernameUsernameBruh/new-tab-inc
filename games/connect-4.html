@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect 4 - 2 Player & AI</title>
+    <style>
+        body {
+            font-family: 'Arial Black', sans-serif;
+            background-color: #121212;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        /* --- MAIN MENU --- */
+        #menu {
+            text-align: center;
+            background: #1e1e2e;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        h1 { font-size: 3rem; margin-bottom: 30px; color: #3498db; }
+
+        .menu-btn {
+            display: block;
+            width: 280px;
+            padding: 20px;
+            margin: 15px auto;
+            font-size: 1.4rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 50px;
+            transition: 0.2s;
+            text-transform: uppercase;
+        }
+
+        .btn-red { background: #e74c3c; color: white; }
+        .btn-yellow { background: #f1c40f; color: black; }
+        .menu-btn:hover { transform: scale(1.1); filter: brightness(1.1); }
+
+        /* --- GAME SCREEN --- */
+        #game-screen { display: none; text-align: center; }
+
+        .status { font-size: 2rem; margin-bottom: 15px; height: 40px; }
+
+        #board {
+            display: inline-flex;
+            background: #2980b9; /* Blue Board */
+            padding: 10px;
+            border-radius: 10px;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 5px;
+            border-radius: 8px;
+        }
+
+        .column:hover { background: rgba(255, 255, 255, 0.1); }
+
+        .slot {
+            width: 50px;
+            height: 50px;
+            background: #121212; /* Dark holes */
+            border-radius: 50%;
+        }
+
+        .slot.red { background: #e74c3c; }
+        .slot.yellow { background: #f1c40f; }
+
+        .nav-btn {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #555;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <h1>CONNECT 4</h1>
+        <button class="menu-btn btn-red" onclick="startGame('friend')">2 Players</button>
+        <button class="menu-btn btn-yellow" onclick="startGame('ai')">Play vs AI</button>
+    </div>
+
+    <div id="game-screen">
+        <div class="status" id="status-text">RED'S TURN</div>
+        <div id="board">
+            </div>
+        <br>
+        <button class="nav-btn" onclick="location.reload()">Back to Menu</button>
+    </div>
+
+    <script>
+        const ROWS = 6;
+        const COLS = 7;
+        let grid = [];
+        let turn = 1; // 1 = Red, 2 = Yellow
+        let active = false;
+        let gameMode = 'friend';
+
+        function startGame(mode) {
+            gameMode = mode;
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            createGrid();
+        }
+
+        function createGrid() {
+            const boardUI = document.getElementById('board');
+            boardUI.innerHTML = '';
+            grid = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+            active = true;
+
+            for (let c = 0; c < COLS; c++) {
+                const colDiv = document.createElement('div');
+                colDiv.className = 'column';
+                colDiv.onclick = () => dropPiece(c);
+
+                for (let r = 0; r < ROWS; r++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'slot';
+                    slot.id = `cell-${r}-${c}`;
+                    colDiv.appendChild(slot);
+                }
+                boardUI.appendChild(colDiv);
+            }
+        }
+
+        function dropPiece(col) {
+            if (!active) return;
+
+            // Find lowest available row
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (grid[r][col] === 0) {
+                    grid[r][col] = turn;
+                    document.getElementById(`cell-${r}-${col}`).classList.add(turn === 1 ? 'red' : 'yellow');
+                    
+                    if (checkWinner(r, col)) {
+                        document.getElementById('status-text').innerText = (turn === 1 ? "RED" : "YELLOW") + " WINS!";
+                        active = false;
+                        return;
+                    }
+
+                    turn = (turn === 1) ? 2 : 1;
+                    document.getElementById('status-text').innerText = (turn === 1 ? "RED'S" : "YELLOW'S") + " TURN";
+
+                    if (gameMode === 'ai' && turn === 2 && active) {
+                        setTimeout(aiTurn, 500);
+                    }
+                    return;
+                }
+            }
+        }
+
+        function aiTurn() {
+            // Pick a column that isn't full
+            let options = [];
+            for (let c = 0; c < COLS; c++) {
+                if (grid[0][c] === 0) options.push(c);
+            }
+            if (options.length > 0) {
+                const choice = options[Math.floor(Math.random() * options.length)];
+                dropPiece(choice);
+            }
+        }
+
+        function checkWinner(r, c) {
+            const p = grid[r][c];
+            const directions = [[0,1],[1,0],[1,1],[1,-1]];
+            for (let [dr, dc] of directions) {
+                let count = 1;
+                // Check both ways
+                for (let sign of [1, -1]) {
+                    let nr = r + dr * sign, nc = c + dc * sign;
+                    while (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] === p) {
+                        count++;
+                        nr += dr * sign; nc += dc * sign;
+                    }
+                }
+                if (count >= 4) return true;
+            }
+            return false;
+        }
+    </script>
+</body>
+</html>

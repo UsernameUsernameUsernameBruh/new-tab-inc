@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>PeerJS Multiplayer Game</title>
+  <style>
+    body { text-align: center; font-family: sans-serif; background: #1a1a1a; color: #fff; }
+    canvas { background: #000; display: block; margin: 15px auto; border: 2px solid #444; }
+    input, button { padding: 8px 12px; margin: 5px; font-size: 14px; border-radius: 4px; border: none; }
+    button { background: #00d2ff; color: #000; font-weight: bold; cursor: pointer; }
+  </style>
+  <!-- Loads PeerJS library directly into the browser -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <h1>Online Multiplayer Game</h1>
+  <div>
+    <p>Your Peer ID: <b id="my-id" style="color: #00d2ff;">Generating...</b></p>
+    <input type="text" id="join-id" placeholder="Paste Friend's ID Here">
+    <button onclick="connectToPeer()">Connect to Friend</button>
+  </div>
+
+  <canvas id="game" width="600" height="400"></canvas>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    // Create a connection node with PeerJS
+    const peer = new Peer();
+    let conn = null;
+    let isHost = false;
+
+    // Local player positions
+    const p1 = { x: 100, y: 185, color: 'cyan' };
+    const p2 = { x: 470, y: 185, color: 'magenta' };
+
+    // Display generated ID
+    peer.on('open', id => {
+      document.getElementById('my-id').innerText = id;
+    });
+
+    // Option A: Wait for a friend to connect to you (Host)
+    peer.on('connection', connection => {
+      conn = connection;
+      isHost = true;
+      listenForData();
+    });
+
+    // Option B: Connect to a friend using their ID (Guest)
+    function connectToPeer() {
+      const targetId = document.getElementById('join-id').value.trim();
+      if (!targetId) return;
+      conn = peer.connect(targetId);
+      isHost = false;
+      listenForData();
+    }
+
+    // Receive incoming movement data from the other player
+    function listenForData() {
+      conn.on('data', data => {
+        if (isHost) {
+          p2.x = data.x;
+          p2.y = data.y;
+        } else {
+          p1.x = data.x;
+          p1.y = data.y;
+        }
+      });
+    }
+
+    // Keyboard listener
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.key] = true);
+    window.addEventListener('keyup', e => keys[e.key] = false);
+
+    function update() {
+      const myChar = isHost ? p1 : p2;
+      let moved = false;
+
+      // Controls (WASD or Arrow keys work for both players)
+      if (keys['w'] || keys['ArrowUp'])    { myChar.y -= 4; moved = true; }
+      if (keys['s'] || keys['ArrowDown'])  { myChar.y += 4; moved = true; }
+      if (keys['a'] || keys['ArrowLeft'])  { myChar.x -= 4; moved = true; }
+      if (keys['d'] || keys['ArrowRight']) { myChar.x += 4; moved = true; }
+
+      // Send updated position across the connection
+      if (conn && conn.open && moved) {
+        conn.send({ x: myChar.x, y: myChar.y });
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Draw Player 1 (Cyan)
+      ctx.fillStyle = p1.color;
+      ctx.fillRect(p1.x, p1.y, 30, 30);
+
+      // Draw Player 2 (Magenta)
+      ctx.fillStyle = p2.color;
+      ctx.fillRect(p2.x, p2.y, 30, 30);
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+  </script>
+</body>
+</html>

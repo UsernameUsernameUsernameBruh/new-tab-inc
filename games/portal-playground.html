@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sandbox Chamber — Standalone 2D Embed</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #0B1120; color: #F1F5F9;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden; user-select: none;
+  }
+  .shell {
+    display: flex; flex-direction: column; width: 100%; height: 100%;
+  }
+  .bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 8px 12px;
+    background: #111827; border-bottom: 1px solid #1E293B;
+    flex-wrap: wrap;
+  }
+  .group {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .brand {
+    font-weight: 600; font-size: 13px; letter-spacing: -0.01em; color: #F8FAFC;
+    margin-right: 6px; white-space: nowrap;
+  }
+  button {
+    background: #1E293B; color: #E2E8F0; border: 1px solid #334155;
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; transition: background 120ms, border-color 120ms;
+  }
+  button:hover { background: #273549; border-color: #475569; }
+  button.active {
+    background: #0284C7; border-color: #38BDF8; color: #FFFFFF;
+  }
+  .stats {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px; color: #94A3B8; white-space: nowrap;
+  }
+  .stage {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 8px; overflow: hidden; background: #0B1120;
+  }
+  canvas {
+    max-width: 100%; max-height: 100%; width: auto; height: auto;
+    border: 1px solid #1E293B; border-radius: 8px;
+    background: #0B1120; cursor: crosshair; touch-action: none;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="bar">
+    <div class="group">
+      <span class="brand">Portal Sandbox 2D</span>
+      <button id="playBtn">Pause</button>
+      <button id="clearBtn">Clear</button>
+      <button id="rotateBtn" title="Rotate placement (R)">Rotate: E</button>
+    </div>
+    <div class="group" id="toolGroup">
+      <button data-tool="portal1" class="active">Portal 1</button>
+      <button data-tool="portal2">Portal 2</button>
+      <button data-tool="wall">Wall</button>
+      <button data-tool="conveyor">Belt</button>
+      <button data-tool="crate">Crate</button>
+      <button data-tool="sphere">Orb</button>
+      <button data-tool="water">Water</button>
+      <button data-tool="acid">Acid</button>
+      <button data-tool="grab">Grab</button>
+      <button data-tool="erase">Erase</button>
+    </div>
+    <div class="stats" id="statsText">0 Items · 0 Drops · 0 Teleports</div>
+  </div>
+  <div class="stage">
+    <canvas id="simCanvas" width="1104" height="672"></canvas>
+  </div>
+</div>
+
+<script>
+(function () {
+  var INITIAL_CHAMBER = {"name":"Sandbox Chamber","gravity":680,"grid":[[{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"empty","angle":0},{"kind":"wall","angle":0}],[{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0},{"kind":"wall","angle":0}]],"bodies":[],"liquids":[]};
+  var COLS = 46, ROWS = 28, TILE = 24;
+  var W = COLS * TILE, H = ROWS * TILE;
+  var DIRS = [
+    { label: 'E', deg: 0, dx: 1, dy: 0 },
+    { label: 'SE', deg: 45, dx: Math.SQRT1_2, dy: Math.SQRT1_2 },
+    { label: 'S', deg: 90, dx: 0, dy: 1 },
+    { label: 'SW', deg: 135, dx: -Math.SQRT1_2, dy: Math.SQRT1_2 },
+    { label: 'W', deg: 180, dx: -1, dy: 0 },
+    { label: 'NW', deg: 225, dx: -Math.SQRT1_2, dy: -Math.SQRT1_2 },
+    { label: 'N', deg: 270, dx: 0, dy: -1 },
+    { label: 'NE', deg: 315, dx: Math.SQRT1_2, dy: -Math.SQRT1_2 }
+  ];
+  var CHANNELS = {
+    1: { color: '#38BDF8', glow: 'rgba(56,189,248,0.32)' },
+    2: { color: '#F59E0B', glow: 'rgba(245,158,11,0.32)' },
+    3: { color: '#10B981', glow: 'rgba(16,185,129,0.32)' },
+    4: { color: '#A78BFA', glow: 'rgba(167,139,250,0.32)' }
+  };
+
+  var canvas = document.getElementById('simCanvas');
+  var ctx = canvas.getContext('2d');
+  var playBtn = document.getElementById('playBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var rotateBtn = document.getElementById('rotateBtn');
+  var statsText = document.getElementById('statsText');
+  var toolButtons = document.querySelectorAll('#toolGroup button');
+
+  var running = true;
+  var activeTool = 'portal1';
+  var brushAngle = 0;
+  var grid = [];
+  var bodies = [];
+  var liquids = [];
+  var ripples = [];
+  var gravity = 680;
+  var simTime = 0;
+  var teleportCount = 0;
+  var nextId = 1;
+  var grab = null;
+  var pointerDown = false;
+  var pointerPos = null;
+  var hashCols = Math.ceil(W / 14) + 2;
+  var hashRows = Math.ceil(H / 14) + 2;
+  var buckets = [];
+  for (var bi = 0; bi < hashCols * hashRows; bi++) buckets.push([]);
+
+  function makeEmptyGrid() {
+    var g = [];
+    for (var r = 0; r < ROWS; r++) {
+      var row = [];
+      for (var c = 0; c < COLS; c++) {
+        var border = r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1;
+        row.push({ kind: border ? 'wall' : 'empty', angle: 0, portal: null });
+      }
+      g.push(row);
+    }
+    return g;
+  }
+
+  function cloneGrid(src) {
+    return src.map(function (r) {
+      return r.map(function (c) {
+        return {
+          kind: c.kind, angle: c.angle || 0,
+          spawnKind: c.spawnKind, spawnTimer: c.spawnTimer || 0,
+          portal: c.portal ? Object.assign({}, c.portal) : null
+        };
+      });
+    });
+  }
+
+  function loadChamber(src) {
+    grid = cloneGrid(src.grid);
+    gravity = src.gravity || 680;
+    bodies = [];
+    liquids = [];
+    ripples = [];
+    teleportCount = 0;
+    grab = null;
+    (src.bodies || []).forEach(function (b) { spawnBody(b.kind, b.x, b.y, b.vx, b.vy); });
+    (src.liquids || []).forEach(function (l) { spawnLiquid(l.kind, l.x, l.y, l.vx, l.vy); });
+  }
+
+  function spawnBody(kind, x, y, vx, vy) {
+    if (bodies.length >= 50) bodies.shift();
+    var specs = {
+      crate: { r: 10, box: true, m: 1.0, rest: 0.35 },
+      iron: { r: 10.5, box: true, m: 3.4, rest: 0.18 },
+      sphere: { r: 9.5, box: false, m: 0.9, rest: 0.86 },
+      capsule: { r: 6.5, box: false, m: 0.55, rest: 0.92 }
+    };
+    var s = specs[kind] || specs.sphere;
+    bodies.push({
+      id: nextId++, kind: kind, x: x, y: y, vx: vx || 0, vy: vy || 0,
+      r: s.r, box: s.box, m: s.m, rest: s.rest, angle: 0, omega: 0, hp: 100, cd: 0
+    });
+  }
+
+  function spawnLiquid(kind, x, y, vx, vy) {
+    if (liquids.length >= 750) liquids.shift();
+    liquids.push({
+      kind: kind, x: x, y: y, vx: vx || 0, vy: vy || 0,
+      density: kind === 'oil' ? 1.45 : kind === 'acid' ? 1.08 : 1.0, cd: 0
+    });
+  }
+
+  function getPortals() {
+    var list = [];
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        var cell = grid[r][c];
+        if (cell.kind === 'portal' && cell.portal) {
+          list.push({ col: c, row: r, cx: c * TILE + 12, cy: r * TILE + 12, portal: cell.portal });
+        }
+      }
+    }
+    return list;
+  }
+
+  function resolveDest(src, all) {
+    if (src.portal.mode === 'oneway_out') return null;
+    if (src.portal.targetId) {
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].portal.id === src.portal.targetId && all[i].portal.mode !== 'oneway_in') return all[i];
+      }
+    }
+    var outFallback = null;
+    for (var j = 0; j < all.length; j++) {
+      var cand = all[j];
+      if (cand.portal.id !== src.portal.id && cand.portal.channel === src.portal.channel && cand.portal.mode !== 'oneway_in') {
+        if (cand.portal.mode === 'oneway_out') return cand;
+        if (!outFallback) outFallback = cand;
+      }
+    }
+    return outFallback;
+  }
+
+  function isSolidBody(k) {
+    return k === 'wall' || k === 'bouncy' || k === 'ice' || k === 'grate' || k === 'conveyor_left' || k === 'conveyor_right' || k === 'fan' || k === 'emitter';
+  }
+  function isSolidLiquid(k) {
+    return k === 'wall' || k === 'bouncy' || k === 'ice' || k === 'conveyor_left' || k === 'conveyor_right' || k === 'fan' || k === 'emitter';
+  }
+
+  function fanForce(x, y) {
+    var fx = 0, fy = 0;
+    var mc = Math.floor(x / TILE), mr = Math.floor(y / TILE);
+    for (var r = Math.max(0, mr - 6); r <= Math.min(ROWS - 1, mr + 6); r++) {
+      for (var c = Math.max(0, mc - 6); c <= Math.min(COLS - 1, mc + 6); c++) {
+        var cell = grid[r][c];
+        if (cell.kind !== 'fan') continue;
+        var dir = DIRS[cell.angle % 8];
+        var fcx = c * TILE + 12, fcy = r * TILE + 12;
+        var rx = x - fcx, ry = y - fcy;
+        var proj = rx * dir.dx + ry * dir.dy;
+        if (proj <= 4 || proj > TILE * 6.5) continue;
+        if (Math.abs(rx * -dir.dy + ry * dir.dx) > TILE * 0.9) continue;
+        var fall = 1 - proj / (TILE * 7);
+        fx += dir.dx * 1350 * fall;
+        fy += dir.dy * 1350 * fall;
+      }
+    }
+    return { fx: fx, fy: fy };
+  }
+
+  function step(dt) {
+    simTime += dt;
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        var cell = grid[r][c];
+        if (cell.kind !== 'emitter' || !cell.spawnKind) continue;
+        cell.spawnTimer = (cell.spawnTimer || 0) - dt;
+        var isLiq = cell.spawnKind === 'water' || cell.spawnKind === 'acid' || cell.spawnKind === 'oil';
+        if (cell.spawnTimer <= 0) {
+          cell.spawnTimer = isLiq ? 0.1 : 1.8;
+          var d = DIRS[cell.angle % 8];
+          var sx = c * TILE + 12 + d.dx * 18;
+          var sy = r * TILE + 12 + d.dy * 18;
+          if (isLiq) {
+            if (liquids.length < 740) spawnLiquid(cell.spawnKind, sx, sy, d.dx * 75, d.dy * 75);
+          } else {
+            if (bodies.length < 46) spawnBody(cell.spawnKind, sx, sy, d.dx * 110, d.dy * 110);
+          }
+        }
+      }
+    }
+
+    var subDt = dt / 2;
+    for (var s = 0; s < 2; s++) {
+      stepBodies(subDt);
+      stepLiquids(subDt);
+      coupleBodyFluid(subDt);
+    }
+
+    for (var ri = ripples.length - 1; ri >= 0; ri--) {
+      ripples[ri].r += (ripples[ri].maxR - ripples[ri].r) * Math.min(1, 9 * dt);
+      ripples[ri].a -= 2.2 * dt;
+      if (ripples[ri].a <= 0.02) ripples.splice(ri, 1);
+    }
+  }
+
+  function stepBodies(dt) {
+    var portals = getPortals();
+    for (var i = bodies.length - 1; i >= 0; i--) {
+      var b = bodies[i];
+      if (b.cd > 0) b.cd -= dt;
+      if (grab && grab.id === b.id) {
+        b.vx = (grab.x - b.x) * 14;
+        b.vy = (grab.y - b.y) * 14;
+      } else {
+        b.vy += gravity * dt;
+        var ff = fanForce(b.x, b.y);
+        b.vx += (ff.fx / b.m) * dt;
+        b.vy += (ff.fy / b.m) * dt;
+      }
+      b.vx *= 1 - 0.14 * dt;
+      b.vy *= 1 - 0.08 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.angle += b.omega * dt;
+
+      var minC = Math.max(0, Math.floor((b.x - b.r - 2) / TILE));
+      var maxC = Math.min(COLS - 1, Math.floor((b.x + b.r + 2) / TILE));
+      var minR = Math.max(0, Math.floor((b.y - b.r - 2) / TILE));
+      var maxR = Math.min(ROWS - 1, Math.floor((b.y + b.r + 2) / TILE));
+      var killed = false;
+
+      for (var r = minR; r <= maxR; r++) {
+        for (var c = minC; c <= maxC; c++) {
+          var cell = grid[r][c];
+          if (cell.kind === 'drain') {
+            if (Math.hypot(b.x - (c * TILE + 12), b.y - (r * TILE + 12)) < 13) { killed = true; break; }
+          }
+          if (!isSolidBody(cell.kind)) continue;
+          var rx = c * TILE, ry = r * TILE;
+          var cx = Math.max(rx, Math.min(b.x, rx + TILE));
+          var cy = Math.max(ry, Math.min(b.y, ry + TILE));
+          var dx = b.x - cx, dy = b.y - cy;
+          var d2 = dx * dx + dy * dy;
+          if (d2 < b.r * b.r) {
+            var d = Math.sqrt(d2) || 0.001;
+            var nx = dx / d, ny = dy / d, ov = b.r - d;
+            b.x += nx * ov; b.y += ny * ov;
+            var vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) {
+              var rest = cell.kind === 'bouncy' ? 1.18 : b.rest;
+              b.vx -= (1 + rest) * vn * nx;
+              b.vy -= (1 + rest) * vn * ny;
+              if (cell.kind === 'conveyor_right' && ny < -0.5) b.vx += (165 - b.vx) * Math.min(1, 12 * dt);
+              else if (cell.kind === 'conveyor_left' && ny < -0.5) b.vx += (-165 - b.vx) * Math.min(1, 12 * dt);
+              else if (cell.kind !== 'ice') {
+                var tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty;
+                b.vx -= vt * 0.08 * tx; b.vy -= vt * 0.08 * ty;
+                if (!b.box) b.omega = (b.vx / b.r) * (ny < 0 ? 1 : -1);
+              }
+            }
+          }
+        }
+        if (killed) break;
+      }
+
+      if (killed || b.hp <= 0) {
+        if (grab && grab.id === b.id) grab = null;
+        bodies.splice(i, 1);
+        continue;
+      }
+
+      if (b.cd <= 0) {
+        for (var pi = 0; pi < portals.length; pi++) {
+          var pn = portals[pi];
+          if (pn.portal.mode === 'oneway_out' || pn.portal.filter === 'liquids') continue;
+          if (Math.hypot(b.x - pn.cx, b.y - pn.cy) < 13 + b.r * 0.35) {
+            var dst = resolveDest(pn, portals);
+            if (!dst) continue;
+            var ed = DIRS[dst.portal.angle % 8];
+            var spd = Math.min(900, Math.max(175, Math.hypot(b.vx, b.vy) * (dst.portal.boost || 1)));
+            b.x = dst.cx + ed.dx * (14 + b.r);
+            b.y = dst.cy + ed.dy * (14 + b.r);
+            b.vx = ed.dx * spd; b.vy = ed.dy * spd;
+            b.cd = 0.2;
+            teleportCount++;
+            ripples.push({ x: dst.cx, y: dst.cy, color: CHANNELS[dst.portal.channel].color, r: 6, maxR: 30, a: 1 });
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  function stepLiquids(dt) {
+    var portals = getPortals();
+    for (var bi = 0; bi < buckets.length; bi++) buckets[bi].length = 0;
+    for (var i = 0; i < liquids.length; i++) {
+      var p = liquids[i];
+      if (p.cd > 0) p.cd -= dt;
+      p.vy += gravity * (p.kind === 'oil' ? 1.15 : 1) * dt;
+      var ff = fanForce(p.x, p.y);
+      p.vx += ff.fx * 1.1 * dt; p.vy += ff.fy * 1.1 * dt;
+      var hc = Math.max(0, Math.min(hashCols - 1, Math.floor(p.x / 14)));
+      var hr = Math.max(0, Math.min(hashRows - 1, Math.floor(p.y / 14)));
+      buckets[hr * hashCols + hc].push(i);
+    }
+
+    var rMaxSq = 169;
+    for (var i = 0; i < liquids.length; i++) {
+      var p = liquids[i];
+      var hc = Math.max(0, Math.min(hashCols - 1, Math.floor(p.x / 14)));
+      var hr = Math.max(0, Math.min(hashRows - 1, Math.floor(p.y / 14)));
+      for (var dr = -1; dr <= 1; dr++) {
+        var rr = hr + dr; if (rr < 0 || rr >= hashRows) continue;
+        for (var dc = -1; dc <= 1; dc++) {
+          var cc = hc + dc; if (cc < 0 || cc >= hashCols) continue;
+          var bkt = buckets[rr * hashCols + cc];
+          for (var k = 0; k < bkt.length; k++) {
+            var j = bkt[k]; if (j <= i) continue;
+            var q = liquids[j];
+            var dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
+            if (d2 < rMaxSq && d2 > 0.001) {
+              var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, qr = 1 - d / 13;
+              var pr = qr * 520 * dt;
+              p.vx -= nx * pr; p.vy -= ny * pr; q.vx += nx * pr; q.vy += ny * pr;
+              var push = qr * 0.24;
+              p.x -= nx * push; p.y -= ny * push; q.x += nx * push; q.y += ny * push;
+              var visc = (p.kind === 'oil' || q.kind === 'oil') ? 0.14 : 0.06;
+              var dvx = (q.vx - p.vx) * visc, dvy = (q.vy - p.vy) * visc;
+              p.vx += dvx; p.vy += dvy; q.vx -= dvx; q.vy -= dvy;
+            }
+          }
+        }
+      }
+    }
+
+    for (var i = liquids.length - 1; i >= 0; i--) {
+      var p = liquids[i];
+      p.vx *= 1 - 0.35 * dt; p.vy *= 1 - 0.18 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.x < 28) { p.x = 28; p.vx = Math.abs(p.vx) * 0.3; }
+      if (p.x > W - 28) { p.x = W - 28; p.vx = -Math.abs(p.vx) * 0.3; }
+      if (p.y < 28) { p.y = 28; p.vy = Math.abs(p.vy) * 0.3; }
+      if (p.y > H - 28) { p.y = H - 28; p.vy = -Math.abs(p.vy) * 0.3; }
+
+      var c = Math.floor(p.x / TILE), r = Math.floor(p.y / TILE);
+      if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+        var cell = grid[r][c];
+        if (cell.kind === 'drain') { liquids.splice(i, 1); continue; }
+        if (isSolidLiquid(cell.kind)) {
+          var rx = c * TILE, ry = r * TILE;
+          var top = p.y - ry, bot = ry + TILE - p.y, lft = p.x - rx, rgt = rx + TILE - p.x;
+          var m = Math.min(top, bot, lft, rgt);
+          if (m === top) {
+            p.y = ry - 2; p.vy = Math.min(0, -p.vy * 0.15);
+            if (cell.kind === 'conveyor_right') p.vx = 135;
+            else if (cell.kind === 'conveyor_left') p.vx = -135;
+          } else if (m === bot) { p.y = ry + TILE + 2; p.vy = Math.max(0, -p.vy * 0.2); }
+          else if (m === lft) { p.x = rx - 2; p.vx = Math.min(0, -p.vx * 0.2); }
+          else { p.x = rx + TILE + 2; p.vx = Math.max(0, -p.vx * 0.2); }
+        }
+      }
+
+      if (p.cd <= 0) {
+        for (var pi = 0; pi < portals.length; pi++) {
+          var pn = portals[pi];
+          if (pn.portal.mode === 'oneway_out' || pn.portal.filter === 'items') continue;
+          if (Math.hypot(p.x - pn.cx, p.y - pn.cy) < 13) {
+            var dst = resolveDest(pn, portals);
+            if (!dst) continue;
+            var ed = DIRS[dst.portal.angle % 8];
+            var spd = Math.min(720, Math.max(145, Math.hypot(p.vx, p.vy) * (dst.portal.boost || 1)));
+            p.x = dst.cx + ed.dx * 15 + (Math.random() - 0.5) * 5;
+            p.y = dst.cy + ed.dy * 15 + (Math.random() - 0.5) * 5;
+            p.vx = ed.dx * spd; p.vy = ed.dy * spd;
+            p.cd = 0.18;
+            teleportCount++;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  function coupleBodyFluid(dt) {
+    for (var i = 0; i < bodies.length; i++) {
+      var b = bodies[i], r2 = (b.r + 6) * (b.r + 6), sub = 0, acid = 0;
+      for (var j = 0; j < liquids.length; j++) {
+        var l = liquids[j], dx = l.x - b.x, dy = l.y - b.y, d2 = dx * dx + dy * dy;
+        if (d2 < r2 && d2 > 0.001) {
+          var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = b.r + 6 - d;
+          l.x += nx * ov * 0.55; l.y += ny * ov * 0.55;
+          sub++; if (l.kind === 'acid') acid++;
+        }
+      }
+      if (sub > 0 && (b.kind === 'crate' || b.kind === 'capsule')) {
+        b.vy -= Math.min(gravity * 2.1, sub * 220) * dt;
+      }
+      if (acid > 0 && (b.kind === 'crate' || b.kind === 'capsule')) {
+        b.hp -= acid * 26 * dt;
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0B1120';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#141E33';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var c = 1; c < COLS; c++) { ctx.moveTo(c * TILE + 0.5, 0); ctx.lineTo(c * TILE + 0.5, H); }
+    for (var r = 1; r < ROWS; r++) { ctx.moveTo(0, r * TILE + 0.5); ctx.lineTo(W, r * TILE + 0.5); }
+    ctx.stroke();
+
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        var cell = grid[r][c], x = c * TILE, y = r * TILE;
+        if (cell.kind === 'wall') {
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = '#334155'; ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+        } else if (cell.kind === 'bouncy') {
+          ctx.fillStyle = '#500724'; ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = '#F472B6'; ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        } else if (cell.kind === 'ice') {
+          ctx.fillStyle = '#0C4A6E'; ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = '#7DD3FC'; ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+        } else if (cell.kind === 'grate') {
+          ctx.strokeStyle = '#64748B'; ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+          ctx.fillStyle = '#94A3B8';
+          for (var gx = 4; gx < 21; gx += 6) ctx.fillRect(x + gx, y + 2, 2, TILE - 4);
+        } else if (cell.kind === 'conveyor_left' || cell.kind === 'conveyor_right') {
+          var d = cell.kind === 'conveyor_right' ? 1 : -1;
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = d > 0 ? '#38BDF8' : '#F59E0B';
+          ctx.beginPath();
+          ctx.moveTo(x + 12 - 4 * d, y + 8); ctx.lineTo(x + 12 + 4 * d, y + 12); ctx.lineTo(x + 12 - 4 * d, y + 16);
+          ctx.stroke();
+        } else if (cell.kind === 'fan') {
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+          ctx.strokeStyle = '#38BDF8'; ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        } else if (cell.kind === 'emitter') {
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+          ctx.fillStyle = '#38BDF8'; ctx.beginPath(); ctx.arc(x + 12, y + 12, 4, 0, Math.PI * 2); ctx.fill();
+        } else if (cell.kind === 'drain') {
+          ctx.fillStyle = '#090D16'; ctx.beginPath(); ctx.arc(x + 12, y + 12, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#475569'; ctx.stroke();
+        }
+      }
+    }
+
+    for (var li = 0; li < liquids.length; li++) {
+      var l = liquids[li];
+      ctx.fillStyle = l.kind === 'acid' ? 'rgba(132,204,22,0.8)' : l.kind === 'oil' ? 'rgba(180,83,9,0.85)' : 'rgba(14,165,233,0.75)';
+      ctx.beginPath(); ctx.arc(l.x, l.y, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    for (var bi = 0; bi < bodies.length; bi++) {
+      var b = bodies[bi];
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle);
+      if (b.box) {
+        var s = b.r * 1.9;
+        ctx.fillStyle = b.kind === 'iron' ? '#334155' : '#B45309';
+        ctx.fillRect(-s / 2, -s / 2, s, s);
+        ctx.strokeStyle = b.kind === 'iron' ? '#94A3B8' : '#F59E0B';
+        ctx.strokeRect(-s / 2, -s / 2, s, s);
+      } else {
+        ctx.fillStyle = b.kind === 'capsule' ? '#0284C7' : '#059669';
+        ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = b.kind === 'capsule' ? '#7DD3FC' : '#34D399'; ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    var portals = getPortals();
+    for (var pi = 0; pi < portals.length; pi++) {
+      var pn = portals[pi], spec = CHANNELS[pn.portal.channel] || CHANNELS[1];
+      var dir = DIRS[pn.portal.angle % 8];
+      ctx.save(); ctx.translate(pn.cx, pn.cy);
+      ctx.fillStyle = spec.glow; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.rotate((dir.deg * Math.PI) / 180);
+      ctx.fillStyle = '#070B14'; ctx.strokeStyle = spec.color; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#F8FAFC'; ctx.font = '600 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(pn.portal.channel), 0, 0.5);
+      ctx.restore();
+    }
+
+    for (var ri = 0; ri < ripples.length; ri++) {
+      var rp = ripples[ri];
+      ctx.save(); ctx.globalAlpha = Math.max(0, rp.a); ctx.strokeStyle = rp.color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+  }
+
+  function toCanvasPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: ((evt.clientX - rect.left) / rect.width) * W,
+      y: ((evt.clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  function applyTool(pos, isDrag) {
+    var c = Math.floor(pos.x / TILE), r = Math.floor(pos.y / TILE);
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
+    if (activeTool === 'wall') grid[r][c] = { kind: 'wall', angle: 0 };
+    else if (activeTool === 'conveyor') grid[r][c] = { kind: brushAngle === 4 ? 'conveyor_left' : 'conveyor_right', angle: 0 };
+    else if (activeTool === 'erase') grid[r][c] = { kind: 'empty', angle: 0 };
+    else if (!isDrag && (activeTool === 'portal1' || activeTool === 'portal2')) {
+      var ch = activeTool === 'portal1' ? 1 : 2;
+      grid[r][c] = {
+        kind: 'portal', angle: brushAngle,
+        portal: { id: 'p-emb-' + (nextId++), channel: ch, mode: 'linked', filter: 'all', angle: brushAngle, boost: 1.15, targetId: null }
+      };
+    } else if (!isDrag && (activeTool === 'crate' || activeTool === 'sphere')) {
+      spawnBody(activeTool, pos.x, pos.y, 0, 0);
+    } else if (activeTool === 'water' || activeTool === 'acid') {
+      spawnLiquid(activeTool, pos.x + (Math.random() - 0.5) * 8, pos.y + (Math.random() - 0.5) * 8, 0, 0);
+    }
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    pointerDown = true;
+    pointerPos = toCanvasPos(e);
+    if (activeTool === 'grab') {
+      for (var i = bodies.length - 1; i >= 0; i--) {
+        if (Math.hypot(bodies[i].x - pointerPos.x, bodies[i].y - pointerPos.y) <= bodies[i].r + 12) {
+          grab = { id: bodies[i].id, x: pointerPos.x, y: pointerPos.y };
+          break;
+        }
+      }
+    } else {
+      applyTool(pointerPos, false);
+    }
+  });
+
+  window.addEventListener('pointermove', function (e) {
+    if (!pointerDown) return;
+    pointerPos = toCanvasPos(e);
+    if (activeTool === 'grab' && grab) {
+      grab.x = pointerPos.x; grab.y = pointerPos.y;
+    } else if (activeTool !== 'grab') {
+      applyTool(pointerPos, true);
+    }
+  });
+
+  window.addEventListener('pointerup', function () {
+    pointerDown = false; grab = null;
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'r' || e.key === 'R') {
+      brushAngle = (brushAngle + 1) % 8;
+      rotateBtn.textContent = 'Rotate: ' + DIRS[brushAngle].label;
+    }
+  });
+
+  playBtn.addEventListener('click', function () {
+    running = !running;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+  });
+  clearBtn.addEventListener('click', function () {
+    grid = makeEmptyGrid();
+    bodies = [];
+    liquids = [];
+    ripples = [];
+    teleportCount = 0;
+    grab = null;
+  });
+  rotateBtn.addEventListener('click', function () {
+    brushAngle = (brushAngle + 1) % 8;
+    rotateBtn.textContent = 'Rotate: ' + DIRS[brushAngle].label;
+  });
+
+  toolButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      toolButtons.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      activeTool = btn.getAttribute('data-tool');
+    });
+  });
+
+  loadChamber(INITIAL_CHAMBER);
+  var lastT = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.033, (now - lastT) / 1000);
+    lastT = now;
+    if (running) step(dt);
+    draw();
+    statsText.textContent = bodies.length + ' Items · ' + liquids.length + ' Drops · ' + teleportCount + ' Teleports';
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

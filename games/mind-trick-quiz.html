@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fast Illusion Game</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #1e272e;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .game-container {
+            background: #2f3640;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 480px;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        h1 { color: #00d2d3; margin: 0 0 10px 0; font-size: 1.5rem; }
+        .score-board { color: #fbc531; font-weight: bold; margin-bottom: 15px; }
+        .illusion-display {
+            background: #718093;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 150px;
+        }
+        .question { font-size: 1.1rem; margin-bottom: 15px; font-weight: bold; }
+        .options-container { display: flex; flex-direction: column; gap: 8px; }
+        .btn {
+            background: #353b48;
+            color: white;
+            border: 2px solid #718093;
+            padding: 10px;
+            font-size: 0.95rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        .btn:hover:not(:disabled) { background: #00d2d3; color: #1e272e; border-color: #00d2d3; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .explanation-box {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 6px;
+            background: #1e272e;
+            display: none;
+            text-align: left;
+            border-left: 4px solid #00d2d3;
+            font-size: 0.9rem;
+        }
+        .next-btn {
+            background: #4cd137;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+            display: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>Mind Tricks (10 Levels)</h1>
+    <div class="score-board">Level: <span id="level-num">1</span>/10 | Score: <span id="score">0</span></div>
+    
+    <div class="illusion-display" id="illusion-container"></div>
+    <div class="question" id="question-text">Loading...</div>
+    <div class="options-container" id="options-parent"></div>
+
+    <div class="explanation-box" id="explanation-container">
+        <strong id="result-status"></strong> <span id="explanation-text"></span>
+    </div>
+
+    <button class="next-btn" id="next-button" onclick="nextLevel()">Next →</button>
+</div>
+
+<script>
+    const levels = [
+        {
+            question: "Which horizontal line is physically longer?",
+            illusionHtml: `<svg width="280" height="130"><line x1="50" y1="35" x2="230" y2="35" stroke="white" stroke-width="4"/><path d="M 30,15 L 50,35 L 30,55 M 250,15 L 230,35 L 250,55" stroke="white" stroke-width="4" fill="none"/><line x1="50" y1="95" x2="230" y2="95" stroke="white" stroke-width="4"/><path d="M 70,75 L 50,95 L 70,115 M 210,75 L 230,95 L 210,115" stroke="white" stroke-width="4" fill="none"/></svg>`,
+            options: ["The Top Line", "The Bottom Line", "Both are exactly equal"],
+            correctAnswer: 2,
+            explanation: "Müller-Lyer illusion. Both lines are 180px. The fins trick your brain's depth perception."
+        },
+        {
+            question: "Which inner gray square is a lighter shade?",
+            illusionHtml: `<svg width="280" height="130"><rect x="10" y="15" width="120" height="100" fill="#222"/><rect x="55" y="50" width="30" height="30" fill="#888"/><rect x="150" y="15" width="120" height="100" fill="#ddd"/><rect x="195" y="50" width="30" height="30" fill="#888"/></svg>`,
+            options: ["The Left Square", "The Right Square", "Both are identical"],
+            correctAnswer: 2,
+            explanation: "Simultaneous Contrast. Backgrounds alter how your brain perceives brightness."
+        },
+        {
+            question: "Which center orange circle is larger?",
+            illusionHtml: `<svg width="280" height="130"><circle cx="70" cy="65" r="15" fill="#ff9f43"/><circle cx="70" cy="20" r="20" fill="#353b48"/><circle cx="70" cy="110" r="20" fill="#353b48"/><circle cx="25" cy="65" r="20" fill="#353b48"/><circle cx="115" cy="65" r="20" fill="#353b48"/><circle cx="210" cy="65" r="15" fill="#ff9f43"/><circle cx="210" cy="35" r="6" fill="#353b48"/><circle cx="210" cy="95" r="6" fill="#353b48"/><circle cx="180" cy="65" r="6" fill="#353b48"/><circle cx="240" cy="65" r="6" fill="#353b48"/><circle cx="190" cy="45" r="6" fill="#353b48"/><circle cx="230" cy="45" r="6" fill="#353b48"/><circle cx="190" cy="85" r="6" fill="#353b48"/><circle cx="230" cy="85" r="6" fill="#353b48"/></svg>`,
+            options: ["The Left Circle", "The Right Circle", "Both are the same size"],
+            correctAnswer: 2,
+            explanation: "Ebbinghaus illusion. Surrounding sizes change your brain's relative scale markers."
+        },
+        {
+            question: "Which horizontal yellow bar is physically longer?",
+            illusionHtml: `<svg width="280" height="130"><line x1="50" y1="120" x2="125" y2="10" stroke="#eee" stroke-width="2"/><line x1="230" y1="120" x2="155" y2="10" stroke="#eee" stroke-width="2"/><line x1="100" y1="35" x2="180" y2="35" stroke="#fbc531" stroke-width="5"/><line x1="100" y1="95" x2="180" y2="95" stroke="#fbc531" stroke-width="5"/></svg>`,
+            options: ["The Top Bar", "The Bottom Bar", "Both are identical"],
+            correctAnswer: 2,
+            explanation: "Ponzo Illusion. Linear perspective tracks make the top bar seem further away, so your brain thinks it's bigger."
+        },
+        {
+            question: "Which line on the right continues the orange line?",
+            illusionHtml: `<svg width="280" height="130"><line x1="30" y1="110" x2="110" y2="65" stroke="#ff9f43" stroke-width="4"/><rect x="110" y="15" width="40" height="100" fill="#353b48"/><line x1="150" y1="42" x2="230" y2="0" stroke="#4cd137" stroke-width="4"/><line x1="150" y1="65" x2="230" y2="20" stroke="#e84118" stroke-width="4"/></svg>`,
+            options: ["The Green Line (Top)", "The Red Line (Bottom)", "Neither"],
+            correctAnswer: 0,
+            explanation: "Poggendorff Illusion. The gray block interrupts your vision; the green line is the actual mathematical continuation."
+        },
+        {
+            question: "Are the two vertical red lines straight or curved?",
+            illusionHtml: `<svg width="280" height="130"><g stroke="#95afc0" stroke-width="1"><line x1="140" y1="65" x2="0" y2="0"/><line x1="140" y1="65" x2="70" y2="0"/><line x1="140" y1="65" x2="140" y2="0"/><line x1="140" y1="65" x2="210" y2="0"/><line x1="140" y1="65" x2="280" y2="0"/><line x1="140" y1="65" x2="280" y2="65"/><line x1="140" y1="65" x2="280" y2="130"/><line x1="140" y1="65" x2="210" y2="130"/><line x1="140" y1="65" x2="140" y2="130"/><line x1="140" y1="65" x2="70" y2="130"/><line x1="140" y1="65" x2="0" y2="130"/><line x1="140" y1="65" x2="0" y2="65"/></g><line x1="90" y1="5" x2="90" y2="125" stroke="#e84118" stroke-width="3"/><line x1="190" y1="5" x2="190" y2="125" stroke="#e84118" stroke-width="3"/></svg>`,
+            options: ["They bend outward", "They bend inward", "They are straight and parallel"],
+            correctAnswer: 2,
+            explanation: "Hering Illusion. The radiating lines trick your brain's motion-prediction system into seeing straight lines as warped."
+        },
+        {
+            question: "Are the horizontal grey lines parallel or tilted?",
+            illusionHtml: `<svg width="280" height="120" style="background:#718093;"><rect x="0" y="5" width="40" height="25" fill="000"/><rect x="40" y="5" width="40" height="25" fill="fff"/><rect x="80" y="5" width="40" height="25" fill="000"/><rect x="120" y="5" width="40" height="25" fill="fff"/><rect x="160" y="5" width="40" height="25" fill="000"/><rect x="200" y="5" width="40" height="25" fill="fff"/><rect x="240" y="5" width="40" height="25" fill="000"/><rect x="-20" y="32" width="40" height="25" fill="fff"/><rect x="20" y="32" width="40" height="25" fill="000"/><rect x="60" y="32" width="40" height="25" fill="fff"/><rect x="100" y="32" width="40" height="25" fill="000"/><rect x="140" y="32" width="40" height="25" fill="fff"/><rect x="180" y="32" width="40" height="25" fill="000"/><rect x="220" y="32" width="40" height="25" fill="fff"/><rect x="260" y="32" width="40" height="25" fill="000"/><rect x="0" y="59" width="40" height="25" fill="000"/><rect x="40" y="59" width="40" height="25" fill="fff"/><rect x="80" y="59" width="40" height="25" fill="000"/><rect x="120" y="59" width="40" height="25" fill="fff"/><rect x="160" y="59" width="40" height="25" fill="000"/><rect x="200" y="59" width="40" height="25" fill="fff"/><rect x="240" y="59" width="40" height="25" fill="000"/><rect x="-20" y="86" width="40" height="25" fill="fff"/><rect x="20" y="86" width="40" height="25" fill="000"/><rect x="60" y="86" width="40" height="25" fill="fff"/><rect x="100" y="86" width="40" height="25" fill="000"/><rect x="140" y="86" width="40" height="25" fill="fff"/><rect x="180" y="86" width="40" height="25" fill="000"/><rect x="220" y="86" width="40" height="25" fill="fff"/><rect x="260" y="86" width="40" height="25" fill="000"/><g stroke="#95afc0" stroke-width="2"><line x1="0" y1="5" x2="280" y2="5"/><line x1="0" y1="31" x2="280" y2="31"/><line x1="0" y1="58" x2="280" y2="58"/><line x1="0" y1="85" x2="280" y2="85"/><line x1="0" y1="112" x2="280" y2="112"/></g></svg>`,
+            options: ["They slope/tilt", "They are perfectly parallel"],
+            correctAnswer: 1,
+            explanation: "Café Wall Illusion. The staggered black and white tiles confuse your retina's edge detection, creating a false tilt."
+        },
+        {
+            question: "Which yellow cutout shape is larger?",
+            illusionHtml: `<svg width="280" height="130"><path d="M 50,45 C 80,15 140,15 170,45 L 145,60 C 125,40 95,40 75,60 Z" fill="#fbc531"/><path d="M 90,95 C 120,65 180,65 210,95 L 185,110 C 165,90 135,90 115,110 Z" fill="#fbc531"/></svg>`,
+            options: ["The Top Shape", "The Bottom Shape", "They are identical copies"],
+            correctAnswer: 2,
+            explanation: "Jastrow Illusion. Your brain compares the short edge of one to the long edge of the other, making the bottom look bigger."
+        },
+        {
+            question: "Which blue line segment is longer?",
+            illusionHtml: `<svg width="280" height="130"><line x1="90" y1="110" x2="190" y2="110" stroke="#00d2d3" stroke-width="5"/><line x1="140" y1="10" x2="140" y2="110" stroke="#00d2d3" stroke-width="5"/></svg>`,
+            options: ["The Vertical Line", "The Horizontal Line", "They are exactly equal"],
+            correctAnswer: 2,
+            explanation: "Vertical-Horizontal illusion. Human eyes naturally overestimate vertical distance compared to horizontal distance."
+        },
+        {
+            question: "Scan your eyes across the grid. What do you see at the intersections?",
+            illusionHtml: `<svg width="280" height="130"><rect width="280" height="130" fill="black"/><g fill="white"><rect x="50" y="0" width="12" height="130"/><rect x="110" y="0" width="12" height="130"/><rect x="170" y="0" width="12" height="130"/><rect x="230" y="0" width="12" height="130"/><rect x="0" y="30" width="280" height="12"/><rect x="0" y="85" width="280" height="12"/></g></svg>`,
+            options: ["Ghostly grey dots blink in corners", "Rainbow colors", "Nothing, it's plain white"],
+            correctAnswer: 0,
+            explanation: "Hermann Grid. 'Lateral inhibition' in your retina cells causes light areas next to dark zones to look darker in your periphery."
+        }
+    ];
+
+    let currentLevel = 0, score = 0;
+
+    function loadLevel() {
+        if (currentLevel >= levels.length) {
+            document.getElementById('illusion-container').innerHTML = "<h2>🎉 Finished!</h2>";
+            document.getElementById('question-text').innerText = `You scored ${score} out of ${levels.length}.`;
+            document.getElementById('options-parent').innerHTML = `<button class="btn" onclick="resetGame()">Play Again</button>`;
+            document.getElementById('explanation-container').style.display = 'none';
+            document.getElementById('next-button').style.display = 'none';
+            return;
+        }
+
+        const lvl = levels[currentLevel];
+        document.getElementById('level-num').innerText = currentLevel + 1;
+        document.getElementById('score').innerText = score;
+        document.getElementById('illusion-container').innerHTML = lvl.illusionHtml;
+        document.getElementById('question-text').innerText = lvl.question;
+        document.getElementById('explanation-container').style.display = 'none';
+        document.getElementById('next-button').style.display = 'none';
+
+        const parent = document.getElementById('options-parent');
+        parent.innerHTML = '';
+        lvl.options.forEach((opt, idx) => {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.innerText = opt;
+            b.onclick = () => checkAnswer(idx);
+            parent.appendChild(b);
+        });
+    }
+
+    function checkAnswer(idx) {
+        const lvl = levels[currentLevel];
+        document.querySelectorAll('#options-parent .btn').forEach(b => b.disabled = true);
+        const status = document.getElementById('result-status');
+        
+        if (idx === lvl.correctAnswer) {
+            score++;
+            status.innerText = "Correct! 🧠";
+            status.style.color = "#4cd137";
+        } else {
+            status.innerText = "Tricked! 😮";
+            status.style.color = "#e84118";
+        }
+
+        document.getElementById('score').innerText = score;
+        document.getElementById('explanation-text').innerText = lvl.explanation;
+        document.getElementById('explanation-container').style.display = 'block';
+        document.getElementById('next-button').style.display = 'inline-block';
+    }
+
+    function nextLevel() { currentLevel++; loadLevel(); }
+    function resetGame() { currentLevel = 0; score = 0; loadLevel(); }
+
+    // Run immediately instead of waiting for window.onload triggers
+    loadLevel();
+</script>
+</body>
+</html>

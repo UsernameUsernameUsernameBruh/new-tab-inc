@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #map {
+      width: 100%;
+      height: 100vh;
+      background: #0f172a;
+    }
+    .biome-tiles {
+      filter: saturate(115%) contrast(92%) brightness(98%);
+    }
+    #login-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2000;
+      background: rgba(12, 16, 24, 0.85);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .login-card {
+      background: #181c24;
+      border: 1px solid rgba(255, 123, 0, 0.5);
+      border-radius: 20px;
+      padding: 32px 28px;
+      max-width: 340px;
+      width: 100%;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65);
+    }
+    .login-card h2 {
+      margin: 0 0 8px 0;
+      color: #ffffff;
+      font-size: 22px;
+      letter-spacing: 0.3px;
+    }
+    .login-card p {
+      margin: 0 0 22px 0;
+      color: #9aa5b1;
+      font-size: 14px;
+    }
+    #name-input {
+      width: 100%;
+      box-sizing: border-box;
+      background: #0f1218;
+      border: 1px solid rgba(255, 123, 0, 0.45);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #ffffff;
+      font-size: 15px;
+      outline: none;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    #name-input:focus {
+      border-color: #ff7b00;
+      box-shadow: 0 0 10px rgba(255, 123, 0, 0.35);
+    }
+    #save-btn {
+      width: 100%;
+      background: #ff6a00;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #save-btn:hover {
+      background: #ff8533;
+    }
+    #save-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    #error-msg {
+      color: #ff5252;
+      font-size: 12px;
+      margin-top: 10px;
+      min-height: 16px;
+    }
+    #top-bar {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 1000;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      background: rgba(18, 20, 23, 0.9);
+      color: #ff7b00;
+      padding: 8px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 123, 0, 0.6);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+    }
+    #change-name-btn {
+      cursor: pointer;
+      color: #ffffff;
+    }
+    #change-name-btn:hover {
+      border-color: #ff7b00;
+      color: #ff7b00;
+    }
+    .dot {
+      height: 8px;
+      width: 8px;
+      background-color: #ff7b00;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 7px;
+      box-shadow: 0 0 10px #ff7b00;
+    }
+    .orange-pin {
+      position: relative;
+      width: 16px;
+      height: 16px;
+    }
+    .orange-pin-core {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 10px;
+      height: 10px;
+      background: #ff6a00;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 12px #ff6a00;
+      z-index: 2;
+      box-sizing: border-box;
+    }
+    .orange-pin-pulse {
+      position: absolute;
+      top: -6px;
+      left: -6px;
+      width: 28px;
+      height: 28px;
+      background: rgba(255, 106, 0, 0.55);
+      border-radius: 50%;
+      animation: radarPulse 2s infinite ease-out;
+      z-index: 1;
+    }
+    @keyframes radarPulse {
+      0% { transform: scale(0.35); opacity: 1; }
+      100% { transform: scale(2.3); opacity: 0; }
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #1c1f24 !important;
+      color: #f0f0f0 !important;
+      border: 1px solid rgba(255, 123, 0, 0.5);
+    }
+    .leaflet-popup-close-button {
+      color: #ff7b00 !important;
+      font-size: 20px !important;
+      font-weight: bold !important;
+      width: 26px !important;
+      height: 26px !important;
+      line-height: 24px !important;
+      z-index: 10;
+    }
+    .country-label {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      color: #ffffff !important;
+      font-size: 11px;
+      font-weight: 700;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<div id="login-overlay">
+  <div class="login-card">
+    <h2>Live Player Map</h2>
+    <p>Enter your first name to appear on the map</p>
+    <input type="text" id="name-input" placeholder="Enter your name..." maxlength="20" autocomplete="off" />
+    <button id="save-btn">Enter Map</button>
+    <div id="error-msg"></div>
+  </div>
+</div>
+
+<div id="top-bar">
+  <button id="change-name-btn" class="pill">Name: <span id="current-name">...</span></button>
+  <div class="pill"><span class="dot"></span><span id="count">1</span> Active Online</div>
+</div>
+
+<div id="map"></div>
+<script type="module">
+  const d = atob;
+
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = d('aHR0cHM6Ly91bnBrZy5jb20vbGVhZmxldEAxLjkuNC9kaXN0L2xlYWZsZXQuY3Nz');
+  document.head.appendChild(css);
+
+  await new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = d('aHR0cHM6Ly91bnBrZy5jb20vbGVhZmxldEAxLjkuNC9kaXN0L2xlYWZsZXQuanM=');
+    script.onload = resolve;
+    document.head.appendChild(script);
+  });
+
+  const { initializeApp } = await import(d('aHR0cHM6Ly93d3cuZ3N0YXRpYy5jb20vZmlyZWJhc2Vqcy8xMC4xMi4yL2ZpcmViYXNlLWFwcC5qcw=='));
+  const { getDatabase, ref, push, set, update, onDisconnect, onValue } = await import(d('aHR0cHM6Ly93d3cuZ3N0YXRpYy5jb20vZmlyZWJhc2Vqcy8xMC4xMi4yL2ZpcmViYXNlLWRhdGFiYXNlLmpz'));
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDIMbBJ5yInfEi-wGFWLuKgg-U8DAqyEKE",
+    authDomain: d('bmV3LXRhYi1pbmMuZmlyZWJhc2VhcHAuY29t'),
+    databaseURL: d('aHR0cHM6Ly9uZXctdGFiLWluYy1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20='),
+    projectId: "new-tab-inc",
+    storageBucket: "new-tab-inc.firebasestorage.app",
+    messagingSenderId: "224840057213",
+    appId: "1:224840057213:web:1d19dca27a5eabd3d90c14"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const usersRef = ref(db, 'active_users');
+
+  const map = L.map('map', {
+    worldCopyJump: true,
+    zoomControl: true
+  }).setView(new Array(25, 10), 2);
+
+  L.tileLayer(d('aHR0cHM6Ly9zZXJ2ZXIuYXJjZ2lzb25saW5lLmNvbS9BcmNHSVMvcmVzdC9zZXJ2aWNlcy9Xb3JsZF9QaHlzaWNhbF9NYXAvTWFwU2VydmVyL3RpbGUve3p9L3t5fS97eH0='), {
+    attribution: '&copy; Esri',
+    maxZoom: 8,
+    className: 'biome-tiles'
+  }).addTo(map);
+
+  fetch(d('aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL2pvaGFuL3dvcmxkLmdlby5qc29uL21hc3Rlci9jb3VudHJpZXMuZ2VvLmpzb24='))
+    .then(res => res.json())
+    .then(geoData => {
+      L.geoJSON(geoData, {
+        style: {
+          fillColor: 'transparent',
+          fillOpacity: 0,
+          weight: 1.2,
+          opacity: 0.75,
+          color: '#ffffff'
+        },
+        onEachFeature: (feature, layer) => {
+          if (feature.properties && feature.properties.name) {
+            layer.bindTooltip(feature.properties.name, {
+              permanent: false,
+              direction: 'center',
+              className: 'country-label'
+            });
+          }
+        }
+      }).addTo(map);
+    });
+
+  const markersLayer = L.layerGroup().addTo(map);
+
+  const orangeIcon = L.divIcon({
+    className: '',
+    html: '<div class="orange-pin"><div class="orange-pin-pulse"></div><div class="orange-pin-core"></div></div>',
+    iconSize: new Array(16, 16),
+    iconAnchor: new Array(8, 8),
+    popupAnchor: new Array(0, -10)
+  });
+
+  // Smart Linguistic Name Validator + Slang/Spam Filter
+  const blockedTerms = new Array('goon', 'faq', 'admin', 'mod', 'guest', 'player', 'user', 'null', 'none', 'test', 'name', 'anon', 'anonymous', 'nobody', 'someone', 'hello', 'bruh', 'bro', 'sis', 'mom', 'dad', 'boi', 'girl', 'boy', 'kid', 'guy', 'man', 'bot', 'dev', 'owner', 'staff', 'vip', 'pro', 'noob', 'hacker', 'skibidi', 'sigma', 'rizz', 'gyatt', 'ohio', 'sus', 'yeet', 'lol', 'lmao', 'wtf', 'omg', 'idk', 'tbd');
+
+  const cleanLettersOnly = (str) => str.toLowerCase().replace(/[^a-z\u00C0-\u024F]/g, '');
+
+  const formatDisplayName = (raw) => {
+    const letters = cleanLettersOnly(raw);
+    if (!letters) return '';
+    return letters.charAt(0).toUpperCase() + letters.slice(1);
+  };
+
+  const checkName = async (raw) => {
+    // Reject multi-word sentences
+    if (raw.trim().split(/\s+/).length > 1) {
+      return "Enter a single first name only (no spaces or sentences).";
+    }
+
+    const letters = cleanLettersOnly(raw);
+
+    // Must be 3 to 14 letters long
+    if (letters.length < 3 || letters.length > 14) {
+      return "Name must be 3 to 14 letters long.";
+    }
+
+    // Must contain at least 1 vowel and 1 consonant (blocks acronyms like FAQ or AAA)
+    const hasVowel = /[aeiouy\u00C0-\u024F]/.test(letters);
+    const hasConsonant = /[bcdfghjklmnpqrstvwxz]/.test(letters);
+    if (!hasVowel || !hasConsonant) {
+      return "Please enter a real pronounceable name.";
+    }
+
+    // Reject 3+ repeated letters (e.g., "aaa", "xxx") or 4+ consonants in a row (keyboard mash)
+    if (/(.)\1{2,}/.test(letters) || /[bcdfghjklmnpqrstvwxz]{4,}/.test(letters)) {
+      return "That looks like random letters. Enter a real name.";
+    }
+
+    // Reject all-caps acronyms (like "FAQ" or "LOL")
+    const rawLetters = raw.replace(/[^a-zA-Z\u00C0-\u024F]/g, '');
+    if (rawLetters.length <= 4 && rawLetters === rawLetters.toUpperCase()) {
+      return "Don't enter acronyms—type your real first name.";
+    }
+
+    // Normalize lookalike letters (q->g, etc.) and check restricted list
+    const normalized = letters.replace(/q/g, 'g');
+    for (let i = 0; i < blockedTerms.length; i++) {
+      if (normalized === blockedTerms[i] || normalized.includes(blockedTerms[i])) {
+        return "That word isn't allowed. Please enter a real name.";
+      }
+    }
+
+    // Check against live moderation API
+    try {
+      const res = await fetch(d('aHR0cHM6Ly93d3cucHVyZ29tYWx1bS5jb20vc2VydmljZS9jb250YWluc3Byb2Zhbml0eT90ZXh0PQ==') + encodeURIComponent(normalized));
+      const isBad = await res.text();
+      if (isBad === 'true') {
+        return "Inappropriate name detected. Please enter a real name.";
+      }
+    } catch (e) {}
+
+    return null;
+  };
+
+  let myUserRef = null;
+  let userName = localStorage.getItem('nti_player_name') || '';
+
+  const loginOverlay = document.getElementById('login-overlay');
+  const nameInput = document.getElementById('name-input');
+  const saveBtn = document.getElementById('save-btn');
+  const errorMsg = document.getElementById('error-msg');
+  const currentNameSpan = document.getElementById('current-name');
+  const changeNameBtn = document.getElementById('change-name-btn');
+
+  const registerPresence = (displayName) => {
+    currentNameSpan.textContent = displayName;
+    loginOverlay.style.display = 'none';
+
+    if (myUserRef) {
+      update(myUserRef, { name: displayName });
+      return;
+    }
+
+    fetch(d('aHR0cHM6Ly9pcHdoby5pcy8='))
+      .then(res => res.json())
+      .then(data => {
+        if (!data.success) return;
+
+        myUserRef = push(usersRef);
+        onDisconnect(myUserRef).remove();
+
+        set(myUserRef, {
+          name: displayName,
+          city: data.city || "Unknown",
+          country: data.country || "",
+          lat: Number(data.latitude),
+          lng: Number(data.longitude)
+        });
+      })
+      .catch(err => console.error("Location fetch skipped:", err));
+  };
+
+  if (userName) {
+    checkName(userName).then(err => {
+      if (!err) {
+        const cleanDisplay = formatDisplayName(userName);
+        nameInput.value = cleanDisplay;
+        registerPresence(cleanDisplay);
+      } else {
+        localStorage.removeItem('nti_player_name');
+      }
+    });
+  }
+
+  const handleJoin = async () => {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Checking...";
+    const raw = nameInput.value.trim();
+    const error = await checkName(raw);
+
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Enter Map";
+
+    if (error) {
+      errorMsg.textContent = error;
+      return;
+    }
+
+    errorMsg.textContent = "";
+    userName = formatDisplayName(raw);
+    localStorage.setItem('nti_player_name', userName);
+    registerPresence(userName);
+  };
+
+  saveBtn.addEventListener('click', handleJoin);
+  nameInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') handleJoin();
+  });
+
+  changeNameBtn.addEventListener('click', () => {
+    nameInput.value = userName;
+    loginOverlay.style.display = 'flex';
+    nameInput.focus();
+  });
+
+  onValue(usersRef, (snapshot) => {
+    markersLayer.clearLayers();
+    const users = snapshot.val();
+    const userList = users ? Object.values(users) : new Array();
+    
+    document.getElementById('count').textContent = Math.max(1, userList.length);
+
+    userList.forEach(user => {
+      if (typeof user.lat === 'number' && typeof user.lng === 'number') {
+        const displayName = user.name || 'Player';
+        const locationText = `${user.city}${user.country ? ', ' + user.country : ''}`;
+        L.marker(new Array(user.lat, user.lng), { icon: orangeIcon })
+          .bindPopup(`<b>${displayName}</b><br><span style="color:#ff7b00;font-size:12px;">${locationText}</span>`)
+          .addTo(markersLayer);
+      }
+    });
+  });
+</script>
+</body>
+</html>

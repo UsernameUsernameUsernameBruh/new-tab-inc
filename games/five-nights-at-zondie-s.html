@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Web FNAF Clone V2</title>
+    <style>
+        body {
+            background-color: #111;
+            color: white;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background-color: #222;
+            border: 5px solid #444;
+            overflow: hidden;
+        }
+
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            z-index: 10;
+        }
+
+        #office {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #333, #111);
+        }
+
+        /* Reusable Door Classes */
+        .door-frame {
+            position: absolute;
+            top: 100px;
+            width: 150px;
+            height: 400px;
+            background-color: #000; /* Dark when lights are off */
+            border: 5px solid #555;
+            transition: background-color 0.2s;
+        }
+
+        #left-door-frame { left: 50px; }
+        #right-door-frame { right: 50px; }
+        
+        .door {
+            position: absolute;
+            top: -400px; /* Starts open (above the frame) */
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #888;
+            border: 2px solid #555;
+            transition: top 0.2s ease-in-out;
+            z-index: 5;
+        }
+
+        .animatronic-door {
+            position: absolute;
+            top: 150px;
+            left: 25px;
+            width: 100px;
+            height: 300px;
+            background-color: darkred;
+            display: none; /* Hidden until light is on */
+            z-index: 1; 
+        }
+
+        .control-panel {
+            position: absolute;
+            top: 250px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        button {
+            padding: 10px;
+            background-color: #444;
+            color: white;
+            border: 2px solid #666;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:active { background-color: #666; }
+
+        #camera-button {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 40px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border: 2px solid white;
+            z-index: 20;
+        }
+
+        #camera-view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 255, 0, 0.1);
+            border: 10px solid #222;
+            display: none;
+            z-index: 15;
+            background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.2) 2px, rgba(0,0,0,0.2) 4px);
+        }
+
+        #animatronic-cam {
+            position: absolute;
+            top: 200px;
+            left: 350px;
+            width: 100px;
+            height: 100px;
+            background-color: darkred;
+            display: block; 
+        }
+
+        #jumpscare, #win-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            color: white;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            font-size: 80px;
+            font-weight: bold;
+            z-index: 100;
+        }
+
+        #jumpscare { background-color: red; }
+        #win-screen { background-color: blue; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="hud">
+        <div id="time-display">12 AM</div>
+        <div id="power-display">Power: 100%</div>
+    </div>
+
+    <div id="office">
+        <div id="left-door-frame" class="door-frame">
+            <div id="left-animatronic" class="animatronic-door"></div>
+            <div id="left-door" class="door"></div>
+        </div>
+        <div class="control-panel" style="left: -10px;">
+            <button onclick="toggleDoor('left')">L-DOOR</button>
+            <button onclick="toggleLight('left')">L-LIGHT</button>
+        </div>
+
+        <div id="right-door-frame" class="door-frame">
+            <div id="right-animatronic" class="animatronic-door"></div>
+            <div id="right-door" class="door"></div>
+        </div>
+        <div class="control-panel" style="right: -10px;">
+            <button onclick="toggleDoor('right')">R-DOOR</button>
+            <button onclick="toggleLight('right')">R-LIGHT</button>
+        </div>
+    </div>
+
+    <div id="camera-view">
+        <h2 style="margin-left: 20px;">CAM 1 - Stage</h2>
+        <h3 id="cam-status" style="margin-left: 20px; color: lightgreen;">Status: ON STAGE</h3>
+        <div id="animatronic-cam"></div>
+    </div>
+
+    <button id="camera-button" onclick="toggleCamera()">^ CAMERAS ^</button>
+
+    <div id="jumpscare">GAME OVER</div>
+    <div id="win-screen">6 AM - YOU WIN!</div>
+</div>
+
+<script>
+    // System Variables
+    let power = 100;
+    let time = 0; 
+    let cameraUp = false;
+    let gameOver = false;
+
+    // Door & Light States
+    let leftDoorClosed = false;
+    let rightDoorClosed = false;
+    let leftLightOn = false;
+    let rightLightOn = false;
+
+    // AI State: 0 = Stage, 1 = Moving, 2 = Left Door, 3 = Right Door
+    let enemyPosition = 0; 
+
+    // Actions
+    function toggleDoor(side) {
+        if (gameOver || power <= 0) return;
+        
+        if (side === 'left') {
+            leftDoorClosed = !leftDoorClosed;
+            document.getElementById('left-door').style.top = leftDoorClosed ? "0px" : "-400px";
+        } else {
+            rightDoorClosed = !rightDoorClosed;
+            document.getElementById('right-door').style.top = rightDoorClosed ? "0px" : "-400px";
+        }
+    }
+
+    function toggleLight(side) {
+        if (gameOver || power <= 0) return;
+
+        if (side === 'left') {
+            leftLightOn = !leftLightOn;
+            // Visual feedback: Light up the hallway
+            document.getElementById('left-door-frame').style.backgroundColor = leftLightOn ? "#ddd" : "#000";
+            // Show enemy if they are there
+            document.getElementById('left-animatronic').style.display = (leftLightOn && enemyPosition === 2) ? "block" : "none";
+        } else {
+            rightLightOn = !rightLightOn;
+            document.getElementById('right-door-frame').style.backgroundColor = rightLightOn ? "#ddd" : "#000";
+            document.getElementById('right-animatronic').style.display = (rightLightOn && enemyPosition === 3) ? "block" : "none";
+        }
+    }
+
+    function toggleCamera() {
+        if (gameOver || power <= 0) return;
+        cameraUp = !cameraUp;
+        document.getElementById('camera-view').style.display = cameraUp ? "block" : "none";
+        updateCameraScreen();
+    }
+
+    function updateCameraScreen() {
+        if (enemyPosition === 0) {
+            document.getElementById('animatronic-cam').style.display = "block";
+            document.getElementById('cam-status').innerText = "Status: ON STAGE";
+            document.getElementById('cam-status').style.color = "lightgreen";
+        } else {
+            document.getElementById('animatronic-cam').style.display = "none";
+            document.getElementById('cam-status').innerText = "Status: SIGNAL LOST (Moving)";
+            document.getElementById('cam-status').style.color = "red";
+        }
+    }
+
+    // Power Drain Loop
+    const clockLoop = setInterval(() => {
+        if (gameOver) return;
+        let usage = 1; 
+        if (leftDoorClosed) usage += 1;
+        if (rightDoorClosed) usage += 1;
+        if (leftLightOn) usage += 1;
+        if (rightLightOn) usage += 1;
+        if (cameraUp) usage += 1;
+
+        power -= (usage * 0.15); // Adjusted drain for more mechanics
+        if (power <= 0) {
+            power = 0;
+            triggerBlackout();
+        }
+        document.getElementById('power-display').innerText = `Power: ${Math.floor(power)}%`;
+    }, 1000);
+
+    // Time Loop
+    const timeLoop = setInterval(() => {
+        if (gameOver) return;
+        time++;
+        let displayTime = time === 0 ? 12 : time;
+        document.getElementById('time-display').innerText = `${displayTime} AM`;
+
+        if (time >= 6) triggerWin();
+    }, 10000); // 10 seconds = 1 hour for testing
+
+    // AI Movement Loop
+    const aiLoop = setInterval(() => {
+        if (gameOver) return;
+
+        if (Math.random() < 0.4) { // 40% chance to move every 3 seconds
+            
+            if (enemyPosition === 0) {
+                enemyPosition = 1; // Moving
+                updateCameraScreen();
+
+            } else if (enemyPosition === 1) {
+                // Pick a random door (2 = Left, 3 = Right)
+                enemyPosition = Math.random() < 0.5 ? 2 : 3;
+                
+                // If lights are currently on, show them immediately
+                if (enemyPosition === 2 && leftLightOn) document.getElementById('left-animatronic').style.display = "block";
+                if (enemyPosition === 3 && rightLightOn) document.getElementById('right-animatronic').style.display = "block";
+
+            } else if (enemyPosition === 2) { // At Left Door
+                if (!leftDoorClosed) {
+                    triggerJumpscare();
+                } else {
+                    enemyPosition = 0; // Blocked! Return to stage
+                    document.getElementById('left-animatronic').style.display = "none";
+                    updateCameraScreen();
+                }
+
+            } else if (enemyPosition === 3) { // At Right Door
+                if (!rightDoorClosed) {
+                    triggerJumpscare();
+                } else {
+                    enemyPosition = 0; // Blocked! Return to stage
+                    document.getElementById('right-animatronic').style.display = "none";
+                    updateCameraScreen();
+                }
+            }
+        }
+    }, 3000);
+
+    function triggerBlackout() {
+        leftDoorClosed = false;
+        rightDoorClosed = false;
+        document.getElementById('left-door').style.top = "-400px";
+        document.getElementById('right-door').style.top = "-400px";
+        
+        leftLightOn = false;
+        rightLightOn = false;
+        document.getElementById('left-door-frame').style.backgroundColor = "#000";
+        document.getElementById('right-door-frame').style.backgroundColor = "#000";
+        
+        cameraUp = false;
+        document.getElementById('camera-view').style.display = "none";
+        document.getElementById('office').style.background = "black";
+        
+        setTimeout(() => {
+            if (!gameOver) triggerJumpscare();
+        }, 4000); // Gives you 4 seconds of darkness before the jumpscare
+    }
+
+    function triggerJumpscare() {
+        gameOver = true;
+        document.getElementById('jumpscare').style.display = "flex";
+        clearInterval(clockLoop);
+        clearInterval(timeLoop);
+        clearInterval(aiLoop);
+    }
+
+    function triggerWin() {
+        gameOver = true;
+        document.getElementById('win-screen').style.display = "flex";
+        clearInterval(clockLoop);
+        clearInterval(timeLoop);
+        clearInterval(aiLoop);
+    }
+</script>
+</body>
+</html>

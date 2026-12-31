@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5D Multiverse Chess — Single-File Embed</title>
+  <style>
+    :root {
+      --bg-canvas: #07111f;
+      --bg-bar: rgba(10, 22, 40, 0.96);
+      --bg-panel: #0f1e36;
+      --border: #1e3a5f;
+      --text: #e6f1ff;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --cyan-soft: #7dd3fc;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --sq-light: #d7e6f5;
+      --sq-dark: #1b3354;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+    header {
+      height: 54px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border);
+      z-index: 30;
+      flex-shrink: 0;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 6px 4px;
+      white-space: nowrap;
+    }
+    .nav-btn:hover { color: var(--cyan); }
+    .primary-btn {
+      background: var(--cyan);
+      color: var(--bg-canvas);
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .primary-btn:hover { background: var(--cyan-soft); }
+    .primary-btn:disabled {
+      background: #162944;
+      color: var(--dim);
+      border: 1px solid var(--border);
+      cursor: not-allowed;
+    }
+    .sec-btn {
+      background: var(--bg-panel);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sec-btn:hover:not(:disabled) { border-color: var(--cyan); color: var(--text); }
+    .sec-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .viewport {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(to right, rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.12) 1px, transparent 1px);
+      background-size: 28px 28px, 28px 28px, 140px 140px, 140px 140px;
+    }
+    .viewport:active { cursor: grabbing; }
+    .world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    .turn-banner {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px 7px 14px;
+      border-radius: 6px;
+      background: rgba(15, 30, 54, 0.95);
+      border: 1px solid var(--cyan);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .turn-banner.in-check {
+      background: rgba(42, 14, 22, 0.95);
+      border-color: var(--red);
+      color: #fee2e2;
+    }
+    .turn-swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+    .turn-swatch.w { background: #f4f8ff; border: 1px solid #0a1628; }
+    .turn-swatch.b { background: #0b172a; border: 1px solid #7dd3fc; }
+    .turn-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inst-panel {
+      position: fixed;
+      left: 14px;
+      top: 64px;
+      z-index: 24;
+      width: 270px;
+      max-height: calc(100vh - 148px);
+      display: flex;
+      flex-direction: column;
+      background: rgba(15, 30, 54, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .inst-head {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .inst-body {
+      padding: 12px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .inst-sec { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(30, 58, 95, 0.8); }
+    .inst-toggle {
+      position: fixed;
+      left: 14px;
+      top: 64px;
+      z-index: 24;
+      display: none;
+    }
+
+    .board-card {
+      position: absolute;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      transition: opacity 0.15s ease;
+    }
+    .board-card.past { opacity: 0.72; }
+    .board-card.past:hover { opacity: 0.95; }
+    .board-card.playable { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4); opacity: 1; }
+    .board-card.has-targets { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45); opacity: 1; }
+    .board-card.king-check { border-color: var(--red); box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.5); opacity: 1; }
+
+    .board-head {
+      height: 26px;
+      padding: 0 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: #cbd5e1;
+    }
+    .board-grid {
+      margin: 5px 12px;
+      border: 1px solid var(--border);
+      display: grid;
+    }
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+      border: none;
+      cursor: pointer;
+    }
+    .sq.light { background: var(--sq-light); }
+    .sq.dark { background: var(--sq-dark); }
+    .sq.last.light { background: #b9d8f4; }
+    .sq.last.dark { background: #264b78; }
+    .sq.selected { background: rgba(56, 189, 248, 0.65) !important; }
+    .sq.kcheck { background: rgba(239, 68, 68, 0.68) !important; }
+    .sq.target-spatial { box-shadow: inset 0 0 0 2px var(--cyan); }
+    .sq.target-temporal { box-shadow: inset 0 0 0 2px var(--amber); }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .dot.spatial { background: var(--cyan); }
+    .dot.temporal { background: var(--amber); }
+    .cap-ring {
+      position: absolute;
+      inset: 2px;
+      border-radius: 2px;
+      pointer-events: none;
+    }
+    .cap-ring.spatial { border: 2px solid var(--cyan); }
+    .cap-ring.temporal { border: 2px solid var(--amber); }
+
+    .present-tag {
+      position: absolute;
+      transform: translateX(-50%);
+      padding: 3px 9px;
+      background: var(--bg-panel);
+      border: 1px solid var(--cyan);
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+    .col-hdr {
+      position: absolute;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--dim);
+      font-variant-numeric: tabular-nums;
+    }
+    .row-lbl {
+      position: absolute;
+      width: 82px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .zoom-box {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 30, 54, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .zoom-box button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 0 4px;
+    }
+    .zoom-box button:hover { color: var(--cyan); }
+
+    footer.dock {
+      height: 62px;
+      padding: 0 16px;
+      background: var(--bg-bar);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+    .tl-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      max-width: 46vw;
+    }
+    .tl-chip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .tl-chip.need { background: #163456; border-color: var(--cyan); color: var(--text); }
+    .tl-chip.inactive { color: var(--dim); background: #091322; }
+    .dock-status {
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 340px;
+    }
+    .dock-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(4, 11, 22, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 22px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+    }
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .preset-card {
+      text-align: left;
+      background: #0a1628;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .preset-card:hover, .preset-card.active { border-color: var(--cyan); background: #162c4e; }
+    .promo-row { display: flex; gap: 10px; margin-top: 12px; }
+    .promo-btn {
+      width: 54px;
+      height: 54px;
+      padding: 6px;
+      background: var(--sq-dark);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .promo-btn:hover { border-color: var(--cyan); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">5D Multiverse Chess</div>
+    <nav>
+      <button class="nav-btn" id="btn-inst" style="color:var(--cyan);">Instructions</button>
+      <button class="nav-btn" id="btn-rules">Rules</button>
+      <button class="nav-btn" id="btn-fit">Fit View</button>
+      <button class="nav-btn" id="btn-sound">Sound On</button>
+    </nav>
+    <div>
+      <button class="primary-btn" id="btn-preset-badge">New Match · 8×8</button>
+    </div>
+  </header>
+
+  <aside class="inst-panel" id="inst-panel">
+    <div class="inst-head">
+      <span>How to Play 5D Chess</span>
+      <button class="nav-btn" id="inst-hide" style="padding:2px 6px;font-size:13px;" title="Remove instructions">×</button>
+    </div>
+    <div class="inst-body">
+      <div>
+        <strong style="color:var(--cyan);">1. One Move, Instant Flip</strong>
+        <div style="margin-top:2px;">Click any piece on a cyan-framed board of your color, then click a target square. Your single move immediately ends the turn and flips the board for the next player—no need to move on every timeline.</div>
+      </div>
+      <div class="inst-sec">
+        <strong style="color:var(--amber);">2. Time Travel &amp; Branches</strong>
+        <div style="margin-top:2px;">Cyan targets stay on the same board. Amber targets jump across turns or timelines. Landing on a Past board splits off a new timeline branch.</div>
+      </div>
+      <div class="inst-sec">
+        <strong style="color:var(--text);">3. 5D Piece Axes</strong>
+        <div style="margin-top:2px;">Rook: 1 axis · Bishop: 2 axes · Queen: 1–4 axes · Knight: 2+1 across any 2 axes · Pawn: forward in rank or outward in timeline.</div>
+      </div>
+      <div class="inst-sec">
+        <strong style="color:var(--red);">4. 5D Check &amp; Controls</strong>
+        <div style="margin-top:2px;">Crimson arrows mark checks across space, time, or timelines. Drag background to pan, scroll to zoom, or use Undo Move to rewind.</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="turn-banner" id="turn-banner">
+    <span class="turn-swatch w" id="banner-swatch"></span>
+    <strong id="banner-title">White's Turn</strong>
+    <span class="turn-meta" id="banner-meta">Turn 1 · Present T1·W</span>
+    <button class="nav-btn" id="banner-dismiss" style="padding:0 4px;font-size:14px;" title="Remove turn banner">×</button>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="world" id="world"></div>
+    <div class="zoom-box">
+      <button id="zoom-out" aria-label="Zoom out">−</button>
+      <span id="zoom-val">95%</span>
+      <button id="zoom-in" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+
+  <footer class="dock">
+    <div class="tl-strip" id="tl-strip"></div>
+    <div class="dock-status" id="dock-status">Make 1 move on any cyan board — turn flips automatically</div>
+    <div class="dock-actions">
+      <button class="sec-btn" id="btn-flip">Flip View</button>
+      <button class="sec-btn" id="btn-undo" disabled>Undo Move</button>
+    </div>
+  </footer>
+</div>
+
+<!-- Preset Modal -->
+<div class="modal-backdrop" id="modal-preset">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:17px;">Start New Multiverse Match</strong>
+      <button class="nav-btn" id="close-preset">Close</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-top:8px;">
+      Choose a grid size for 1-computer play. Each move immediately flips the board orientation for the next player.
+    </p>
+    <div class="preset-grid">
+      <button class="preset-card" data-preset="8x8">
+        <div style="font-weight:700;">Standard 8×8</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);margin-top:4px;">Full army · Classic 5D</div>
+      </button>
+      <button class="preset-card" data-preset="6x6">
+        <div style="font-weight:700;">Quick 6×6</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);margin-top:4px;">Fast branching</div>
+      </button>
+      <button class="preset-card" data-preset="5x5">
+        <div style="font-weight:700;">Mini 5×5</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);margin-top:4px;">Blitz contact</div>
+      </button>
+      <button class="preset-card" data-preset="4x5">
+        <div style="font-weight:700;">Micro 4×5</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);margin-top:4px;">Ultra-fast 5D</div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Rules Modal -->
+<div class="modal-backdrop" id="modal-rules">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:17px;">How 5D Multiverse Chess Works</strong>
+      <button class="nav-btn" id="close-rules">Close</button>
+    </div>
+    <div style="font-size:13px;color:var(--muted);line-height:1.55;margin-top:12px;">
+      <p><strong style="color:var(--cyan);">1. Four Axes (x, y, t, l):</strong> Move normally in space, or travel across turns (T, stepping 2 half-moves so White lands on White boards) and parallel timelines (L).</p>
+      <p><strong style="color:var(--text);">Rooks</strong> slide along 1 axis · <strong style="color:var(--text);">Bishops</strong> slide along 2 axes · <strong style="color:var(--text);">Queens</strong> slide along 1–4 axes · <strong style="color:var(--text);">Knights</strong> leap 2+1 across any 2 axes · <strong style="color:var(--text);">Pawns</strong> step forward in rank or outward in timeline.</p>
+      <p><strong style="color:var(--amber);">2. Branching Timelines:</strong> Amber targets show time-travel or cross-timeline jumps. Landing on a past board that already has a future splits off a brand-new timeline branch.</p>
+      <p><strong style="color:var(--cyan);">3. One Move Per Turn &amp; 5D Check:</strong> Pick any one cyan-framed playable board of your color and make a move—you do not have to move on every timeline. Your move immediately flips the screen for the next player and cannot leave any King under a crimson 5D check vector.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Promotion Modal -->
+<div class="modal-backdrop" id="modal-promo">
+  <div class="modal-box" style="max-width:300px;">
+    <strong style="font-size:15px;">Promote Pawn</strong>
+    <div class="promo-row" id="promo-row"></div>
+    <button class="nav-btn" id="cancel-promo" style="margin-top:10px;width:100%;">Cancel</button>
+  </div>
+</div>
+
+<!-- Game Over Modal -->
+<div class="modal-backdrop" id="modal-over">
+  <div class="modal-box" style="max-width:380px;text-align:center;">
+    <h2 id="over-title" style="margin:0;font-size:20px;">Checkmate</h2>
+    <p id="over-meta" style="font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:8px;"></p>
+    <div style="display:flex;justify-content:center;gap:10px;margin-top:18px;">
+      <button class="sec-btn" id="over-preset">Change Preset</button>
+      <button class="primary-btn" id="over-again">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const PRESETS = {
+    '8x8': { label: '8×8 Standard', cols: 8, rows: 8, back: ['R','N','B','Q','K','B','N','R'] },
+    '6x6': { label: '6×6 Quick', cols: 6, rows: 6, back: ['R','N','Q','K','N','R'] },
+    '5x5': { label: '5×5 Mini', cols: 5, rows: 5, back: ['R','N','Q','K','B'] },
+    '4x5': { label: '4×5 Micro', cols: 4, rows: 5, back: ['R','Q','K','R'] }
+  };
+
+  let soundOn = true;
+  let audioCtx = null;
+  function beep(freq, dur, type, vol, delay) {
+    if (!soundOn) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime + (delay || 0);
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(vol || 0.06, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + dur + 0.02);
+    } catch (_) {}
+  }
+
+  function pieceSvg(type, color) {
+    const isW = color === 'w';
+    const fill = isW ? '#F4F8FF' : '#0B172A';
+    const stroke = isW ? '#0A1628' : '#7DD3FC';
+    const inner = isW ? '#1E3A5F' : '#38BDF8';
+    const paths = {
+      P: `<path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round"/>`,
+      R: `<g fill="${fill}" stroke="${stroke}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" stroke="${inner}" stroke-width="1.2" fill="none"/></g>`,
+      N: `<g fill="${fill}" stroke="${stroke}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/><circle cx="15" cy="15.5" r="1.1" fill="${stroke}" stroke="none"/></g>`,
+      B: `<g fill="${fill}" stroke="${stroke}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke="${inner}" stroke-width="1.35" fill="none"/></g>`,
+      Q: `<g fill="${fill}" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-13.5V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" stroke="${inner}" stroke-width="1.2" fill="none"/></g>`,
+      K: `<g fill="${fill}" stroke="${stroke}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" stroke="${stroke}" stroke-width="2"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="${inner}" stroke-width="1.2" fill="none"/></g>`
+    };
+    return `<svg viewBox="0 0 45 45" style="width:100%;height:100%;pointer-events:none;display:block;">${paths[type]}</svg>`;
+  }
+
+  function axisDirs(counts) {
+    const out = [];
+    for (const sx of [-1,0,1]) for (const sy of [-1,0,1]) for (const st of [-1,0,1]) for (const sl of [-1,0,1]) {
+      const n = (sx!==0)+(sy!==0)+(st!==0)+(sl!==0);
+      if (counts.includes(n)) out.push([sx,sy,st,sl]);
+    }
+    return out;
+  }
+  const ROOK_DIRS = axisDirs([1]);
+  const BISHOP_DIRS = axisDirs([2]);
+  const QUEEN_DIRS = axisDirs([1,2,3,4]);
+  const KNIGHT_DELTAS = [];
+  for (let i=0;i<4;i++) for (let j=i+1;j<4;j++) for (const [a,b] of [[2,1],[1,2]]) for (const s1 of [-1,1]) for (const s2 of [-1,1]) {
+    const d=[0,0,0,0]; d[i]=a*s1; d[j]=b*s2; KNIGHT_DELTAS.push(d);
+  }
+
+  const tlLbl = (l) => l === 0 ? 'L0' : (l > 0 ? 'L+' + l : 'L' + l);
+  const turnLbl = (ply) => `T${Math.floor(ply/2)+1}·${ply%2===0?'W':'B'}`;
+  const sqName = (x, y, sz) => String.fromCharCode(97+x) + (sz - y);
+  const cloneGrid = (g) => g.map(r => r.map(c => c ? {...c} : null));
+  function cloneTimelines(tls) {
+    const out = {};
+    for (const k of Object.keys(tls)) {
+      const l = Number(k);
+      out[l] = { ...tls[l], boards: tls[l].boards.map(b => ({
+        ...b, grid: cloneGrid(b.grid),
+        lastMove: b.lastMove ? { from:{...b.lastMove.from}, to:{...b.lastMove.to}, kind:b.lastMove.kind } : null,
+        enPassantTarget: b.enPassantTarget ? {...b.enPassantTarget} : null
+      })) };
+    }
+    return out;
+  }
+  function getActiveSet(tls) {
+    const ks = Object.keys(tls).map(Number);
+    const wb = ks.filter(l=>l>0).length, bb = ks.filter(l=>l<0).length;
+    const set = new Set();
+    for (const l of ks) {
+      if (l===0 || (l>0 && l<=bb+1) || (l<0 && Math.abs(l)<=wb+1)) set.add(l);
+    }
+    return set;
+  }
+  function computePresent(tls) {
+    const act = getActiveSet(tls);
+    let m = Infinity;
+    for (const l of act) {
+      const bs = tls[l].boards;
+      if (bs.length && bs[bs.length-1].ply < m) m = bs[bs.length-1].ply;
+    }
+    return m === Infinity ? 0 : m;
+  }
+  function boardAt(tls, l, ply) {
+    const tl = tls[l];
+    if (!tl || !tl.boards.length) return null;
+    const idx = ply - tl.boards[0].ply;
+    return (idx >= 0 && idx < tl.boards.length) ? tl.boards[idx] : null;
+  }
+  function getPlayable(tls, player) {
+    const res = [];
+    for (const tl of Object.values(tls)) {
+      const tip = tl.boards[tl.boards.length-1];
+      if (tip && tip.activeColor === player) res.push(tip);
+    }
+    return res;
+  }
+  function getPseudoMoves(tls, from) {
+    const sb = boardAt(tls, from.l, from.ply);
+    if (!sb) return [];
+    const pc = sb.grid[from.y][from.x];
+    if (!pc || pc.color !== sb.activeColor) return [];
+    const cols = sb.cols, rows = sb.rows, col = pc.color, opp = col === 'w' ? 'b' : 'w', moves = [];
+    const push = (tb, tx, ty, opts) => {
+      opts = opts || {};
+      const same = tb.l === from.l && tb.ply === from.ply;
+      const branch = !same && !tb.isTip;
+      const kind = same ? 'SPATIAL' : (branch ? 'BRANCH' : 'TIME_SHIFT');
+      const cap = opts.cap !== undefined ? opts.cap : tb.grid[ty][tx];
+      const to = { l: tb.l, ply: tb.ply, x: tx, y: ty };
+      const pCh = pc.type === 'P' ? '' : pc.type;
+      const note = opts.castling === 'K' ? `${tlLbl(from.l)} O-O` :
+                   opts.castling === 'Q' ? `${tlLbl(from.l)} O-O-O` :
+                   same ? `${tlLbl(from.l)} ${pCh}${sqName(from.x,from.y,rows)}${cap?'×':'→'}${sqName(tx,ty,rows)}` :
+                   `${pCh}(${tlLbl(from.l)},${turnLbl(from.ply)})${sqName(from.x,from.y,rows)}${cap?'×':'→'}(${tlLbl(to.l)},${turnLbl(to.ply)})${sqName(tx,ty,rows)}${branch?' [Branch]':''}`;
+      moves.push({ from, to, kind, capturedPiece: cap ? {...cap} : null, createsTimeline: branch, isPromotion: !!opts.promo, isCastling: opts.castling, isEnPassant: !!opts.ep, notation: note });
+    };
+    const ray = (dirs, max) => {
+      for (const [dx,dy,dt,dl] of dirs) {
+        for (let s=1; s<=max; s++) {
+          const tx = from.x + dx*s, ty = from.y + dy*s, tp = from.ply + dt*2*s, tl = from.l + dl*s;
+          if (tx<0||tx>=cols||ty<0||ty>=rows) break;
+          const tb = boardAt(tls, tl, tp);
+          if (!tb) break;
+          const occ = tb.grid[ty][tx];
+          if (!occ) push(tb, tx, ty);
+          else { if (occ.color === opp) push(tb, tx, ty); break; }
+        }
+      }
+    };
+    if (pc.type==='R') ray(ROOK_DIRS, 24);
+    else if (pc.type==='B') ray(BISHOP_DIRS, 24);
+    else if (pc.type==='Q') ray(QUEEN_DIRS, 24);
+    else if (pc.type==='K') {
+      ray(QUEEN_DIRS, 1);
+      if (cols>=6 && !pc.moved && from.y === (col==='w'?rows-1:0)) {
+        const rk = sb.grid[from.y][cols-1];
+        if (rk && rk.type==='R' && rk.color===col && !rk.moved) {
+          let ok = true; for (let cx=from.x+1; cx<cols-1; cx++) if (sb.grid[from.y][cx]) ok=false;
+          if (ok && from.x+2<cols) push(sb, from.x+2, from.y, { castling:'K' });
+        }
+        const rq = sb.grid[from.y][0];
+        if (rq && rq.type==='R' && rq.color===col && !rq.moved) {
+          let ok = true; for (let cx=1; cx<from.x; cx++) if (sb.grid[from.y][cx]) ok=false;
+          if (ok && from.x-2>=0) push(sb, from.x-2, from.y, { castling:'Q' });
+        }
+      }
+    } else if (pc.type==='N') {
+      for (const [dx,dy,dt,dl] of KNIGHT_DELTAS) {
+        const tx=from.x+dx, ty=from.y+dy, tp=from.ply+dt*2, tl=from.l+dl;
+        if (tx<0||tx>=cols||ty<0||ty>=rows) continue;
+        const tb = boardAt(tls, tl, tp); if (!tb) continue;
+        const occ = tb.grid[ty][tx];
+        if (!occ || occ.color===opp) push(tb, tx, ty);
+      }
+    } else if (pc.type==='P') {
+      const fy = col==='w'?-1:1, fl = col==='w'?1:-1, pr = col==='w'?0:rows-1;
+      const ny = from.y + fy;
+      if (ny>=0 && ny<rows && !sb.grid[ny][from.x]) {
+        push(sb, from.x, ny, { promo: ny===pr });
+        const ny2 = from.y + fy*2;
+        if (rows>=6 && !pc.moved && ny2>=0 && ny2<rows && !sb.grid[ny2][from.x]) push(sb, from.x, ny2);
+      }
+      const fb = boardAt(tls, from.l+fl, from.ply);
+      if (fb && !fb.grid[from.y][from.x]) push(fb, from.x, from.y);
+      for (const dx of [-1,1]) {
+        const cx = from.x + dx;
+        if (cx<0||cx>=cols||ny<0||ny>=rows) continue;
+        const occ = sb.grid[ny][cx];
+        if (occ && occ.color===opp) push(sb, cx, ny, { promo: ny===pr });
+        else if (sb.enPassantTarget && sb.enPassantTarget.x===cx && sb.enPassantTarget.y===ny) {
+          const ep = sb.grid[from.y][cx];
+          if (ep && ep.color===opp && ep.type==='P') push(sb, cx, ny, { ep:true, cap:ep });
+        }
+      }
+      for (const dt of [-1,1]) {
+        const cb = boardAt(tls, from.l+fl, from.ply+dt*2);
+        if (cb) { const occ = cb.grid[from.y][from.x]; if (occ && occ.color===opp) push(cb, from.x, from.y); }
+      }
+    }
+    return moves;
+  }
+
+  function findChecks(tls, def) {
+    const att = def === 'w' ? 'b' : 'w';
+    const vecs = [];
+    for (const tl of Object.values(tls)) {
+      const tip = tl.boards[tl.boards.length-1];
+      if (!tip || tip.activeColor !== att) continue;
+      for (let y=0; y<tip.rows; y++) for (let x=0; x<tip.cols; x++) {
+        const p = tip.grid[y][x];
+        if (!p || p.color !== att) continue;
+        for (const m of getPseudoMoves(tls, { l:tip.l, ply:tip.ply, x, y })) {
+          if (m.capturedPiece && m.capturedPiece.type==='K' && m.capturedPiece.color===def) {
+            vecs.push({ attacker: m.from, king: m.to });
+          }
+        }
+      }
+    }
+    return vecs;
+  }
+
+  function applyMove(snap, move) {
+    const tls = cloneTimelines(snap.timelines);
+    let nw = snap.nextWhiteL, nb = snap.nextBlackL;
+    const sTl = tls[move.from.l];
+    const sTip = sTl.boards[sTl.boards.length-1];
+    const pc = sTip.grid[move.from.y][move.from.x];
+    const placed = { type: (move.isPromotion && move.promotionPiece) ? move.promotionPiece : pc.type, color: pc.color, moved: true };
+    sTip.isTip = false;
+    const ng = cloneGrid(sTip.grid);
+    ng[move.from.y][move.from.x] = null;
+    const same = move.from.l===move.to.l && move.from.ply===move.to.ply;
+    const nc = sTip.activeColor==='w'?'b':'w';
+    if (same) {
+      if (move.isCastling==='K') { const r=ng[move.from.y][sTip.cols-1]; if(r){ng[move.from.y][sTip.cols-1]=null; ng[move.from.y][move.to.x-1]={...r,moved:true};} }
+      if (move.isCastling==='Q') { const r=ng[move.from.y][0]; if(r){ng[move.from.y][0]=null; ng[move.from.y][move.to.x+1]={...r,moved:true};} }
+      if (move.isEnPassant) ng[move.from.y][move.to.x] = null;
+      ng[move.to.y][move.to.x] = placed;
+      let ep = null;
+      if (pc.type==='P' && Math.abs(move.to.y-move.from.y)===2) ep = { x:move.from.x, y:(move.from.y+move.to.y)/2 };
+      sTl.boards.push({ id:`L${sTip.l}_P${sTip.ply+1}`, l:sTip.l, ply:sTip.ply+1, activeColor:nc, cols:sTip.cols, rows:sTip.rows, grid:ng, isTip:true, lastMove:{from:move.from,to:move.to,kind:move.kind}, enPassantTarget:ep });
+    } else {
+      sTl.boards.push({ id:`L${sTip.l}_P${sTip.ply+1}`, l:sTip.l, ply:sTip.ply+1, activeColor:nc, cols:sTip.cols, rows:sTip.rows, grid:ng, isTip:true, lastMove:{from:move.from,to:move.to,kind:move.kind}, enPassantTarget:null });
+      const tb = boardAt(tls, move.to.l, move.to.ply);
+      const tg = cloneGrid(tb.grid);
+      tg[move.to.y][move.to.x] = placed;
+      if (tb.isTip) {
+        tb.isTip = false;
+        tls[move.to.l].boards.push({ id:`L${tb.l}_P${tb.ply+1}`, l:tb.l, ply:tb.ply+1, activeColor:tb.activeColor==='w'?'b':'w', cols:tb.cols, rows:tb.rows, grid:tg, isTip:true, lastMove:{from:move.from,to:move.to,kind:move.kind}, enPassantTarget:null });
+      } else {
+        const nl = pc.color==='w' ? nw++ : nb--;
+        const np = tb.ply+1;
+        tls[nl] = { l:nl, createdBy:pc.color, parentL:tb.l, branchPly:tb.ply, boards:[{ id:`L${nl}_P${np}`, l:nl, ply:np, activeColor:tb.activeColor==='w'?'b':'w', cols:tb.cols, rows:tb.rows, grid:tg, isTip:true, lastMove:{from:move.from,to:move.to,kind:move.kind}, enPassantTarget:null }] };
+      }
+    }
+    return { timelines: tls, presentPly: computePresent(tls), nextWhiteL: nw, nextBlackL: nb };
+  }
+
+  function hasLegalTurn(tls, player) {
+    const playable = getPlayable(tls, player);
+    const snap = { timelines: cloneTimelines(tls), presentPly: computePresent(tls), nextWhiteL:1, nextBlackL:-1 };
+    for (const b of playable) {
+      for (let y=0;y<b.rows;y++) for (let x=0;x<b.cols;x++) {
+        const p = b.grid[y][x]; if (!p||p.color!==player) continue;
+        for (const m of getPseudoMoves(snap.timelines, {l:b.l,ply:b.ply,x,y})) {
+          if (m.isCastling) {
+            if (findChecks(snap.timelines, player).some(c=>c.king.l===b.l&&c.king.ply===b.ply)) continue;
+            const sx = m.isCastling==='K'?1:-1;
+            const ms = applyMove(snap, {...m, to:{...m.to,x:x+sx}, isCastling:undefined});
+            if (findChecks(ms.timelines, player).length) continue;
+          }
+          const ns = applyMove(snap, {...m, promotionPiece: m.isPromotion?'Q':undefined});
+          if (findChecks(ns.timelines, player).length===0) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  let state = null;
+  let selected = null;
+  let legalMoves = [];
+  let pendingPromo = null;
+  let pan = { x: 80, y: 60 }, zoom = 0.95;
+
+  function initMatch(presetId) {
+    const cfg = PRESETS[presetId];
+    const cols = cfg.cols, rows = cfg.rows;
+    const grid = Array.from({length:rows}, ()=>Array.from({length:cols}, ()=>null));
+    for (let x=0;x<cols;x++) {
+      grid[0][x] = { type:cfg.back[x], color:'b', moved:false };
+      grid[1][x] = { type:'P', color:'b', moved:false };
+      grid[rows-2][x] = { type:'P', color:'w', moved:false };
+      grid[rows-1][x] = { type:cfg.back[x], color:'w', moved:false };
+    }
+    state = {
+      preset: presetId, cols, rows, activePlayer: 'w', viewPerspective: 'w',
+      timelines: { 0: { l:0, parentL:null, branchPly:null, boards:[{ id:'L0_P0', l:0, ply:0, activeColor:'w', cols, rows, grid, isTip:true, lastMove:null, enPassantTarget:null }] } },
+      presentPly: 0, nextWhiteL: 1, nextBlackL: -1, history: [], checks: [], status: 'PLAYING', winner: null, turnCount: 1
+    };
+    selected = null; legalMoves = []; pendingPromo = null;
+    document.getElementById('btn-preset-badge').textContent = `New Match · ${cols}×${rows}`;
+    document.getElementById('modal-over').classList.remove('open');
+    render();
+    setTimeout(fitAll, 20);
+  }
+
+  function metrics() {
+    const cs = state.cols===8?34:state.cols===6?40:44;
+    const biW = state.cols*cs, biH = state.rows*cs, bw = biW+24, bh = biH+42;
+    return { cs, biW, biH, bw, bh, colStride: bw+60, rowStride: bh+54, padL: 120, padT: 90 };
+  }
+
+  function fitAll() {
+    const vp = document.getElementById('viewport');
+    const r = vp.getBoundingClientRect();
+    const m = metrics();
+    const ls = Object.keys(state.timelines).map(Number);
+    let maxP = 0;
+    ls.forEach(l => state.timelines[l].boards.forEach(b => { if(b.ply>maxP) maxP=b.ply; }));
+    const tw = m.padL + (maxP+1)*m.colStride + 80;
+    const th = m.padT + ls.length*m.rowStride + 80;
+    zoom = Math.max(0.08, Math.min(1.15, Math.min((r.width-40)/tw, (r.height-40)/th)));
+    pan = { x: (r.width - tw*zoom)/2, y: Math.max(24, (r.height - th*zoom)/2) };
+    applyTransform();
+  }
+
+  function applyTransform() {
+    document.getElementById('world').style.transform = `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`;
+    document.getElementById('zoom-val').textContent = Math.round(zoom*100) + '%';
+  }
+
+  function executeMoveAndFlip(move) {
+    const prevSnap = { timelines: cloneTimelines(state.timelines), presentPly: state.presentPly, nextWhiteL: state.nextWhiteL, nextBlackL: state.nextBlackL };
+    const nextSnap = applyMove(prevSnap, move);
+    const nextP = state.activePlayer === 'w' ? 'b' : 'w';
+    const nextChecks = findChecks(nextSnap.timelines, nextP);
+    const hasMoves = hasLegalTurn(nextSnap.timelines, nextP);
+
+    state.history.push({ turnNumber: state.turnCount, player: state.activePlayer, move, prevSnap });
+    state.timelines = nextSnap.timelines;
+    state.presentPly = nextSnap.presentPly;
+    state.nextWhiteL = nextSnap.nextWhiteL;
+    state.nextBlackL = nextSnap.nextBlackL;
+    state.activePlayer = nextP;
+    state.viewPerspective = nextP;
+    state.checks = nextChecks;
+    state.turnCount += 1;
+    selected = null; legalMoves = [];
+
+    if (!hasMoves) {
+      state.status = nextChecks.length ? 'CHECKMATE' : 'STALEMATE';
+      state.winner = nextChecks.length ? (nextP==='w'?'b':'w') : null;
+      document.getElementById('over-title').textContent = state.status==='CHECKMATE' ? `${state.winner==='w'?'White':'Black'} Wins by 5D Checkmate` : 'Draw by Stalemate';
+      document.getElementById('over-meta').textContent = `${state.turnCount-1} turns · ${Object.keys(state.timelines).length} timelines`;
+      document.getElementById('modal-over').classList.add('open');
+      beep(523,0.16,'triangle',0.07,0); beep(659,0.16,'triangle',0.07,0.1); beep(784,0.28,'triangle',0.08,0.2);
+    } else if (nextChecks.length) {
+      beep(587,0.12,'square',0.05,0); beep(440,0.16,'sawtooth',0.05,0.09);
+    } else if (move.createsTimeline) {
+      beep(440,0.14,'sine',0.06,0); beep(660,0.16,'sine',0.05,0.05);
+    } else if (move.capturedPiece) {
+      beep(200,0.1,'triangle',0.07);
+    } else {
+      beep(360,0.07,'triangle',0.06);
+    }
+    render();
+  }
+
+  function onSquareClick(l, ply, x, y) {
+    if (state.status !== 'PLAYING') return;
+    const hit = legalMoves.find(m => m.to.l===l && m.to.ply===ply && m.to.x===x && m.to.y===y);
+    if (hit) {
+      if (hit.isPromotion) {
+        pendingPromo = hit;
+        const row = document.getElementById('promo-row');
+        row.innerHTML = '';
+        ['Q','R','B','N'].forEach(pt => {
+          const btn = document.createElement('button');
+          btn.className = 'promo-btn';
+          btn.innerHTML = pieceSvg(pt, state.activePlayer);
+          btn.onclick = () => {
+            document.getElementById('modal-promo').classList.remove('open');
+            executeMoveAndFlip({ ...pendingPromo, promotionPiece: pt });
+            pendingPromo = null;
+          };
+          row.appendChild(btn);
+        });
+        document.getElementById('modal-promo').classList.add('open');
+        return;
+      }
+      executeMoveAndFlip(hit);
+      return;
+    }
+    const b = boardAt(state.timelines, l, ply);
+    if (b && b.isTip && b.activeColor === state.activePlayer) {
+      const p = b.grid[y][x];
+      if (p && p.color === state.activePlayer) {
+        if (selected && selected.l===l && selected.ply===ply && selected.x===x && selected.y===y) {
+          selected = null; legalMoves = [];
+        } else {
+          selected = { l, ply, x, y };
+          legalMoves = getPseudoMoves(state.timelines, selected).filter(m => {
+            if (m.isCastling) {
+              if (findChecks(state.timelines, state.activePlayer).some(c=>c.king.l===l&&c.king.ply===ply)) return false;
+              const sx = m.isCastling==='K'?1:-1;
+              const ms = applyMove({timelines:state.timelines,presentPly:state.presentPly,nextWhiteL:state.nextWhiteL,nextBlackL:state.nextBlackL}, {...m, to:{...m.to,x:x+sx}, isCastling:undefined});
+              if (findChecks(ms.timelines, state.activePlayer).length) return false;
+            }
+            const ns = applyMove({timelines:state.timelines,presentPly:state.presentPly,nextWhiteL:state.nextWhiteL,nextBlackL:state.nextBlackL}, m);
+            return findChecks(ns.timelines, state.activePlayer).length === 0;
+          });
+        }
+        render();
+        return;
+      }
+    }
+    selected = null; legalMoves = []; render();
+  }
+
+  function render() {
+    const world = document.getElementById('world');
+    const m = metrics();
+    const sortedLs = Object.keys(state.timelines).map(Number).sort((a,b)=>b-a);
+    const act = getActiveSet(state.timelines);
+    const playIds = new Set(getPlayable(state.timelines, state.activePlayer).map(b=>b.id));
+    let maxPly = 0;
+    sortedLs.forEach(l => state.timelines[l].boards.forEach(b => { if(b.ply>maxPly) maxPly=b.ply; }));
+    const rowIdx = new Map(sortedLs.map((l,i)=>[l,i]));
+    const bPos = (l, ply) => ({ x: m.padL + ply*m.colStride, y: m.padT + rowIdx.get(l)*m.rowStride });
+    const sqCenter = (c) => {
+      const bp = bPos(c.l, c.ply);
+      const dx = state.viewPerspective==='w' ? c.x : state.cols-1-c.x;
+      const dy = state.viewPerspective==='w' ? c.y : state.rows-1-c.y;
+      return { x: bp.x + 12 + dx*m.cs + m.cs/2, y: bp.y + 31 + dy*m.cs + m.cs/2 };
+    };
+
+    const worldW = m.padL + (maxPly+2)*m.colStride + 160;
+    const worldH = m.padT + (sortedLs.length+1)*m.rowStride + 120;
+    world.style.width = worldW + 'px';
+    world.style.height = worldH + 'px';
+    const presX = m.padL + state.presentPly*m.colStride + m.bw/2;
+
+    let svg = `<svg width="${worldW}" height="${worldH}" style="position:absolute;inset:0;pointer-events:none;overflow:visible;">
+      <defs>
+        <marker id="ec-chk" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#EF4444"/></marker>
+        <marker id="ec-tmp" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#F59E0B"/></marker>
+      </defs>
+      <line x1="${presX}" y1="24" x2="${presX}" y2="${m.padT+sortedLs.length*m.rowStride-16}" stroke="#38BDF8" stroke-width="2" stroke-dasharray="6 6" stroke-opacity="0.65"/>`;
+
+    sortedLs.forEach(l => {
+      const tl = state.timelines[l], isAct = act.has(l);
+      if (tl.parentL !== null && tl.branchPly !== null && tl.boards.length) {
+        const p1 = bPos(tl.parentL, tl.branchPly), p2 = bPos(l, tl.boards[0].ply);
+        const x1 = p1.x+m.bw/2, y1 = p1.y+m.bh/2, x2 = p2.x, y2 = p2.y+m.bh/2, mx = (x1+x2)/2;
+        svg += `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-opacity="0.75"/>`;
+      }
+      tl.boards.forEach((b, idx) => {
+        if (idx===0) return;
+        const p1 = bPos(l, tl.boards[idx-1].ply), p2 = bPos(l, b.ply);
+        svg += `<line x1="${p1.x+m.bw}" y1="${p1.y+m.bh/2}" x2="${p2.x}" y2="${p2.y+m.bh/2}" stroke="${isAct?'#38BDF8':'#334155'}" stroke-width="2.5" stroke-opacity="0.55"/>`;
+      });
+    });
+    state.checks.forEach(c => {
+      const p1 = sqCenter(c.attacker), p2 = sqCenter(c.king);
+      svg += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#EF4444" stroke-width="3" marker-end="url(#ec-chk)"/>`;
+    });
+    svg += `<g id="hover-arc-layer"></g></svg>`;
+
+    let html = svg;
+    html += `<div class="present-tag" style="left:${presX}px;top:20px;">Present · ${turnLbl(state.presentPly)}</div>`;
+    for (let ply=0; ply<=maxPly; ply++) {
+      html += `<div class="col-hdr" style="left:${m.padL+ply*m.colStride}px;top:56px;width:${m.bw}px;">${turnLbl(ply)}</div>`;
+    }
+    sortedLs.forEach(l => {
+      const bs = state.timelines[l].boards;
+      if (!bs.length) return;
+      const p = bPos(l, bs[0].ply);
+      html += `<div class="row-lbl" style="left:${Math.max(12,p.x-92)}px;top:${p.y+m.bh/2-14}px;color:${act.has(l)?'var(--cyan)':'var(--dim)'};"><div>${tlLbl(l)}</div><div style="font-size:10px;color:var(--dim);">${act.has(l)?'Active':'Inactive'}</div></div>`;
+    });
+
+    const targetMap = new Map();
+    legalMoves.forEach(mv => {
+      const k = `L${mv.to.l}_P${mv.to.ply}`;
+      if (!targetMap.has(k)) targetMap.set(k, new Map());
+      targetMap.get(k).set(`${mv.to.x},${mv.to.y}`, mv);
+    });
+    const chkMap = new Map();
+    state.checks.forEach(c => {
+      const k = `L${c.king.l}_P${c.king.ply}`;
+      if (!chkMap.has(k)) chkMap.set(k, new Set());
+      chkMap.get(k).add(`${c.king.x},${c.king.y}`);
+    });
+
+    const rows = Array.from({length:state.rows}, (_,i)=>state.viewPerspective==='w'?i:state.rows-1-i);
+    const cols = Array.from({length:state.cols}, (_,i)=>state.viewPerspective==='w'?i:state.cols-1-i);
+
+    sortedLs.forEach(l => {
+      state.timelines[l].boards.forEach(b => {
+        const p = bPos(l, b.ply);
+        const tgs = targetMap.get(b.id);
+        const chks = chkMap.get(b.id);
+        const isPlay = playIds.has(b.id);
+        let cls = 'board-card ';
+        if (chks && chks.size) cls += 'king-check';
+        else if (isPlay) cls += 'playable';
+        else if (tgs && tgs.size) cls += 'has-targets';
+        else if (!b.isTip) cls += 'past';
+
+        const statusTxt = (!b.isTip && tgs && tgs.size) ? `<span style="color:var(--amber);font-weight:700;">Branch</span>` :
+                          b.isTip ? `<span style="color:${isPlay?'var(--cyan)':'var(--muted)'};">${b.activeColor==='w'?'White':'Black'}</span>` :
+                          `<span style="color:var(--dim);">Past</span>`;
+
+        html += `<div class="${cls}" data-board="1" style="left:${p.x}px;top:${p.y}px;width:${m.bw}px;height:${m.bh}px;">
+          <div class="board-head"><span>${tlLbl(b.l)} · ${turnLbl(b.ply)}</span>${statusTxt}</div>
+          <div class="board-grid" style="width:${m.biW}px;height:${m.biH}px;grid-template-columns:repeat(${state.cols},${m.cs}px);grid-template-rows:repeat(${state.rows},${m.cs}px);">`;
+
+        rows.forEach(y => cols.forEach(x => {
+          const pc = b.grid[y][x];
+          const isSel = selected && selected.l===b.l && selected.ply===b.ply && selected.x===x && selected.y===y;
+          const tg = tgs ? tgs.get(`${x},${y}`) : null;
+          const isLast = b.lastMove && ((b.lastMove.from.l===b.l&&b.lastMove.from.ply===b.ply&&b.lastMove.from.x===x&&b.lastMove.from.y===y)||(b.lastMove.to.l===b.l&&b.lastMove.to.ply===b.ply&&b.lastMove.to.x===x&&b.lastMove.to.y===y));
+          let sc = 'sq ' + ((x+y)%2===0 ? 'light' : 'dark');
+          if (isLast) sc += ' last';
+          if (isSel) sc += ' selected';
+          if (chks && chks.has(`${x},${y}`)) sc += ' kcheck';
+          if (tg) sc += tg.kind==='SPATIAL' ? ' target-spatial' : ' target-temporal';
+          let inner = pc ? pieceSvg(pc.type, pc.color) : '';
+          if (tg && !pc) inner += `<span class="dot ${tg.kind==='SPATIAL'?'spatial':'temporal'}"></span>`;
+          if (tg && pc) inner += `<span class="cap-ring ${tg.kind==='SPATIAL'?'spatial':'temporal'}"></span>`;
+          html += `<button class="${sc}" data-sq="${b.l},${b.ply},${x},${y}">${inner}</button>`;
+        }));
+
+        html += `</div></div>`;
+      });
+    });
+
+    world.innerHTML = html;
+    applyTransform();
+
+    world.querySelectorAll('[data-sq]').forEach(el => {
+      const [l, ply, x, y] = el.getAttribute('data-sq').split(',').map(Number);
+      el.addEventListener('click', (e) => { e.stopPropagation(); onSquareClick(l, ply, x, y); });
+      const mv = targetMap.get(`L${l}_P${ply}`)?.get(`${x},${y}`);
+      if (mv && mv.kind !== 'SPATIAL') {
+        el.addEventListener('mouseenter', () => {
+          const layer = document.getElementById('hover-arc-layer');
+          if (!layer) return;
+          const p1 = sqCenter(mv.from), p2 = sqCenter(mv.to);
+          layer.innerHTML = `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#F59E0B" stroke-width="3" stroke-dasharray="6 4" marker-end="url(#ec-tmp)"/>`;
+        });
+        el.addEventListener('mouseleave', () => {
+          const layer = document.getElementById('hover-arc-layer');
+          if (layer) layer.innerHTML = '';
+        });
+      }
+    });
+
+    const ban = document.getElementById('turn-banner');
+    ban.className = 'turn-banner' + (state.checks.length ? ' in-check' : '');
+    document.getElementById('banner-swatch').className = 'turn-swatch ' + state.activePlayer;
+    document.getElementById('banner-title').textContent = state.activePlayer==='w' ? "White's Turn" : "Black's Turn";
+    document.getElementById('banner-meta').textContent = `Turn ${state.turnCount} · Present ${turnLbl(state.presentPly)}${state.checks.length ? ' · ' + state.checks.length + ' Check' : ''}`;
+
+    const strip = document.getElementById('tl-strip');
+    strip.innerHTML = '';
+    const turnBtn = document.createElement('button');
+    turnBtn.className = 'tl-chip';
+    turnBtn.textContent = `${state.activePlayer==='w'?'White':'Black'} T${state.turnCount}`;
+    turnBtn.title = 'Toggle floating turn banner';
+    turnBtn.onclick = () => {
+      const b = document.getElementById('turn-banner');
+      b.style.display = b.style.display === 'none' ? 'flex' : 'none';
+    };
+    strip.appendChild(turnBtn);
+    sortedLs.forEach(l => {
+      const bs = state.timelines[l].boards, tip = bs[bs.length-1];
+      const btn = document.createElement('button');
+      btn.className = 'tl-chip' + (playIds.has(tip.id) ? ' need' : (!act.has(l) ? ' inactive' : ''));
+      btn.textContent = `${tlLbl(l)} · ${turnLbl(tip.ply)}${playIds.has(tip.id)?' · Playable':''}`;
+      btn.onclick = () => {
+        const vp = document.getElementById('viewport').getBoundingClientRect();
+        const bp = bPos(l, tip.ply);
+        zoom = Math.max(zoom, 0.85);
+        pan = { x: vp.width/2 - (bp.x+m.bw/2)*zoom, y: vp.height/2 - (bp.y+m.bh/2)*zoom };
+        applyTransform();
+      };
+      strip.appendChild(btn);
+    });
+
+    document.getElementById('btn-undo').disabled = state.history.length === 0;
+    const last = state.history[state.history.length - 1];
+    document.getElementById('dock-status').textContent = last
+      ? `Last: ${last.player==='w'?'W':'B'} ${last.move.notation}`
+      : 'Make 1 move on any cyan board — turn flips automatically';
+  }
+
+  const vpEl = document.getElementById('viewport');
+  let drag = null;
+  vpEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('[data-board]')) return;
+    drag = { sx:e.clientX, sy:e.clientY, px:pan.x, py:pan.y };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    pan = { x: drag.px + (e.clientX - drag.sx), y: drag.py + (e.clientY - drag.sy) };
+    applyTransform();
+  });
+  window.addEventListener('pointerup', () => { drag = null; });
+  function zoomAt(nz, px, py) {
+    const clamped = Math.max(0.08, Math.min(1.6, nz));
+    const wx = (px - pan.x)/zoom, wy = (py - pan.y)/zoom;
+    zoom = clamped; pan = { x: px - wx*clamped, y: py - wy*clamped };
+    applyTransform();
+  }
+  vpEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = vpEl.getBoundingClientRect();
+    zoomAt(zoom * (e.deltaY<0?1.12:0.89), e.clientX - r.left, e.clientY - r.top);
+  }, { passive:false });
+
+  document.getElementById('zoom-in').onclick = () => {
+    const r = vpEl.getBoundingClientRect();
+    const step = zoom < 0.3 ? 0.05 : 0.1;
+    zoomAt(+(zoom + step).toFixed(2), r.width/2, r.height/2);
+  };
+  document.getElementById('zoom-out').onclick = () => {
+    const r = vpEl.getBoundingClientRect();
+    const step = zoom <= 0.3 ? 0.05 : 0.1;
+    zoomAt(+(zoom - step).toFixed(2), r.width/2, r.height/2);
+  };
+  document.getElementById('btn-fit').onclick = fitAll;
+  document.getElementById('btn-sound').onclick = (e) => {
+    soundOn = !soundOn; e.target.textContent = soundOn ? 'Sound On' : 'Muted';
+  };
+  document.getElementById('btn-flip').onclick = () => {
+    state.viewPerspective = state.viewPerspective==='w'?'b':'w'; render();
+  };
+  document.getElementById('btn-undo').onclick = () => {
+    if (!state.history.length) return;
+    const last = state.history.pop();
+    state.timelines = last.prevSnap.timelines;
+    state.presentPly = last.prevSnap.presentPly;
+    state.nextWhiteL = last.prevSnap.nextWhiteL;
+    state.nextBlackL = last.prevSnap.nextBlackL;
+    state.activePlayer = last.player;
+    state.viewPerspective = last.player;
+    state.turnCount = last.turnNumber;
+    state.status = 'PLAYING';
+    state.winner = null;
+    state.checks = findChecks(state.timelines, last.player);
+    document.getElementById('modal-over').classList.remove('open');
+    selected = null; legalMoves = []; render();
+  };
+
+  document.getElementById('inst-hide').onclick = () => {
+    document.getElementById('inst-panel').style.display = 'none';
+    document.getElementById('btn-inst').style.color = '';
+  };
+  document.getElementById('btn-inst').onclick = () => {
+    const p = document.getElementById('inst-panel');
+    const open = p.style.display === 'none';
+    p.style.display = open ? 'flex' : 'none';
+    document.getElementById('btn-inst').style.color = open ? 'var(--cyan)' : '';
+  };
+  document.getElementById('banner-dismiss').onclick = () => {
+    document.getElementById('turn-banner').style.display = 'none';
+  };
+
+  document.getElementById('btn-preset-badge').onclick = () => document.getElementById('modal-preset').classList.add('open');
+  document.getElementById('close-preset').onclick = () => document.getElementById('modal-preset').classList.remove('open');
+  document.querySelectorAll('[data-preset]').forEach(b => {
+    b.onclick = () => { document.getElementById('modal-preset').classList.remove('open'); initMatch(b.getAttribute('data-preset')); };
+  });
+  document.getElementById('btn-rules').onclick = () => document.getElementById('modal-rules').classList.add('open');
+  document.getElementById('close-rules').onclick = () => document.getElementById('modal-rules').classList.remove('open');
+  document.getElementById('cancel-promo').onclick = () => { pendingPromo=null; document.getElementById('modal-promo').classList.remove('open'); };
+  document.getElementById('over-again').onclick = () => initMatch(state.preset);
+  document.getElementById('over-preset').onclick = () => { document.getElementById('modal-over').classList.remove('open'); document.getElementById('modal-preset').classList.add('open'); };
+
+  initMatch('8x8');
+})();
+</script>
+</body>
+</html>

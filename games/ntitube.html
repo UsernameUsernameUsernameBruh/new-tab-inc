@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>NTiTube © 2026 New Tab Industries newtabinc.com</title>
+    </head>
+    <body>
+        
+<div id="ntitube"></div>
+
+<style>
+#ntitube {
+  background:#101014;
+  color:white;
+  font-family:Arial,sans-serif;
+  padding:20px;
+  border-radius:14px;
+  min-height:450px;
+}
+#ntitube * {box-sizing:border-box}
+#ntitube .brand {
+  font-size:30px;
+  font-weight:900;
+  margin-bottom:18px;
+}
+#ntitube .brand span {color:#ff8c24}
+#ntitube input {
+  background:#25252c;
+  color:white;
+  border:1px solid #444;
+  border-radius:8px;
+  padding:12px;
+  width:100%;
+  margin-bottom:18px;
+  font-size:15px;
+}
+#ntitube .player {
+  width:100%;
+  aspect-ratio:16/9;
+  background:#000;
+  border-radius:12px;
+  overflow:hidden;
+  margin-bottom:12px;
+}
+#ntitube iframe {
+  width:100%;
+  height:100%;
+  border:0;
+}
+#ntitube .playing-title {
+  font-size:21px;
+  font-weight:bold;
+  margin:12px 0 5px;
+}
+#ntitube .channel {
+  color:#aaa;
+  font-size:14px;
+  margin-bottom:25px;
+}
+#ntitube .section {
+  font-size:19px;
+  font-weight:bold;
+  margin:20px 0 12px;
+}
+#ntitube .videos {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+}
+
+@media(max-width:600px) {
+  #ntitube .videos {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+#ntitube .video {
+  background:#202027;
+  padding:12px;
+  border-radius:10px;
+  cursor:pointer;
+  border:1px solid #333;
+  transition:.15s;
+}
+#ntitube .video:hover {
+  background:#303039;
+  border-color:#ff8c24;
+}
+#ntitube .thumb {
+  background:#303038;
+  border-radius:7px;
+  aspect-ratio:16/9;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:35px;
+  margin-bottom:10px;
+  color:#ff8c24;
+}
+#ntitube .video-title {
+  font-weight:bold;
+  font-size:15px;
+  margin-bottom:5px;
+}
+#ntitube .video-channel {
+  color:#aaa;
+  font-size:13px;
+}
+#ntitube .empty {
+  color:#999;
+  padding:20px 0;
+}
+</style>
+
+<script>
+// ======================================
+// NTiTUBE VIDEO DATABASE
+// Add more videos by copying an entry!
+// ======================================
+
+const NTI_VIDEOS = [
+  {
+    yt:"https://youtu.be/xLwq_jjKWo4?si=lqBTC41QrHszqVN7",
+    tit:"NTi Promo #001",
+    chan:"NTi"
+  },
+{
+    yt:"https://youtube.com/watch?v=YmpO2qoB928",
+tit:"NTi Promo #002",
+chan:"NTi"
+},
+{
+yt:"https://www.youtube.com/watch?v=E5VxCfVjsIY",
+tit:"NTi Promo #003",
+chan:"NTi"
+}
+];
+
+// ======================================
+// PLAYER
+// ======================================
+
+const root = document.getElementById("ntitube");
+
+let currentVideo = 0;
+
+function getVideoID(link) {
+  try {
+    const url = new URL(link);
+
+    if(url.hostname.includes("youtu.be")) {
+      return url.pathname.slice(1);
+    }
+
+    if(url.pathname === "/watch") {
+      return url.searchParams.get("v");
+    }
+
+    if(url.pathname.startsWith("/shorts/") ||
+       url.pathname.startsWith("/embed/")) {
+      return url.pathname.split("/")[2];
+    }
+
+    return null;
+  } catch(e) {
+    return null;
+  }
+}
+
+function playVideo(index) {
+  currentVideo = index;
+  const video = NTI_VIDEOS[index];
+  const id = getVideoID(video.yt);
+
+  if(!id) return;
+
+  document.getElementById("nti-player").innerHTML =
+    `<iframe
+      src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1"
+      allow="autoplay; encrypted-media; picture-in-picture"
+      allowfullscreen>
+    </iframe>`;
+
+  document.getElementById("nti-playing-title").textContent =
+    video.tit;
+
+  document.getElementById("nti-playing-channel").textContent =
+    "By " + video.chan;
+}
+
+// ======================================
+// VIDEO LIBRARY
+// ======================================
+
+function renderVideos(search = "") {
+  const list = document.getElementById("nti-videos");
+
+  const matches = NTI_VIDEOS
+    .map((video,index) => ({video,index}))
+    .filter(item =>
+      (item.video.tit + " " + item.video.chan)
+      .toLowerCase().includes(search.toLowerCase())
+    );
+
+  list.innerHTML = "";
+
+  if(matches.length === 0) {
+    list.innerHTML = '<div class="empty">No videos found.</div>';
+    return;
+  }
+
+  matches.forEach(({video,index}) => {
+    const id = getVideoID(video.yt);
+
+    const card = document.createElement("div");
+    card.className = "video";
+
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+
+    if(id) {
+      const img = document.createElement("img");
+      img.src = "https://img.youtube.com/vi/" +
+        encodeURIComponent(id) + "/mqdefault.jpg";
+      img.style.cssText =
+        "width:100%;height:100%;object-fit:cover;border-radius:7px";
+      img.onerror = () => { thumb.textContent = "▶"; };
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = "▶";
+    }
+
+    const title = document.createElement("div");
+    title.className = "video-title";
+    title.textContent = video.tit;
+
+    const channel = document.createElement("div");
+    channel.className = "video-channel";
+    channel.textContent = video.chan;
+
+    card.append(thumb,title,channel);
+    card.onclick = () => playVideo(index);
+
+    list.appendChild(card);
+  });
+}
+
+// ======================================
+// INITIALIZE
+// ======================================
+
+root.innerHTML = `
+  <div class="brand">NTi<span>Tube</span> 💻🍊</div>
+
+  <input
+    id="nti-search"
+    type="text"
+    placeholder="Search videos..."
+  >
+
+  <div class="player" id="nti-player">
+    <div style="
+      height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:#ff8c24;
+      font-size:40px;">
+      ▶
+    </div>
+  </div>
+
+  <div class="playing-title" id="nti-playing-title">
+    Welcome to NTiTube
+  </div>
+
+  <div class="channel" id="nti-playing-channel">
+    Select a video to start watching
+  </div>
+
+  <div class="section">Video library</div>
+
+  <div class="videos" id="nti-videos"></div>
+`;
+
+document.getElementById("nti-search")
+  .addEventListener("input", e => renderVideos(e.target.value));
+
+renderVideos();
+
+if(NTI_VIDEOS.length > 0) playVideo(0);
+
+</script>
+
+    </body>
+</html>

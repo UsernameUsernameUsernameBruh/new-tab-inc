@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minefield — Pure HTML Embed</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --bg: #f3f2ed;
+      --console: #eae8e1;
+      --console-border: #d4d0c5;
+      --well: #cfcac0;
+      --well-border: #beb8ab;
+      --tile-top: #f5f3ee;
+      --tile-face: #e3e0d7;
+      --tile-hover: #eae7df;
+      --tile-edge: #bdb7a8;
+      --tile-pressed: #d6d2c7;
+      --revealed: #faf9f5;
+      --revealed-border: #e4e1d8;
+      --ink: #181a1f;
+      --muted: #5a5e69;
+      --red: #dc2626;
+      --emerald: #059669;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 1060px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .console {
+      max-width: 100%;
+      background: var(--console);
+      border: 1px solid var(--console-border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(24, 26, 31, 0.06);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .hud {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .counter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .counter-group.right { align-items: flex-end; }
+    .counter-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .counter {
+      min-width: 72px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #ef4444;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      letter-spacing: 0.06em;
+    }
+    .counter.time { color: #f59e0b; }
+    .face-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      background: #f5f3ee;
+      border: 1px solid #fff;
+      border-right-color: #c8c3b6;
+      border-bottom: 2px solid var(--tile-edge);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .face-btn:hover { background: #fff; }
+    .face-btn:active { transform: translateY(1px); }
+    .toolbar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid #d8d4c9;
+    }
+    .segmented {
+      display: inline-flex;
+      background: #ddd9ce;
+      padding: 3px;
+      border-radius: 6px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn.active {
+      background: var(--revealed);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .seg-btn.active.flag-mode { color: var(--red); }
+    .banner {
+      width: 100%;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .banner.show { display: flex; }
+    .banner.won {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+    }
+    .banner.lost {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+    }
+    .banner-btn {
+      border: 0;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .banner.won .banner-btn { background: var(--emerald); }
+    .banner.lost .banner-btn { background: var(--red); }
+    .well {
+      max-width: 100%;
+      overflow-x: auto;
+      background: var(--well);
+      border: 1px solid var(--well-border);
+      border-radius: 8px;
+      padding: 8px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06);
+    }
+    .grid {
+      display: grid;
+      gap: 2px;
+    }
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-radius: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      border: 1px solid var(--tile-top);
+      border-right-color: #c8c3b6;
+      border-bottom: 2px solid var(--tile-edge);
+      background: var(--tile-face);
+    }
+    .cell:hover:not(.revealed):not(.wrong-flag) { background: var(--tile-hover); }
+    .cell.chord-press {
+      background: var(--tile-pressed);
+      border-color: #c4c0b3;
+      transform: translateY(1px);
+    }
+    .cell.revealed {
+      border-radius: 0;
+      background: var(--revealed);
+      border: 1px solid var(--revealed-border);
+      cursor: default;
+    }
+    .cell.revealed.has-num { cursor: pointer; }
+    .cell.revealed.mine {
+      background: #eceae2;
+      color: #1e293b;
+      border-color: #ddd9ce;
+    }
+    .cell.revealed.mine.triggered {
+      background: var(--red);
+      color: #fff;
+    }
+    .cell.wrong-flag {
+      background: #fee2e2;
+      border: 1px solid #fca5a5;
+      border-radius: 0;
+      cursor: default;
+    }
+    .n1 { color: #1d4ed8; }
+    .n2 { color: #15803d; }
+    .n3 { color: #b91c1c; }
+    .n4 { color: #4338ca; }
+    .n5 { color: #9a3412; }
+    .n6 { color: #0f766e; }
+    .n7 { color: #1e293b; }
+    .n8 { color: #475569; }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="banner" class="banner" role="status" aria-live="polite">
+      <span id="banner-text"></span>
+      <button type="button" id="banner-restart" class="banner-btn">Play Again</button>
+    </div>
+
+    <div class="console">
+      <div class="hud">
+        <div class="counter-group">
+          <span class="counter-label">Mines</span>
+          <div id="mines-counter" class="counter">010</div>
+        </div>
+
+        <button type="button" id="face-btn" class="face-btn" title="Restart game" aria-label="Restart game"></button>
+
+        <div class="counter-group right">
+          <span class="counter-label">Time</span>
+          <div id="time-counter" class="counter time">000</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="segmented" role="group" aria-label="Difficulty">
+          <button type="button" class="seg-btn active" data-diff="beginner">9×9</button>
+          <button type="button" class="seg-btn" data-diff="intermediate">16×16</button>
+          <button type="button" class="seg-btn" data-diff="expert">30×16</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Click mode">
+          <button type="button" id="mode-dig" class="seg-btn active">Dig</button>
+          <button type="button" id="mode-flag" class="seg-btn flag-mode">Flag</button>
+        </div>
+      </div>
+
+      <div class="well">
+        <div id="grid" class="grid" oncontextmenu="return false;"></div>
+      </div>
+    </div>
+
+    <div class="meta">
+      Left-click to reveal · Right-click or Shift+Click to flag · Click a number to chord
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var PRESETS = {
+        beginner: { rows: 9, cols: 9, mines: 10 },
+        intermediate: { rows: 16, cols: 16, mines: 40 },
+        expert: { rows: 16, cols: 30, mines: 99 }
+      };
+      var DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+
+      var difficulty = 'beginner';
+      var mode = 'dig';
+      var status = 'IDLE'; // IDLE, PLAYING, WON, LOST
+      var board = [];
+      var minesPlaced = false;
+      var seconds = 0;
+      var timerId = null;
+
+      var gridEl = document.getElementById('grid');
+      var minesEl = document.getElementById('mines-counter');
+      var timeEl = document.getElementById('time-counter');
+      var faceBtn = document.getElementById('face-btn');
+      var bannerEl = document.getElementById('banner');
+      var bannerTextEl = document.getElementById('banner-text');
+      var bannerRestartBtn = document.getElementById('banner-restart');
+      var modeDigBtn = document.getElementById('mode-dig');
+      var modeFlagBtn = document.getElementById('mode-flag');
+      var diffButtons = document.querySelectorAll('[data-diff]');
+
+      function faceSvg(kind) {
+        if (kind === 'WON') {
+          return '<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="11" fill="#FACC15" stroke="#181A1F" stroke-width="1.8"/><rect x="6.5" y="9.5" width="6" height="3.8" rx="1" fill="#181A1F"/><rect x="15.5" y="9.5" width="6" height="3.8" rx="1" fill="#181A1F"/><path d="M12.5 11H15.5" stroke="#181A1F" stroke-width="1.6"/><path d="M9.5 17.5C10.8 19.6 17.2 19.6 18.5 17.5" stroke="#181A1F" stroke-width="1.8" stroke-linecap="round"/></svg>';
+        }
+        if (kind === 'LOST') {
+          return '<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="11" fill="#FCA5A5" stroke="#181A1F" stroke-width="1.8"/><path d="M8.5 9.5L11.5 12.5M11.5 9.5L8.5 12.5M16.5 9.5L19.5 12.5M19.5 9.5L16.5 12.5" stroke="#181A1F" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 19.2C11 17 17 17 18.5 19.2" stroke="#181A1F" stroke-width="1.8" stroke-linecap="round"/></svg>';
+        }
+        return '<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="11" fill="#FDE047" stroke="#181A1F" stroke-width="1.8"/><circle cx="10" cy="11" r="1.4" fill="#181A1F"/><circle cx="18" cy="11" r="1.4" fill="#181A1F"/><path d="M9.8 17C11.2 19 16.8 19 18.2 17" stroke="#181A1F" stroke-width="1.8" stroke-linecap="round"/></svg>';
+      }
+
+      function flagSvg(size) {
+        return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none"><path d="M6 4V20" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/><path d="M7 4.5L18.5 9L7 13.5V4.5Z" fill="#DC2626"/><path d="M4.5 20H9.5" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/></svg>';
+      }
+
+      function mineSvg(size) {
+        return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="5.5" fill="currentColor"/><path d="M12 2.5V5.5M12 18.5V21.5M2.5 12H5.5M18.5 12H21.5M5.3 5.3L7.4 7.4M16.6 16.6L18.7 18.7M18.7 5.3L16.6 7.4M7.4 16.6L5.3 18.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="10.2" cy="10.2" r="1.4" fill="#FAF9F5" opacity="0.85"/></svg>';
+      }
+
+      function formatNum(n) {
+        if (n < 0) return '-' + String(Math.min(99, Math.abs(n))).padStart(2, '0');
+        return String(Math.min(999, n)).padStart(3, '0');
+      }
+
+      function stopTimer() {
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        timerId = setInterval(function () {
+          seconds += 1;
+          timeEl.textContent = formatNum(seconds);
+        }, 1000);
+      }
+
+      function neighbors(r, c) {
+        var cfg = PRESETS[difficulty];
+        var out = [];
+        for (var i = 0; i < DIRS.length; i++) {
+          var nr = r + DIRS[i][0];
+          var nc = c + DIRS[i][1];
+          if (nr >= 0 && nr < cfg.rows && nc >= 0 && nc < cfg.cols) {
+            out.push(board[nr][nc]);
+          }
+        }
+        return out;
+      }
+
+      function initGame() {
+        stopTimer();
+        var cfg = PRESETS[difficulty];
+        status = 'IDLE';
+        minesPlaced = false;
+        seconds = 0;
+        board = [];
+        for (var r = 0; r < cfg.rows; r++) {
+          var row = [];
+          for (var c = 0; c < cfg.cols; c++) {
+            row.push({ r: r, c: c, mine: false, revealed: false, flagged: false, adj: 0, triggered: false, wrongFlag: false });
+          }
+          board.push(row);
+        }
+        bannerEl.className = 'banner';
+        timeEl.textContent = '000';
+        faceBtn.innerHTML = faceSvg('IDLE');
+        render();
+      }
+
+      function placeMines(safeR, safeC) {
+        var cfg = PRESETS[difficulty];
+        var safe = {};
+        safe[safeR + ',' + safeC] = true;
+        if (cfg.rows * cfg.cols - 9 >= cfg.mines) {
+          for (var i = 0; i < DIRS.length; i++) {
+            safe[(safeR + DIRS[i][0]) + ',' + (safeC + DIRS[i][1])] = true;
+          }
+        }
+        var pool = [];
+        for (var r = 0; r < cfg.rows; r++) {
+          for (var c = 0; c < cfg.cols; c++) {
+            if (!safe[r + ',' + c]) pool.push([r, c]);
+          }
+        }
+        for (var j = pool.length - 1; j > 0; j--) {
+          var k = Math.floor(Math.random() * (j + 1));
+          var tmp = pool[j];
+          pool[j] = pool[k];
+          pool[k] = tmp;
+        }
+        for (var m = 0; m < cfg.mines && m < pool.length; m++) {
+          board[pool[m][0]][pool[m][1]].mine = true;
+        }
+        for (var rr = 0; rr < cfg.rows; rr++) {
+          for (var cc = 0; cc < cfg.cols; cc++) {
+            if (board[rr][cc].mine) continue;
+            var count = 0;
+            var nbs = neighbors(rr, cc);
+            for (var n = 0; n < nbs.length; n++) {
+              if (nbs[n].mine) count++;
+            }
+            board[rr][cc].adj = count;
+          }
+        }
+        minesPlaced = true;
+        status = 'PLAYING';
+        startTimer();
+      }
+
+      function checkWin() {
+        for (var r = 0; r < board.length; r++) {
+          for (var c = 0; c < board[r].length; c++) {
+            if (!board[r][c].mine && !board[r][c].revealed) return false;
+          }
+        }
+        return true;
+      }
+
+      function finishGame(won) {
+        stopTimer();
+        status = won ? 'WON' : 'LOST';
+        for (var r = 0; r < board.length; r++) {
+          for (var c = 0; c < board[r].length; c++) {
+            var cell = board[r][c];
+            if (won && cell.mine) cell.flagged = true;
+            if (!won) {
+              if (cell.mine && !cell.flagged) cell.revealed = true;
+              if (!cell.mine && cell.flagged) cell.wrongFlag = true;
+            }
+          }
+        }
+        faceBtn.innerHTML = faceSvg(status);
+        bannerEl.className = 'banner show ' + (won ? 'won' : 'lost');
+        bannerTextEl.textContent = won
+          ? 'Board cleared in ' + seconds + 's!'
+          : 'Mine detonated after ' + seconds + 's.';
+      }
+
+      function reveal(startR, startC) {
+        var start = board[startR][startC];
+        if (start.revealed || start.flagged) return;
+        if (start.mine) {
+          start.revealed = true;
+          start.triggered = true;
+          finishGame(false);
+          return;
+        }
+        var queue = [[startR, startC]];
+        while (queue.length > 0) {
+          var pos = queue.shift();
+          var cell = board[pos[0]][pos[1]];
+          if (cell.revealed || cell.flagged || cell.mine) continue;
+          cell.revealed = true;
+          if (cell.adj === 0) {
+            var nbs = neighbors(pos[0], pos[1]);
+            for (var i = 0; i < nbs.length; i++) {
+              if (!nbs[i].revealed && !nbs[i].flagged) {
+                queue.push([nbs[i].r, nbs[i].c]);
+              }
+            }
+          }
+        }
+        if (checkWin()) finishGame(true);
+      }
+
+      function chord(r, c) {
+        var cell = board[r][c];
+        if (!cell.revealed || cell.adj === 0) return;
+        var nbs = neighbors(r, c);
+        var flags = 0;
+        for (var i = 0; i < nbs.length; i++) {
+          if (nbs[i].flagged) flags++;
+        }
+        if (flags !== cell.adj) return;
+        var hit = false;
+        for (var j = 0; j < nbs.length; j++) {
+          var nb = nbs[j];
+          if (!nb.revealed && !nb.flagged) {
+            if (nb.mine) {
+              nb.revealed = true;
+              nb.triggered = true;
+              hit = true;
+            } else {
+              reveal(nb.r, nb.c);
+            }
+          }
+        }
+        if (hit) finishGame(false);
+        else if (checkWin()) finishGame(true);
+      }
+
+      function toggleFlag(r, c) {
+        if (status === 'WON' || status === 'LOST') return;
+        var cell = board[r][c];
+        if (cell.revealed) return;
+        cell.flagged = !cell.flagged;
+        render();
+      }
+
+      function handleLeftClick(r, c, shiftKey) {
+        if (status === 'WON' || status === 'LOST') return;
+        var cell = board[r][c];
+        if (shiftKey || (mode === 'flag' && !cell.revealed)) {
+          toggleFlag(r, c);
+          return;
+        }
+        if (!minesPlaced) placeMines(r, c);
+        if (cell.revealed && cell.adj > 0) chord(r, c);
+        else reveal(r, c);
+        render();
+      }
+
+      function getCellSize() {
+        var cols = PRESETS[difficulty].cols;
+        if (cols <= 9) return window.innerWidth < 500 ? 36 : 40;
+        if (cols <= 16) return window.innerWidth < 600 ? 26 : 32;
+        return 28;
+      }
+
+      function render() {
+        var cfg = PRESETS[difficulty];
+        var size = getCellSize();
+        var iconSize = Math.max(13, Math.round(size * 0.56));
+        var fontSize = colsFontSize(cfg.cols);
+
+        var flagsCount = 0;
+        for (var rr = 0; rr < cfg.rows; rr++) {
+          for (var cc = 0; cc < cfg.cols; cc++) {
+            if (board[rr][cc].flagged) flagsCount++;
+          }
+        }
+        minesEl.textContent = formatNum(cfg.mines - flagsCount);
+
+        gridEl.style.gridTemplateColumns = 'repeat(' + cfg.cols + ', ' + size + 'px)';
+        gridEl.innerHTML = '';
+
+        for (var r = 0; r < cfg.rows; r++) {
+          for (var c = 0; c < cfg.cols; c++) {
+            (function (cell) {
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.style.width = size + 'px';
+              btn.style.height = size + 'px';
+              btn.style.fontSize = fontSize + 'px';
+              btn.className = 'cell';
+
+              if (cell.revealed) {
+                btn.classList.add('revealed');
+                if (cell.mine) {
+                  btn.classList.add('mine');
+                  if (cell.triggered) btn.classList.add('triggered');
+                  btn.innerHTML = mineSvg(iconSize);
+                } else if (cell.adj > 0) {
+                  btn.classList.add('has-num', 'n' + cell.adj);
+                  btn.textContent = String(cell.adj);
+                }
+              } else if (cell.wrongFlag) {
+                btn.classList.add('wrong-flag');
+                btn.innerHTML = '<span style="color:#B91C1C;font-size:' + iconSize + 'px;line-height:1">✕</span>';
+              } else if (cell.flagged) {
+                btn.innerHTML = flagSvg(iconSize);
+              }
+
+              btn.addEventListener('click', function (e) {
+                handleLeftClick(cell.r, cell.c, e.shiftKey);
+              });
+              btn.addEventListener('contextmenu', function (e) {
+                e.preventDefault();
+                toggleFlag(cell.r, cell.c);
+              });
+              gridEl.appendChild(btn);
+            })(board[r][c]);
+          }
+        }
+      }
+
+      function colsFontSize(cols) {
+        if (cols <= 9) return 16;
+        if (cols <= 16) return 14;
+        return 13;
+      }
+
+      faceBtn.addEventListener('click', initGame);
+      bannerRestartBtn.addEventListener('click', initGame);
+
+      modeDigBtn.addEventListener('click', function () {
+        mode = 'dig';
+        modeDigBtn.classList.add('active');
+        modeFlagBtn.classList.remove('active');
+      });
+
+      modeFlagBtn.addEventListener('click', function () {
+        mode = 'flag';
+        modeFlagBtn.classList.add('active');
+        modeDigBtn.classList.remove('active');
+      });
+
+      for (var i = 0; i < diffButtons.length; i++) {
+        diffButtons[i].addEventListener('click', function () {
+          difficulty = this.getAttribute('data-diff');
+          for (var j = 0; j < diffButtons.length; j++) {
+            diffButtons[j].classList.toggle('active', diffButtons[j] === this);
+          }
+          initGame();
+        });
+      }
+
+      window.addEventListener('resize', render);
+      initGame();
+    })();
+  </script>
+</body>
+</html>

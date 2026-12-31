@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RigForge — PC Setup Builder (Single-File Embed)</title>
+  <style>
+    :root {
+      --bg: #12151B;
+      --surface: #181C24;
+      --surface-2: #14171E;
+      --surface-3: #101319;
+      --border: #262C38;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --accent: #F59E0B;
+      --accent-hover: #FBBF24;
+      --green: #10B981;
+      --red: #F43F5E;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Bar */
+    header {
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .nav-links button {
+      padding: 4px 2px;
+      white-space: nowrap;
+      transition: color 0.15s;
+    }
+    .nav-links button:hover { color: #fff; }
+    .nav-links button.active {
+      color: #fff;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #090C11;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary.running { background: var(--green); color: #051A12; }
+
+    /* Workspace */
+    main {
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 14px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    .hud-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .contract-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      min-width: 260px;
+    }
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .segmented button {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 5px;
+      color: var(--muted);
+    }
+    .segmented button.active {
+      background: var(--accent);
+      color: #090C11;
+      font-weight: 700;
+    }
+    .segmented button.done:not(.active) {
+      color: var(--green);
+    }
+    .contract-meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .contract-meta strong { color: #fff; font-weight: 600; }
+    .metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+    }
+    .metric-label { font-size: 11px; color: var(--muted); }
+    .metric-val { font-size: 14px; font-weight: 600; margin-top: 2px; }
+    .text-green { color: var(--green); }
+    .text-red { color: var(--red); }
+    .text-amber { color: var(--accent); }
+
+    .status-banner {
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .status-banner.ok {
+      background: rgba(16, 185, 129, 0.09);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #A7F3D0;
+    }
+    .status-banner.err {
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #FECDD3;
+    }
+
+    /* 2-Column Workbench */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 14px;
+      flex: 1;
+      min-height: 520px;
+    }
+    @media (max-width: 1024px) {
+      .workbench-grid {
+        grid-template-columns: 1fr;
+      }
+      .nav-links { gap: 12px; font-size: 12px; }
+    }
+
+    .canvas-card {
+      position: relative;
+      background: #0E1117;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 440px;
+    }
+    .canvas-toolbar {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .canvas-toolbar > * { pointer-events: auto; }
+    .zoom-switch {
+      display: inline-flex;
+      background: rgba(20, 23, 30, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .zoom-switch button {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      color: var(--muted);
+    }
+    .zoom-switch button.active {
+      background: var(--accent);
+      color: #090C11;
+      font-weight: 700;
+    }
+    .telemetry-chip {
+      background: rgba(20, 23, 30, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      display: none;
+      gap: 10px;
+    }
+    .telemetry-chip.show { display: inline-flex; }
+
+    #workbench-svg {
+      width: 100%;
+      flex: 1;
+      display: block;
+    }
+    .slot-strip {
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .slot-strip button {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+      color: var(--muted);
+    }
+    .slot-strip button.installed {
+      background: #1E2430;
+      color: #E2E8F0;
+    }
+    .slot-strip button.active {
+      background: var(--accent);
+      color: #090C11;
+      font-weight: 700;
+    }
+
+    /* Sidebar Catalog */
+    .sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      height: 580px;
+      overflow: hidden;
+    }
+    .sidebar-top {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .group-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .group-tabs button {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 6px;
+      color: var(--muted);
+    }
+    .group-tabs button.active {
+      background: #252B37;
+      color: #fff;
+    }
+    .slot-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .slot-pills button {
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .slot-pills button.filled {
+      background: #13171F;
+      color: #E2E8F0;
+      border-color: #334155;
+    }
+    .slot-pills button.active {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.7);
+      color: #FCD34D;
+    }
+
+    .slot-header {
+      padding: 11px 14px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .slot-header h2 { font-size: 14px; font-weight: 600; }
+    .slot-header p { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .btn-small {
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: #242A36;
+      color: #E2E8F0;
+      white-space: nowrap;
+    }
+    .btn-small:hover { background: #313949; }
+
+    .parts-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .part-card {
+      text-align: left;
+      padding: 12px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s;
+    }
+    .part-card:hover { border-color: #475569; }
+    .part-card.installed {
+      background: rgba(245, 158, 11, 0.08);
+      border-color: rgba(245, 158, 11, 0.75);
+    }
+    .part-card.incompat {
+      border-color: rgba(244, 63, 94, 0.55);
+      opacity: 0.85;
+    }
+    .part-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .part-brand { font-size: 11px; color: var(--muted); }
+    .part-name { font-size: 13.5px; font-weight: 600; color: #fff; margin-top: 2px; }
+    .part-price { font-size: 13.5px; font-weight: 700; text-align: right; }
+    .part-state { font-size: 11px; margin-top: 2px; text-align: right; color: var(--muted); }
+    .part-summary { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .part-warn { font-size: 11px; color: #FB7185; margin-top: 6px; }
+
+    .lighting-bar {
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+    }
+    .lighting-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      margin-bottom: 8px;
+      color: var(--muted);
+    }
+    .lighting-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .lighting-grid button {
+      padding: 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lighting-grid button.active {
+      border-color: var(--accent);
+      background: #232936;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    /* Fan animation */
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .fan-spin {
+      animation: spin 1.05s linear infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-head p { font-size: 12px; color: var(--muted); }
+    .modal-head h3 { font-size: 18px; font-weight: 700; margin-top: 3px; }
+    .modal-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-kpis > div {
+      background: var(--surface-2);
+      padding: 12px 14px;
+    }
+    .modal-checks {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+    .check-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .modal-foot {
+      padding: 12px 20px;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">RigForge</div>
+      <nav class="nav-links">
+        <button id="nav-contracts" class="active" onclick="setMode('contract')">Contracts</button>
+        <button id="nav-sandbox" onclick="setMode('sandbox')">Free Build</button>
+        <button onclick="loadStarterRig()">Starter Rig</button>
+        <button onclick="resetRig()">Reset</button>
+        <button id="btn-sound" onclick="toggleSound()">Sound</button>
+      </nav>
+      <button id="btn-power" class="btn-primary" onclick="handlePowerTest()">Power On &amp; Test</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hud-bar">
+      <div class="contract-group" id="hud-left"></div>
+      <div class="metrics-row" id="hud-right"></div>
+    </section>
+
+    <div id="status-banner" class="status-banner ok"></div>
+
+    <div class="workbench-grid">
+      <div class="canvas-card">
+        <div class="canvas-toolbar">
+          <div class="zoom-switch">
+            <button id="zoom-desk" class="active" onclick="setZoom(false)">Desk Overview</button>
+            <button id="zoom-tower" onclick="setZoom(true)">Inspect Tower</button>
+          </div>
+          <div id="telemetry-chip" class="telemetry-chip"></div>
+        </div>
+
+        <svg id="workbench-svg" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet"></svg>
+
+        <div class="slot-strip" id="slot-strip"></div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="sidebar-top">
+          <div class="group-tabs">
+            <button id="tab-pc" class="active" onclick="setGroupFilter('pc')">PC Internals</button>
+            <button id="tab-desk" onclick="setGroupFilter('desk')">Desk &amp; Peripherals</button>
+          </div>
+          <div class="slot-pills" id="slot-pills"></div>
+        </div>
+
+        <div class="slot-header">
+          <div>
+            <h2 id="slot-title">PC Case</h2>
+            <p id="slot-sub">Required to boot</p>
+          </div>
+          <button id="btn-remove" class="btn-small" onclick="removeActiveSlot()" style="display:none;">Remove</button>
+        </div>
+
+        <div class="parts-list" id="parts-list"></div>
+
+        <div class="lighting-bar">
+          <div class="lighting-top">
+            <span>Case &amp; Desk Lighting</span>
+            <span id="lighting-name">Warm Amber</span>
+          </div>
+          <div class="lighting-grid" id="lighting-grid"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="modal-backdrop" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <p id="modal-kicker">Order 01</p>
+          <h3 id="modal-title">Benchmark Complete</h3>
+        </div>
+        <button class="btn-small" onclick="closeModal()">Close</button>
+      </div>
+      <div class="modal-kpis" id="modal-kpis"></div>
+      <div class="modal-checks" id="modal-checks"></div>
+      <div class="modal-foot">
+        <button class="btn-small" onclick="resetRig(); closeModal();">Play Again</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-small" onclick="closeModal()">Keep Tuning</button>
+          <button id="btn-next-contract" class="btn-primary" onclick="nextContract()" style="display:none;">Next Contract</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LIGHTING_PRESETS = [
+      { id: 'off', label: 'No Lighting', hex: '#475569' },
+      { id: 'amber', label: 'Warm Amber', hex: '#F59E0B' },
+      { id: 'ice', label: 'Daylight White', hex: '#E2E8F0' },
+      { id: 'emerald', label: 'Sage Emerald', hex: '#10B981' },
+      { id: 'cobalt', label: 'Studio Blue', hex: '#38BDF8' }
+    ];
+
+    const SLOTS = [
+      { id: 'case', label: 'PC Case', short: 'Case', group: 'pc', req: true },
+      { id: 'motherboard', label: 'Motherboard', short: 'Board', group: 'pc', req: true },
+      { id: 'cpu', label: 'Processor (CPU)', short: 'CPU', group: 'pc', req: true },
+      { id: 'cooler', label: 'CPU Cooler', short: 'Cooler', group: 'pc', req: true },
+      { id: 'ram', label: 'Memory (RAM)', short: 'RAM', group: 'pc', req: true },
+      { id: 'gpu', label: 'Graphics Card', short: 'GPU', group: 'pc', req: false },
+      { id: 'storage', label: 'NVMe Storage', short: 'SSD', group: 'pc', req: true },
+      { id: 'psu', label: 'Power Supply', short: 'PSU', group: 'pc', req: true },
+      { id: 'desk', label: 'Desk Surface', short: 'Desk', group: 'desk', req: false },
+      { id: 'monitor', label: 'Display Monitor', short: 'Monitor', group: 'desk', req: true },
+      { id: 'keyboard', label: 'Keyboard', short: 'Keyb', group: 'desk', req: false },
+      { id: 'mouse', label: 'Mouse & Mat', short: 'Mouse', group: 'desk', req: false },
+      { id: 'audio', label: 'Audio & Desk Gear', short: 'Gear', group: 'desk', req: false }
+    ];
+
+    const PARTS = [
+      { id: 'case-mesh-black', slot: 'case', name: 'AirFlow 400D Mesh', brand: 'NorthForge', price: 85, summary: 'Perforated steel front · Tempered glass side', color: '#1E232D', accent: '#334155', airflow: 84, noise: 26, aes: 76, variant: 'mesh' },
+      { id: 'case-alu-silver', slot: 'case', name: 'Atelier M1 Brushed', brand: 'NordicChassis', price: 135, summary: 'Anodized silver aluminum · Acoustic dampening', color: '#94A3B8', accent: '#CBD5E1', airflow: 74, noise: 18, aes: 92, variant: 'aluminum' },
+      { id: 'case-wood-slat', slot: 'case', name: 'Timberline Terra ATX', brand: 'SylvaCraft', price: 155, summary: 'Walnut front slats · High static-pressure intake', color: '#252830', accent: '#925D34', airflow: 88, noise: 21, aes: 96, variant: 'wood' },
+      { id: 'case-panoramic', slot: 'case', name: 'Vista Dual-Chamber', brand: 'AetherLab', price: 180, summary: 'Cornerless glass showcase · Triple intake array', color: '#171A21', accent: '#475569', airflow: 94, noise: 25, aes: 95, rgb: true, variant: 'panoramic' },
+
+      { id: 'mb-b760m', slot: 'motherboard', name: 'B760M Essentials', brand: 'Vanguard', price: 120, summary: 'LGA1700 · DDR4 · Micro-ATX · Dual M.2', color: '#242A35', accent: '#64748B', socket: 'LGA1700', ramType: 'DDR4', aes: 68 },
+      { id: 'mb-z790-pro', slot: 'motherboard', name: 'Z790 Creator Pro', brand: 'ApexBoard', price: 245, summary: 'LGA1700 · DDR5 · 18-Phase VRM · Wi-Fi 7', color: '#1C2029', accent: '#94A3B8', socket: 'LGA1700', ramType: 'DDR5', aes: 88 },
+      { id: 'mb-b650-studio', slot: 'motherboard', name: 'B650 Studio Plus', brand: 'Vanguard', price: 175, summary: 'AM5 · DDR5 · PCIe 5.0 M.2 · Matte PCB', color: '#202631', accent: '#D97706', socket: 'AM5', ramType: 'DDR5', aes: 84 },
+      { id: 'mb-x670e-ace', slot: 'motherboard', name: 'X670E Taichi Monolith', brand: 'ApexBoard', price: 340, summary: 'AM5 · DDR5 · Heavy armor heatsink · 10G LAN', color: '#161922', accent: '#F59E0B', socket: 'AM5', ramType: 'DDR5', aes: 96 },
+
+      { id: 'cpu-i5-13400', slot: 'cpu', name: 'Core i5-13400', brand: 'Intel', price: 195, summary: 'LGA1700 · 10 Cores · 65W TDP · Integrated GPU', color: '#2563EB', socket: 'LGA1700', tdp: 65, game: 60, create: 56, igpu: true },
+      { id: 'cpu-r5-7600', slot: 'cpu', name: 'Ryzen 5 7600', brand: 'AMD', price: 215, summary: 'AM5 · 6 Cores · 65W TDP · Integrated RDNA2', color: '#EA580C', socket: 'AM5', tdp: 65, game: 72, create: 64, igpu: true },
+      { id: 'cpu-i7-14700k', slot: 'cpu', name: 'Core i7-14700K', brand: 'Intel', price: 380, summary: 'LGA1700 · 20 Cores · 180W TDP · High Multi-Core', color: '#1D4ED8', socket: 'LGA1700', tdp: 180, game: 88, create: 92, igpu: true },
+      { id: 'cpu-r7-7800x3d', slot: 'cpu', name: 'Ryzen 7 7800X3D', brand: 'AMD', price: 390, summary: 'AM5 · 8 Cores · 120W TDP · 3D V-Cache Gaming', color: '#C2410C', socket: 'AM5', tdp: 120, game: 98, create: 78, igpu: true },
+      { id: 'cpu-r9-7950x', slot: 'cpu', name: 'Ryzen 9 7950X', brand: 'AMD', price: 530, summary: 'AM5 · 16 Cores · 170W TDP · Workstation Flagship', color: '#9A3412', socket: 'AM5', tdp: 170, game: 92, create: 100, igpu: true },
+
+      { id: 'cool-stock', slot: 'cooler', name: 'Compact Radial Air', brand: 'ThermalBase', price: 30, summary: 'Up to 90W TDP · 92mm fan · 31 dBA', color: '#475569', coolCap: 90, noise: 31, aes: 52, variant: 'lowprofile' },
+      { id: 'cool-tower-dual', slot: 'cooler', name: 'SilentTower D15', brand: 'Boreal', price: 85, summary: 'Up to 185W TDP · Twin fin-stack · 21 dBA', color: '#334155', accent: '#94A3B8', coolCap: 185, noise: 21, aes: 84, variant: 'tower' },
+      { id: 'cool-aio-240', slot: 'cooler', name: 'HydroPulse 240mm AIO', brand: 'CryoLoop', price: 125, summary: 'Up to 220W TDP · Braided tubes · 25 dBA', color: '#1E293B', accent: '#38BDF8', coolCap: 220, noise: 25, aes: 90, rgb: true, variant: 'aio240' },
+      { id: 'cool-aio-360', slot: 'cooler', name: 'Kraken Elite 360mm', brand: 'CryoLoop', price: 210, summary: 'Up to 300W TDP · LCD pump cap · 22 dBA', color: '#0F172A', accent: '#F59E0B', coolCap: 300, noise: 22, aes: 98, rgb: true, variant: 'aio360' },
+
+      { id: 'ram-16-ddr4', slot: 'ram', name: '16GB Vengeance DDR4', brand: 'CoreMem', price: 45, summary: 'DDR4-3200 · 2x8GB Dual Channel', color: '#334155', ramType: 'DDR4', gb: 16, game: 68, create: 54, aes: 70 },
+      { id: 'ram-32-ddr5', slot: 'ram', name: '32GB Flare X5 DDR5', brand: 'CoreMem', price: 110, summary: 'DDR5-6000 CL30 · 2x16GB · Low-profile', color: '#1E293B', accent: '#F59E0B', ramType: 'DDR5', gb: 32, game: 92, create: 84, aes: 88 },
+      { id: 'ram-64-ddr5', slot: 'ram', name: '64GB Dominator Titanium', brand: 'CoreMem', price: 225, summary: 'DDR5-6400 · 2x32GB · Forged aluminum', color: '#0F172A', accent: '#E2E8F0', ramType: 'DDR5', gb: 64, game: 96, create: 100, aes: 96, rgb: true },
+
+      { id: 'gpu-rx7600', slot: 'gpu', name: 'Radeon RX 7600 8GB', brand: 'Sapphire', price: 265, summary: '165W TDP · Dual-fan · 1080p High Gaming', color: '#27272A', accent: '#EF4444', tdp: 165, fans: 2, noise: 29, game: 58, create: 46, aes: 74 },
+      { id: 'gpu-4070s', slot: 'gpu', name: 'GeForce RTX 4070 Super', brand: 'Founders Lab', price: 590, summary: '220W TDP · 12GB GDDR6X · 1440p 165Hz', color: '#262930', accent: '#94A3B8', tdp: 220, fans: 2, noise: 24, game: 83, create: 82, aes: 92 },
+      { id: 'gpu-4080s', slot: 'gpu', name: 'GeForce RTX 4080 Super', brand: 'ProArt', price: 995, summary: '320W TDP · 16GB GDDR6X · Triple-fan 4K', color: '#181B22', accent: '#D97706', tdp: 320, fans: 3, noise: 26, game: 95, create: 94, aes: 96 },
+      { id: 'gpu-4090', slot: 'gpu', name: 'GeForce RTX 4090 Studio', brand: 'Founders Lab', price: 1650, summary: '450W TDP · 24GB GDDR6X · Flagship', color: '#14171E', accent: '#E2E8F0', tdp: 450, fans: 3, noise: 28, game: 100, create: 100, aes: 98, rgb: true },
+
+      { id: 'ssd-1tb', slot: 'storage', name: '1TB Gen4 NVMe M.2', brand: 'Kioxia', price: 65, summary: '5,000 MB/s read · Copper heatsink', color: '#1E293B', gb: 1000, create: 65, aes: 72 },
+      { id: 'ssd-2tb', slot: 'storage', name: '2TB 990 Pro NVMe', brand: 'Samsung', price: 145, summary: '7,450 MB/s read · PCIe 4.0', color: '#0F172A', accent: '#F59E0B', gb: 2000, create: 88, aes: 85 },
+      { id: 'ssd-4tb', slot: 'storage', name: '4TB FireCuda Creator', brand: 'Seagate', price: 290, summary: '7,300 MB/s read · 4K RAW scratch disk', color: '#18181B', accent: '#10B981', gb: 4000, create: 100, aes: 90 },
+
+      { id: 'psu-550', slot: 'psu', name: '550W 80+ Bronze', brand: 'Seasonic', price: 60, summary: '550W capacity · Semi-modular', color: '#27272A', watts: 550, noise: 26, aes: 65 },
+      { id: 'psu-750', slot: 'psu', name: '750W 80+ Gold Quiet', brand: 'be quiet!', price: 110, summary: '750W capacity · Zero-RPM fan mode', color: '#1E2028', accent: '#F59E0B', watts: 750, noise: 16, aes: 86 },
+      { id: 'psu-1000', slot: 'psu', name: '1000W 80+ Platinum', brand: 'Seasonic', price: 195, summary: '1000W capacity · Native 12VHPWR', color: '#14161D', accent: '#CBD5E1', watts: 1000, noise: 18, aes: 94 },
+
+      { id: 'desk-charcoal', slot: 'desk', name: 'Matte Slate Studio Desk', brand: 'Workform', price: 140, summary: '160cm Matte Charcoal · Cable tray', color: '#252A34', accent: '#1A1E26', aes: 78, variant: 'charcoal' },
+      { id: 'desk-walnut', slot: 'desk', name: 'Nordic Solid Walnut', brand: 'SylvaCraft', price: 280, summary: '180cm Oiled Walnut · Brass grommets', color: '#5C3A21', accent: '#3E2514', aes: 98, variant: 'walnut' },
+      { id: 'desk-oak', slot: 'desk', name: 'Nordic White Oak', brand: 'Workform', price: 230, summary: '160cm Natural Oak · Sit/Stand frame', color: '#A9845B', accent: '#7C5D3B', aes: 92, variant: 'oak' },
+
+      { id: 'mon-24-75', slot: 'monitor', name: '24" Essential IPS', brand: 'ViewCraft', price: 120, summary: '1080p · 75Hz · Slim matte bezel', color: '#1E293B', hz: 75, res: '1080p', game: 54, create: 60, aes: 72, variant: 'standard' },
+      { id: 'mon-27-165', slot: 'monitor', name: '27" Nitro Fast-IPS 165Hz', brand: 'ViewCraft', price: 260, summary: '1440p · 165Hz · 1ms GtG', color: '#171C26', hz: 165, res: '1440p', game: 90, create: 80, aes: 88, variant: 'gaming' },
+      { id: 'mon-32-4k', slot: 'monitor', name: '32" ProArt 4K Reference', brand: 'StudioView', price: 490, summary: '4K UHD · 60Hz · 99% DCI-P3', color: '#1C2029', hz: 60, res: '4K', game: 68, create: 100, aes: 94, variant: 'creator' },
+      { id: 'mon-34-oled', slot: 'monitor', name: '34" Ultrawide QD-OLED', brand: 'StudioView', price: 890, summary: '3440x1440 · 240Hz · 0.03ms', color: '#12151C', hz: 240, res: 'UWQHD', game: 100, create: 94, aes: 100, variant: 'ultrawide' },
+
+      { id: 'kb-compact', slot: 'keyboard', name: 'Keychron K6 65% Tactile', brand: 'KeyLab', price: 75, summary: 'Wireless 65% · PBT keycaps', color: '#334155', accent: '#F59E0B', noise: 22, game: 78, create: 78, aes: 84, variant: 'compact' },
+      { id: 'kb-tkl-esports', slot: 'keyboard', name: 'Apex Rapid TKL Hall-Effect', brand: 'SteelCraft', price: 145, summary: 'Rapid Trigger magnetic switches', color: '#1E232D', accent: '#38BDF8', noise: 24, game: 98, create: 82, aes: 90, rgb: true, variant: 'tkl' },
+      { id: 'kb-silent-creator', slot: 'keyboard', name: 'MX Tactile Low-Profile', brand: 'Workform', price: 115, summary: 'Full-size numpad · Whisper-quiet', color: '#2B313C', accent: '#CBD5E1', noise: 12, game: 68, create: 95, aes: 88, variant: 'full' },
+      { id: 'kb-custom-brass', slot: 'keyboard', name: 'Mode Sonnet 75% Gasket', brand: 'ArtisanKeys', price: 260, summary: 'CNC Espresso aluminum · Brass weight', color: '#27211D', accent: '#D97706', noise: 18, game: 94, create: 96, aes: 100, variant: 'custom' },
+
+      { id: 'mouse-felt', slot: 'mouse', name: 'MX Master + Wool Felt Mat', brand: 'Workform', price: 95, summary: 'Ergonomic wheel · Charcoal merino mat', color: '#3F444E', accent: '#292D36', game: 68, create: 96, aes: 94, variant: 'felt' },
+      { id: 'mouse-esports', slot: 'mouse', name: 'Superlight 2 + XL Control Mat', brand: 'PulseGear', price: 155, summary: '54g wireless 8KHz · Dark weave mat', color: '#1A1D24', accent: '#1E2430', game: 100, create: 82, aes: 90, variant: 'esports' },
+      { id: 'mouse-basic', slot: 'mouse', name: 'G305 Wireless + Compact Pad', brand: 'PulseGear', price: 45, summary: 'Reliable optical sensor · Slate pad', color: '#2E3440', accent: '#1E222A', game: 76, create: 74, aes: 76, variant: 'compact' },
+
+      { id: 'gear-plant-lamp', slot: 'audio', name: 'Monitor Lightbar + Desk Plant', brand: 'LumenStudio', price: 65, summary: 'Warm task lamp + Potted Monstera', color: '#10B981', noise: 0, aes: 94, variant: 'plantlamp' },
+      { id: 'gear-headset-dac', slot: 'audio', name: 'HD600 Open-Back + DAC Stand', brand: 'SennLab', price: 220, summary: 'Reference studio headphones + Amp', color: '#334155', noise: 0, create: 92, game: 88, aes: 92, variant: 'headphones' },
+      { id: 'gear-studio-monitors', slot: 'audio', name: 'A2+ Desktop Studio Speakers', brand: 'AudioEngine', price: 270, summary: 'Dual bookshelf speakers + Stands', color: '#181A20', noise: 0, create: 96, game: 86, aes: 98, variant: 'speakers' }
+    ];
+
+    const CONTRACTS = [
+      { id: 'c1', num: '01', client: 'Maya Lin', title: 'Dorm Study & Indie Gaming Rig', brief: 'Affordable, quiet PC and clean desk for CS coursework and evening indie games.', budget: 1050, minFps: 75, minCreate: 50, maxNoise: 30, minAes: 70, minStorage: 1000, preset: 'amber' },
+      { id: 'c2', num: '02', client: 'Devon Brooks', title: 'Competitive 1440p Esports Desk', brief: 'Tournament-ready FPS station: 165+ FPS, 144Hz+ monitor, zero throttling.', budget: 1950, minFps: 165, minCreate: 65, maxNoise: 30, minAes: 80, minHz: 144, minStorage: 1000, preset: 'cobalt' },
+      { id: 'c3', num: '03', client: 'Soren Lindqvist', title: 'Whisper-Quiet Architectural Studio', brief: 'Zero RGB lighting, natural wood/metal finishes, under 23 dBA acoustic floor.', budget: 2350, minFps: 110, minCreate: 84, maxNoise: 23, minAes: 90, noRgb: true, minStorage: 2000, preset: 'off' },
+      { id: 'c4', num: '04', client: 'Elena Vasquez', title: '4K Video & Color Grading Suite', brief: 'Multi-cam 4K timelines: high Creator score, 2TB+ NVMe scratch disk, studio audio.', budget: 3300, minFps: 140, minCreate: 92, maxNoise: 27, minAes: 88, minStorage: 2000, preset: 'ice' },
+      { id: 'c5', num: '05', client: 'Marcus Vance', title: 'Flagship Dream Battlestation', brief: 'No compromises: 220+ FPS, 240Hz OLED ultrawide, 360mm liquid cooling, platinum PSU.', budget: 5200, minFps: 220, minCreate: 94, maxNoise: 27, minAes: 94, minHz: 240, minStorage: 2000, preset: 'amber' }
+    ];
+
+    const state = {
+      mode: 'contract',
+      contractIdx: 0,
+      completed: new Set(),
+      setup: { desk: PARTS.find(p => p.id === 'desk-charcoal') },
+      activeSlot: 'case',
+      groupFilter: 'pc',
+      lighting: 'amber',
+      zoomTower: false,
+      powerStage: 'off',
+      liveFps: 0,
+      muted: false,
+      bootError: null,
+      timers: []
+    };
+
+    let audioCtx = null;
+    function beep(type) {
+      if (state.muted) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      if (type === 'snap') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.08);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.09);
+      } else if (type === 'click') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(580, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.035);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.045);
+      } else if (type === 'post') {
+        [523.25, 659.25, 783.99].forEach((f, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(f, now + i * 0.09);
+          g.gain.setValueAtTime(0.08, now + i * 0.09);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.22);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.24);
+        });
+      } else if (type === 'err') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(195, now);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.2);
+      }
+    }
+
+    function checkPartCompat(part) {
+      const s = state.setup;
+      if (part.slot === 'cpu' && s.motherboard && part.socket !== s.motherboard.socket) {
+        return `Requires ${part.socket} board (installed: ${s.motherboard.socket})`;
+      }
+      if (part.slot === 'motherboard') {
+        if (s.cpu && part.socket !== s.cpu.socket) return `Board is ${part.socket} (CPU is ${s.cpu.socket})`;
+        if (s.ram && part.ramType !== s.ram.ramType) return `Board uses ${part.ramType} (RAM is ${s.ram.ramType})`;
+      }
+      if (part.slot === 'ram' && s.motherboard && part.ramType !== s.motherboard.ramType) {
+        return `Requires ${part.ramType} board (installed: ${s.motherboard.ramType})`;
+      }
+      return null;
+    }
+
+    function analyze() {
+      const s = state.setup;
+      const parts = Object.values(s).filter(Boolean);
+      const totalPrice = parts.reduce((sum, p) => sum + p.price, 0);
+      const missing = SLOTS.filter(sl => sl.req && !s[sl.id]).map(sl => sl.short);
+      const issues = [];
+
+      if (s.cpu && s.motherboard && s.cpu.socket !== s.motherboard.socket) {
+        issues.push({ sev: 'error', msg: `Socket mismatch: ${s.cpu.name} (${s.cpu.socket}) vs ${s.motherboard.name} (${s.motherboard.socket}).` });
+      }
+      if (s.ram && s.motherboard && s.ram.ramType !== s.motherboard.ramType) {
+        issues.push({ sev: 'error', msg: `Memory mismatch: ${s.ram.name} (${s.ram.ramType}) vs ${s.motherboard.name} (${s.motherboard.ramType}).` });
+      }
+
+      const cpuTdp = s.cpu?.tdp || 0;
+      const gpuTdp = s.gpu?.tdp || 0;
+      const estWatts = cpuTdp + gpuTdp + (s.motherboard ? 65 : 0);
+      const psuWatts = s.psu?.watts || 0;
+      if (s.psu && estWatts > psuWatts) {
+        issues.push({ sev: 'error', msg: `Insufficient PSU: draws ${estWatts}W, exceeding ${psuWatts}W PSU.` });
+      }
+
+      const coolCap = s.cooler?.coolCap || 0;
+      const airflow = s.case?.airflow || 60;
+      const airBonus = (airflow - 75) * 0.25;
+      const throttle = Boolean(s.cpu && s.cooler && cpuTdp > coolCap + 15);
+      if (throttle) {
+        issues.push({ sev: 'warning', msg: `Thermal throttle risk: ${s.cpu.name} (${cpuTdp}W) exceeds ${s.cooler.name} (${coolCap}W).` });
+      }
+
+      const cpuTemp = s.cpu ? Math.round(Math.min(98, Math.max(38, 46 + (cpuTdp - coolCap * 0.45) * 0.34 - airBonus))) : 28;
+      const gpuTemp = s.gpu ? Math.round(Math.min(92, Math.max(40, 52 + (gpuTdp / 25) - airBonus * 0.8))) : 28;
+      const noiseDb = Math.round(Math.max(18, Math.min(44, Math.max(s.case?.noise || 20, s.cooler?.noise || 20, s.gpu?.noise || 16, s.psu?.noise || 16) + (throttle ? 6 : 0))));
+
+      const tf = throttle ? 0.84 : 1;
+      const rawGame = (s.gpu?.game || (s.cpu?.igpu ? 22 : 0)) * 0.56 + (s.cpu?.game || 0) * 0.28 + (s.ram?.game || 50) * 0.08 + (s.monitor?.game || 60) * 0.08;
+      const gamingFps = (s.cpu && s.motherboard && s.ram) ? Math.max(0, Math.round((rawGame * 2.45 - 12) * tf)) : 0;
+
+      const rawCreate = (s.cpu?.create || 0) * 0.34 + (s.gpu?.create || 20) * 0.28 + (s.ram?.create || 30) * 0.16 + (s.storage?.create || 40) * 0.10 + (s.monitor?.create || 50) * 0.12;
+      const creatorScore = (s.cpu && s.motherboard && s.ram) ? Math.min(100, Math.round(rawCreate * tf)) : 0;
+
+      const aes = Math.min(100, Math.round(((s.desk?.aes || 55) + (s.case?.aes || 55) + (s.monitor?.aes || 55) + (s.keyboard?.aes || 55) + (s.mouse?.aes || 55) + (s.audio?.aes || 55)) / 6 + (state.lighting === 'off' ? 2 : 4)));
+
+      const hasErrors = issues.some(i => i.sev === 'error');
+      return { totalPrice, estWatts, psuWatts, cpuTemp, gpuTemp, noiseDb, gamingFps, creatorScore, aes, throttle, canBoot: missing.length === 0 && !hasErrors, missing, issues };
+    }
+
+    function evaluate(c, m) {
+      const s = state.setup;
+      const list = [
+        { label: 'System POST & Compatibility', pass: m.canBoot, actual: m.canBoot ? 'Boots OK' : 'Blocked', target: 'Zero errors' },
+        { label: 'Total Budget', pass: m.totalPrice <= c.budget, actual: `$${m.totalPrice}`, target: `<= $${c.budget}` },
+        { label: 'Gaming Benchmark', pass: m.gamingFps >= c.minFps, actual: `${m.gamingFps} FPS`, target: `>= ${c.minFps} FPS` },
+        { label: 'Creator Score', pass: m.creatorScore >= c.minCreate, actual: `${m.creatorScore}/100`, target: `>= ${c.minCreate}/100` },
+        { label: 'Noise Ceiling', pass: m.noiseDb <= c.maxNoise, actual: `${m.noiseDb} dBA`, target: `<= ${c.maxNoise} dBA` },
+        { label: 'Desk & Build Craft', pass: m.aes >= c.minAes, actual: `${m.aes}/100`, target: `>= ${c.minAes}/100` }
+      ];
+      if (c.minHz) list.push({ label: 'Monitor Refresh Rate', pass: (s.monitor?.hz || 0) >= c.minHz, actual: `${s.monitor?.hz || 0} Hz`, target: `>= ${c.minHz} Hz` });
+      if (c.minStorage) list.push({ label: 'NVMe Storage', pass: (s.storage?.gb || 0) >= c.minStorage, actual: `${(s.storage?.gb || 0)/1000} TB`, target: `>= ${c.minStorage/1000} TB` });
+      if (c.noRgb) {
+        const hasRgb = Object.values(s).some(p => p?.rgb);
+        list.push({ label: 'Minimalist Non-RGB', pass: !hasRgb && (state.lighting === 'off' || state.lighting === 'ice'), actual: hasRgb ? 'RGB detected' : 'Clean', target: 'No RGB' });
+      }
+      return list;
+    }
+
+    function stopPower() {
+      state.timers.forEach(t => clearTimeout(t));
+      state.timers = [];
+      state.powerStage = 'off';
+      state.liveFps = 0;
+    }
+
+    function selectSlot(slotId) {
+      beep('click');
+      state.activeSlot = slotId;
+      const def = SLOTS.find(s => s.id === slotId);
+      if (def) state.groupFilter = def.group;
+      render();
+    }
+
+    function setGroupFilter(g) {
+      beep('click');
+      state.groupFilter = g;
+      const def = SLOTS.find(s => s.id === state.activeSlot);
+      if (def.group !== g) {
+        state.activeSlot = g === 'pc' ? 'case' : 'desk';
+      }
+      render();
+    }
+
+    function installPart(partId) {
+      const part = PARTS.find(p => p.id === partId);
+      if (!part) return;
+      beep('snap');
+      stopPower();
+      state.bootError = null;
+      const wasEmpty = !state.setup[part.slot];
+      state.setup[part.slot] = part;
+      if (wasEmpty) {
+        const idx = SLOTS.findIndex(s => s.id === part.slot);
+        const nextEmpty = SLOTS.slice(idx + 1).find(s => !state.setup[s.id]);
+        if (nextEmpty) {
+          state.activeSlot = nextEmpty.id;
+          state.groupFilter = nextEmpty.group;
+        }
+      }
+      render();
+    }
+
+    function removeActiveSlot() {
+      beep('click');
+      stopPower();
+      state.bootError = null;
+      delete state.setup[state.activeSlot];
+      render();
+    }
+
+    function setLighting(id) {
+      beep('click');
+      state.lighting = id;
+      render();
+    }
+
+    function setZoom(z) {
+      beep('click');
+      state.zoomTower = z;
+      render();
+    }
+
+    function setMode(m) {
+      beep('click');
+      stopPower();
+      state.bootError = null;
+      state.mode = m;
+      if (m === 'sandbox' && Object.keys(state.setup).length <= 1) loadStarterRig(true);
+      render();
+    }
+
+    function selectContract(idx) {
+      beep('click');
+      stopPower();
+      state.bootError = null;
+      state.mode = 'contract';
+      state.contractIdx = idx;
+      state.setup = { desk: PARTS.find(p => p.id === 'desk-charcoal') };
+      state.activeSlot = 'case';
+      state.groupFilter = 'pc';
+      state.lighting = CONTRACTS[idx].preset || 'amber';
+      render();
+    }
+
+    function nextContract() {
+      closeModal();
+      if (state.contractIdx < CONTRACTS.length - 1) selectContract(state.contractIdx + 1);
+    }
+
+    function resetRig() {
+      beep('click');
+      stopPower();
+      state.bootError = null;
+      state.setup = { desk: PARTS.find(p => p.id === 'desk-charcoal') };
+      state.activeSlot = 'case';
+      state.groupFilter = 'pc';
+      render();
+    }
+
+    function loadStarterRig(silent) {
+      if (!silent) beep('snap');
+      stopPower();
+      state.bootError = null;
+      const ids = ['case-mesh-black','mb-b760m','cpu-i5-13400','cool-stock','ram-16-ddr4','gpu-rx7600','ssd-1tb','psu-550','desk-charcoal','mon-24-75','kb-compact','mouse-basic','gear-plant-lamp'];
+      state.setup = {};
+      ids.forEach(id => {
+        const p = PARTS.find(x => x.id === id);
+        if (p) state.setup[p.slot] = p;
+      });
+      render();
+    }
+
+    function toggleSound() {
+      state.muted = !state.muted;
+      if (!state.muted) beep('click');
+      render();
+    }
+
+    function handlePowerTest() {
+      if (state.powerStage !== 'off') {
+        beep('click');
+        stopPower();
+        render();
+        return;
+      }
+      const m = analyze();
+      if (!m.canBoot) {
+        beep('err');
+        const err = m.issues.find(i => i.sev === 'error')?.msg;
+        state.bootError = err || `Missing required parts: ${m.missing.join(', ')}`;
+        render();
+        return;
+      }
+      state.bootError = null;
+      beep('post');
+      state.powerStage = 'post';
+      state.liveFps = 0;
+      render();
+
+      state.timers.push(setTimeout(() => {
+        state.powerStage = 'benchmark';
+        state.liveFps = Math.max(12, Math.round(m.gamingFps * 0.72));
+        render();
+      }, 900));
+
+      state.timers.push(setTimeout(() => {
+        state.liveFps = Math.max(18, Math.round(m.gamingFps * 0.92));
+        render();
+      }, 1500));
+
+      state.timers.push(setTimeout(() => {
+        state.powerStage = 'ready';
+        state.liveFps = m.gamingFps;
+        const c = CONTRACTS[state.contractIdx];
+        const passed = state.mode === 'sandbox' || evaluate(c, m).every(ch => ch.pass);
+        if (passed && state.mode === 'contract') state.completed.add(c.id);
+        if (passed) beep('post');
+        render();
+        openModal();
+      }, 2150));
+    }
+
+    function openModal() {
+      const m = analyze();
+      const c = CONTRACTS[state.contractIdx];
+      const checks = evaluate(c, m);
+      const passed = checks.every(x => x.pass);
+
+      document.getElementById('modal-kicker').textContent = state.mode === 'contract' ? `Order ${c.num} · ${c.client}` : 'Sandbox Benchmark';
+      document.getElementById('modal-title').textContent = state.mode === 'contract' ? (passed ? 'Contract Passed — Client Approved' : 'Build Needs Adjustment') : 'Rig Stress Test Complete';
+
+      document.getElementById('modal-kpis').innerHTML = `
+        <div><div class="metric-label">Gaming</div><div class="metric-val mono text-green">${m.gamingFps} FPS</div></div>
+        <div><div class="metric-label">Creator</div><div class="metric-val mono">${m.creatorScore}/100</div></div>
+        <div><div class="metric-label">Thermals</div><div class="metric-val mono ${m.throttle ? 'text-amber' : ''}">${m.cpuTemp}°C</div></div>
+        <div><div class="metric-label">Noise</div><div class="metric-val mono">${m.noiseDb} dBA</div></div>
+      `;
+
+      document.getElementById('modal-checks').innerHTML = state.mode === 'contract'
+        ? checks.map(ch => `
+            <div class="check-row">
+              <span style="color:${ch.pass ? '#34D399' : '#FB7185'}">${ch.pass ? '✓' : '✕'} <span style="color:#E2E8F0;margin-left:6px;">${ch.label}</span></span>
+              <span class="mono" style="font-size:12px;"><span style="color:${ch.pass ? '#34D399' : '#FB7185'}">${ch.actual}</span> <span style="color:#64748B;">/ ${ch.target}</span></span>
+            </div>
+          `).join('')
+        : `
+            <div class="check-row"><span style="color:#94A3B8">Total Build Cost</span><span class="mono">$${m.totalPrice}</span></div>
+            <div class="check-row"><span style="color:#94A3B8">Peak Power Draw</span><span class="mono">${m.estWatts}W / ${m.psuWatts}W</span></div>
+            <div class="check-row"><span style="color:#94A3B8">Setup Craft & Aesthetics</span><span class="mono">${m.aes}/100</span></div>
+          `;
+
+      const nextBtn = document.getElementById('btn-next-contract');
+      nextBtn.style.display = (state.mode === 'contract' && passed && state.contractIdx < CONTRACTS.length - 1) ? 'inline-block' : 'none';
+      document.getElementById('modal-backdrop').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+    }
+
+    function renderSVG(m) {
+      const svg = document.getElementById('workbench-svg');
+      svg.setAttribute('viewBox', state.zoomTower ? '555 95 400 390' : '0 0 1000 560');
+      const s = state.setup;
+      const powered = state.powerStage !== 'off' && m.canBoot;
+      const accentHex = LIGHTING_PRESETS.find(l => l.id === state.lighting)?.hex || '#F59E0B';
+      const glow = powered && state.lighting !== 'off';
+
+      const deskColor = s.desk?.color || '#1E232D';
+      const deskEdge = s.desk?.accent || '#151921';
+      const caseColor = s.case?.color || '#1E232D';
+      const caseAccent = s.case?.accent || '#334155';
+
+      const monVar = s.monitor?.variant || 'empty';
+      const monW = monVar === 'ultrawide' ? 320 : monVar === 'creator' ? 280 : 244;
+      const monH = monVar === 'ultrawide' ? 148 : monVar === 'creator' ? 162 : 146;
+      const monX = 345 - monW / 2;
+      const monY = 346 - monH;
+
+      const slats = Array.from({ length: 14 }, (_, i) => `<rect x="${85 + i * 28}" y="72" width="14" height="338" rx="2" fill="#1E232E"/>`).join('');
+
+      let audioHtml = '';
+      if (s.audio?.variant === 'plantlamp') {
+        audioHtml = `
+          <path d="M105 368 L145 368 L140 404 L110 404 Z" fill="#334155"/>
+          <rect x="103" y="364" width="44" height="6" rx="2" fill="#475569"/>
+          <path d="M125 364 Q110 330 96 322 Q115 322 125 348 Z" fill="#10B981"/>
+          <path d="M125 364 Q142 325 156 320 Q138 334 128 354 Z" fill="#059669"/>
+          <polygon points="240,180 450,180 510,404 180,404" fill="rgba(253,230,138,${powered ? '0.12' : '0.03'})"/>
+        `;
+      } else if (s.audio?.variant === 'headphones') {
+        audioHtml = `
+          <rect x="92" y="380" width="76" height="24" rx="4" fill="#1E293B" stroke="#475569"/>
+          <circle cx="152" cy="392" r="5" fill="#94A3B8"/>
+          <rect x="126" y="294" width="8" height="86" rx="2" fill="#475569"/>
+          <path d="M104 298 Q130 272 156 298" fill="none" stroke="#334155" stroke-width="7" stroke-linecap="round"/>
+          <rect x="97" y="298" width="14" height="28" rx="6" fill="#0F172A" stroke="#475569"/>
+          <rect x="149" y="298" width="14" height="28" rx="6" fill="#0F172A" stroke="#475569"/>
+        `;
+      } else if (s.audio?.variant === 'speakers') {
+        audioHtml = `
+          <rect x="92" y="308" width="54" height="86" rx="6" fill="#181A20" stroke="#334155"/>
+          <circle cx="119" cy="332" r="9" fill="#0F172A" stroke="#475569" stroke-width="1.5"/>
+          <circle cx="119" cy="366" r="16" fill="#0F172A" stroke="#F59E0B" stroke-width="1.5"/>
+          <rect x="515" y="308" width="54" height="86" rx="6" fill="#181A20" stroke="#334155"/>
+          <circle cx="542" cy="332" r="9" fill="#0F172A" stroke="#475569" stroke-width="1.5"/>
+          <circle cx="542" cy="366" r="16" fill="#0F172A" stroke="#F59E0B" stroke-width="1.5"/>
+        `;
+      } else {
+        audioHtml = `<text x="132" y="330" text-anchor="middle" fill="#64748B" font-size="11">+ Desk Gear</text>`;
+      }
+
+      let screenContent = '';
+      if (!s.monitor) {
+        screenContent = `<text x="345" y="${monY + monH/2}" text-anchor="middle" fill="#64748B" font-size="12">Click to mount Monitor</text>`;
+      } else if (!powered) {
+        screenContent = `
+          <text x="345" y="${monY + monH/2 - 4}" text-anchor="middle" fill="#475569" font-size="11" font-family="monospace">STANDBY · ${s.monitor.res} ${s.monitor.hz}Hz</text>
+          <text x="345" y="${monY + monH/2 + 14}" text-anchor="middle" fill="#334155" font-size="10">Press Power On & Test to boot</text>
+        `;
+      } else if (state.powerStage === 'post') {
+        screenContent = `
+          <text x="${monX+18}" y="${monY+28}" fill="#F59E0B" font-size="9.5" font-weight="bold" font-family="monospace">RIGFORGE UEFI BIOS // POST OK</text>
+          <text x="${monX+18}" y="${monY+46}" fill="#94A3B8" font-size="9.5" font-family="monospace">CPU: ${s.cpu?.name}</text>
+          <text x="${monX+18}" y="${monY+60}" fill="#94A3B8" font-size="9.5" font-family="monospace">MEM: ${s.ram?.name}</text>
+          <text x="${monX+18}" y="${monY+76}" fill="#10B981" font-size="9.5" font-family="monospace">Booting benchmark suite...</text>
+        `;
+      } else {
+        const bars = [0.65, 0.72, 0.88, 0.82, 0.94, 0.90, 0.98, 0.92, 0.96, 1].map((v, i) => {
+          const bh = Math.round(v * 34);
+          return `<rect x="${monX+18+i*14}" y="${monY+monH-22-bh}" width="9" height="${bh}" rx="1.5" fill="${i>=8 ? '#F59E0B' : '#38BDF8'}"/>`;
+        }).join('');
+        screenContent = `
+          <rect x="${monX+7}" y="${monY+7}" width="${monW-14}" height="20" rx="3" fill="#131B2E"/>
+          <text x="${monX+16}" y="${monY+20}" fill="#CBD5E1" font-size="9" font-family="monospace">BENCHMARK · ${s.monitor.res} @ ${s.monitor.hz}Hz</text>
+          <text x="${monX+18}" y="${monY+56}" fill="#10B981" font-size="24" font-weight="bold" font-family="monospace">${state.liveFps} FPS</text>
+          <text x="${monX+18}" y="${monY+72}" fill="#94A3B8" font-size="9.5" font-family="monospace">Creator ${m.creatorScore}/100 · ${m.noiseDb} dBA</text>
+          ${bars}
+        `;
+      }
+
+      const fansHtml = s.case ? [165, 225, 285].map(cy => `
+        <circle cx="840" cy="${cy}" r="22" fill="#181C24" stroke="#2D3545"/>
+        <g class="${powered ? 'fan-spin' : ''}">
+          <line x1="840" y1="${cy-18}" x2="840" y2="${cy+18}" stroke="${glow && s.case.rgb ? accentHex : '#475569'}" stroke-width="3"/>
+          <line x1="822" y1="${cy}" x2="858" y2="${cy}" stroke="${glow && s.case.rgb ? accentHex : '#475569'}" stroke-width="3"/>
+        </g>
+        <circle cx="840" cy="${cy}" r="5" fill="#2A3140"/>
+      `).join('') : '';
+
+      let coolerHtml = `<rect x="664" y="174" width="60" height="60" rx="6" fill="transparent" stroke="${state.activeSlot==='cooler' ? '#F59E0B' : 'rgba(148,163,184,0.35)'}" stroke-dasharray="4 3"/>`;
+      if (s.cooler) {
+        if (s.cooler.variant === 'tower') {
+          coolerHtml = `
+            <rect x="666" y="176" width="56" height="56" rx="4" fill="#2C3444" stroke="${state.activeSlot==='cooler' ? '#F59E0B' : '#64748B'}"/>
+            <circle cx="694" cy="204" r="20" fill="#181D27"/>
+            <g class="${powered ? 'fan-spin' : ''}">
+              <line x1="694" y1="186" x2="694" y2="222" stroke="#94A3B8" stroke-width="3"/>
+              <line x1="676" y1="204" x2="712" y2="204" stroke="#94A3B8" stroke-width="3"/>
+            </g>
+            <circle cx="694" cy="204" r="6" fill="#475569"/>
+          `;
+        } else if (s.cooler.variant === 'lowprofile') {
+          coolerHtml = `
+            <circle cx="694" cy="204" r="24" fill="#27303F" stroke="${state.activeSlot==='cooler' ? '#F59E0B' : '#64748B'}"/>
+            <g class="${powered ? 'fan-spin' : ''}">
+              <line x1="694" y1="183" x2="694" y2="225" stroke="#64748B" stroke-width="3"/>
+              <line x1="673" y1="204" x2="715" y2="204" stroke="#64748B" stroke-width="3"/>
+            </g>
+            <circle cx="694" cy="204" r="7" fill="#334155"/>
+          `;
+        } else {
+          coolerHtml = `
+            <rect x="${s.cooler.variant==='aio360'?632:656}" y="134" width="${s.cooler.variant==='aio360'?168:124}" height="14" rx="3" fill="#1E2532" stroke="#475569"/>
+            <path d="M708 192 C730 170, 750 165, 765 148" fill="none" stroke="#1F2937" stroke-width="5"/>
+            <circle cx="694" cy="204" r="22" fill="#0F172A" stroke="${state.activeSlot==='cooler' ? '#F59E0B' : glow ? accentHex : '#475569'}" stroke-width="2.5"/>
+            ${s.cooler.variant==='aio360' && powered
+              ? `<text x="694" y="208" text-anchor="middle" fill="#F8FAFC" font-size="10" font-weight="bold" font-family="monospace">${m.cpuTemp}°C</text>`
+              : `<circle cx="694" cy="204" r="8" fill="${glow ? accentHex : '#334155'}"/>`}
+          `;
+        }
+      }
+
+      svg.innerHTML = `
+        <rect x="0" y="0" width="1000" height="560" fill="#12161F"/>
+        <g opacity="0.45">${slats}</g>
+        ${glow ? `<ellipse cx="345" cy="255" rx="220" ry="120" fill="${accentHex}" opacity="0.14"/>
+                  <ellipse cx="755" cy="280" rx="165" ry="150" fill="${accentHex}" opacity="0.16"/>` : ''}
+        <g style="cursor:pointer" onclick="selectSlot('desk')">
+          <rect x="92" y="425" width="22" height="135" fill="#181C24"/>
+          <rect x="886" y="425" width="22" height="135" fill="#181C24"/>
+          <rect x="55" y="404" width="890" height="22" rx="4" fill="${deskColor}" stroke="${state.activeSlot==='desk' ? '#F59E0B' : '#2D3442'}" stroke-width="${state.activeSlot==='desk' ? 2.5 : 1}"/>
+          <rect x="55" y="420" width="890" height="7" rx="2" fill="${deskEdge}"/>
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('audio')">
+          <rect x="80" y="245" width="105" height="160" rx="8" fill="${state.activeSlot==='audio' ? 'rgba(245,158,11,0.06)' : 'transparent'}" stroke="${state.activeSlot==='audio' ? '#F59E0B' : 'transparent'}"/>
+          ${audioHtml}
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('monitor')">
+          <rect x="334" y="346" width="22" height="52" fill="#272B35"/>
+          <rect x="295" y="394" width="100" height="10" rx="3" fill="#333945"/>
+          <rect x="${monX}" y="${monY}" width="${monW}" height="${monH}" rx="8" fill="#0F131A" stroke="${state.activeSlot==='monitor' ? '#F59E0B' : s.monitor ? '#334155' : '#475569'}" stroke-width="${state.activeSlot==='monitor' ? 2.5 : 1.5}" stroke-dasharray="${s.monitor ? 'none' : '6 4'}"/>
+          <rect x="${monX+7}" y="${monY+7}" width="${monW-14}" height="${monH-18}" rx="4" fill="${powered ? '#0B1220' : '#090C11'}"/>
+          ${screenContent}
+          <circle cx="345" cy="${monY+monH-6}" r="2" fill="${powered ? '#10B981' : '#334155'}"/>
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('mouse')">
+          <rect x="200" y="400" width="290" height="10" rx="3" fill="${s.mouse?.accent || '#1B2029'}" stroke="${state.activeSlot==='mouse' ? '#F59E0B' : s.mouse ? '#334155' : 'rgba(148,163,184,0.4)'}"/>
+          ${s.mouse ? `<path d="M422 400 C422 387, 456 387, 456 400 Z" fill="${s.mouse.color}" stroke="#475569"/>` : `<text x="440" y="395" text-anchor="middle" fill="#64748B" font-size="9.5">+ Mouse</text>`}
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('keyboard')">
+          <rect x="215" y="386" width="${s.keyboard?.variant==='full' ? 175 : 148}" height="15" rx="3" fill="${s.keyboard?.color || '#1E242E'}" stroke="${state.activeSlot==='keyboard' ? '#F59E0B' : s.keyboard ? '#475569' : 'rgba(148,163,184,0.45)'}"/>
+          ${s.keyboard ? `<rect x="221" y="381" width="${s.keyboard.variant==='full' ? 163 : 136}" height="6" rx="1.5" fill="${s.keyboard.accent || '#CBD5E1'}" opacity="0.85"/>` : `<text x="289" y="397" text-anchor="middle" fill="#64748B" font-size="9.5">+ Keyboard</text>`}
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('case')">
+          <rect x="615" y="394" width="24" height="10" rx="2" fill="#0F1117"/>
+          <rect x="855" y="394" width="24" height="10" rx="2" fill="#0F1117"/>
+          <rect x="600" y="120" width="294" height="276" rx="10" fill="${caseColor}" stroke="${state.activeSlot==='case' ? '#F59E0B' : s.case ? '#3E4656' : '#475569'}" stroke-width="${state.activeSlot==='case' ? 2.5 : 2}" stroke-dasharray="${s.case ? 'none' : '6 4'}"/>
+          <rect x="864" y="124" width="26" height="268" rx="5" fill="${caseAccent}"/>
+          <circle cx="876" cy="134" r="4" fill="${powered ? '#10B981' : '#0F172A'}" stroke="#64748B"/>
+          <rect x="612" y="132" width="244" height="200" rx="6" fill="#11141B" stroke="#242B38"/>
+          ${fansHtml}
+          <rect x="612" y="336" width="244" height="52" rx="4" fill="#161A22" stroke="#28303E"/>
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('psu')">
+          <rect x="622" y="343" width="115" height="38" rx="4" fill="${s.psu?.color || '#141820'}" stroke="${state.activeSlot==='psu' ? '#F59E0B' : s.psu ? '#475569' : 'rgba(148,163,184,0.45)'}" stroke-dasharray="${s.psu ? 'none' : '4 3'}"/>
+          <text x="680" y="366" text-anchor="middle" fill="${s.psu ? '#E2E8F0' : '#64748B'}" font-size="10.5" font-family="monospace">${s.psu ? s.psu.watts + 'W PSU' : '+ PSU'}</text>
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('motherboard')">
+          <rect x="626" y="146" width="176" height="176" rx="5" fill="${s.motherboard?.color || '#141820'}" stroke="${state.activeSlot==='motherboard' ? '#F59E0B' : s.motherboard ? '#3B4457' : 'rgba(148,163,184,0.45)'}" stroke-dasharray="${s.motherboard ? 'none' : '5 4'}"/>
+          ${s.motherboard ? `<rect x="634" y="158" width="16" height="72" rx="2" fill="${s.motherboard.accent}"/><rect x="656" y="152" width="66" height="14" rx="2" fill="${s.motherboard.accent}"/>` : `<text x="714" y="236" text-anchor="middle" fill="#64748B" font-size="11">+ Motherboard</text>`}
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('cpu')">
+          <rect x="672" y="182" width="44" height="44" rx="4" fill="${s.cpu ? '#94A3B8' : '#1A202C'}" stroke="${state.activeSlot==='cpu' ? '#F59E0B' : '#475569'}"/>
+          ${s.cpu ? `<rect x="688" y="198" width="12" height="12" rx="2" fill="${s.cpu.color}"/>` : `<text x="694" y="208" text-anchor="middle" fill="#64748B" font-size="9">CPU</text>`}
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('ram')">
+          <rect x="732" y="174" width="34" height="58" rx="3" fill="rgba(15,23,42,0.5)" stroke="${state.activeSlot==='ram' ? '#F59E0B' : '#334155'}"/>
+          ${s.ram ? `<rect x="738" y="178" width="7" height="50" rx="1" fill="${s.ram.color}" stroke="#64748B"/><rect x="752" y="178" width="7" height="50" rx="1" fill="${s.ram.color}" stroke="#64748B"/>` : `<text x="749" y="207" text-anchor="middle" fill="#64748B" font-size="8.5">RAM</text>`}
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('storage')">
+          <rect x="662" y="236" width="58" height="14" rx="2" fill="${s.storage?.color || '#181E29'}" stroke="${state.activeSlot==='storage' ? '#F59E0B' : '#475569'}"/>
+          ${s.storage ? `<rect x="668" y="239" width="46" height="8" rx="1" fill="${s.storage.accent || '#64748B'}"/>` : `<text x="691" y="246" text-anchor="middle" fill="#64748B" font-size="8">M.2 SSD</text>`}
+        </g>
+
+        <g style="cursor:pointer" onclick="selectSlot('cooler')">${coolerHtml}</g>
+
+        <g style="cursor:pointer" onclick="selectSlot('gpu')">
+          ${s.gpu ? `
+            <rect x="634" y="258" width="${s.gpu.fans===3?168:138}" height="32" rx="4" fill="${s.gpu.color}" stroke="${state.activeSlot==='gpu' ? '#F59E0B' : '#475569'}"/>
+            <rect x="642" y="262" width="${s.gpu.fans===3?152:122}" height="4" rx="2" fill="${glow && s.gpu.rgb ? accentHex : s.gpu.accent}"/>
+            <text x="648" y="279" fill="#CBD5E1" font-size="9" font-weight="bold" font-family="monospace">${s.gpu.name.replace('GeForce ','').replace('Radeon ','')}</text>
+          ` : `
+            <rect x="638" y="258" width="142" height="28" rx="4" fill="rgba(15,23,42,0.45)" stroke="${state.activeSlot==='gpu' ? '#F59E0B' : 'rgba(148,163,184,0.45)'}" stroke-dasharray="4 3"/>
+            <text x="709" y="276" text-anchor="middle" fill="#64748B" font-size="9.5">+ Graphics Card</text>
+          `}
+        </g>
+      `;
+    }
+
+    function render() {
+      const m = analyze();
+      const c = CONTRACTS[state.contractIdx];
+      const remBudget = state.mode === 'contract' ? c.budget - m.totalPrice : null;
+
+      document.getElementById('nav-contracts').className = state.mode === 'contract' ? 'active' : '';
+      document.getElementById('nav-sandbox').className = state.mode === 'sandbox' ? 'active' : '';
+      document.getElementById('btn-sound').textContent = state.muted ? 'Muted' : 'Sound';
+      const pBtn = document.getElementById('btn-power');
+      pBtn.textContent = state.powerStage === 'off' ? 'Power On & Test' : state.powerStage === 'ready' ? 'Power Off' : 'Testing...';
+      pBtn.className = `btn-primary ${state.powerStage !== 'off' ? 'running' : ''}`;
+
+      document.getElementById('zoom-desk').className = !state.zoomTower ? 'active' : '';
+      document.getElementById('zoom-tower').className = state.zoomTower ? 'active' : '';
+
+      const chip = document.getElementById('telemetry-chip');
+      if (state.powerStage !== 'off' && m.canBoot) {
+        chip.classList.add('show');
+        chip.innerHTML = `<span class="text-green">${state.powerStage==='post'?'POSTING...':state.liveFps+' FPS'}</span><span>·</span><span>CPU ${m.cpuTemp}°C</span><span>·</span><span>${m.estWatts}W</span>`;
+      } else {
+        chip.classList.remove('show');
+      }
+
+      // HUD Bar
+      const hudLeft = document.getElementById('hud-left');
+      if (state.mode === 'contract') {
+        const tabs = CONTRACTS.map((ct, i) => `<button class="${i===state.contractIdx ? 'active' : state.completed.has(ct.id) ? 'done' : ''}" onclick="selectContract(${i})">#${ct.num}${state.completed.has(ct.id)&&i!==state.contractIdx ? ' ✓' : ''}</button>`).join('');
+        hudLeft.innerHTML = `
+          <div class="segmented">${tabs}</div>
+          <div class="contract-meta">
+            <div><strong>${c.title}</strong> · Client: ${c.client} · Targets: ${c.minFps}+ FPS · ${c.minCreate}+ Creator · <=${c.maxNoise} dBA${c.noRgb ? ' · No RGB' : ''}</div>
+            <div>${c.brief}</div>
+          </div>
+        `;
+      } else {
+        hudLeft.innerHTML = `
+          <div class="contract-meta">
+            <div><strong>Free Build Sandbox</strong> · Unlimited budget</div>
+            <div>Experiment with flagship hardware, acoustic tuning, and studio lighting.</div>
+          </div>
+        `;
+      }
+
+      document.getElementById('hud-right').innerHTML = `
+        <div><div class="metric-label">${state.mode==='contract' ? 'Budget' : 'Build Cost'}</div><div class="metric-val mono ${remBudget!==null && remBudget<0 ? 'text-red' : ''}">$${m.totalPrice}${state.mode==='contract' ? ` <span style="color:#64748B;font-weight:400">/ $${c.budget}</span>` : ''}</div></div>
+        <div><div class="metric-label">Power</div><div class="metric-val mono ${m.psuWatts>0 && m.estWatts>m.psuWatts ? 'text-red' : ''}">${m.estWatts}W <span style="color:#64748B;font-weight:400">/ ${m.psuWatts}W</span></div></div>
+        <div><div class="metric-label">Est. Perf</div><div class="metric-val mono text-green">${m.gamingFps} FPS</div></div>
+        <div><div class="metric-label">Noise / Craft</div><div class="metric-val mono">${m.noiseDb} dBA · ${m.aes}</div></div>
+      `;
+
+      // Status banner
+      const banner = document.getElementById('status-banner');
+      if (state.bootError || m.issues.length > 0) {
+        banner.className = 'status-banner err';
+        banner.innerHTML = `<span>${state.bootError || m.issues[0].msg}</span><span>${m.canBoot && !state.bootError ? 'Warning' : 'Action Needed'}</span>`;
+      } else if (m.canBoot) {
+        banner.className = 'status-banner ok';
+        banner.innerHTML = `<span>All essential hardware verified and compatible. Press Power On & Test to benchmark.</span>${state.powerStage==='ready' ? `<button class="btn-small" onclick="openModal()">View Report</button>` : ''}`;
+      } else {
+        banner.className = 'status-banner ok';
+        banner.style.background = 'rgba(148,163,184,0.06)';
+        banner.style.borderColor = '#262C38';
+        banner.style.color = '#94A3B8';
+        banner.innerHTML = `<span>Select parts from the catalog or click slots on the workbench. Missing to boot: ${m.missing.join(', ')}</span><button class="btn-small" onclick="loadStarterRig()">Auto-Fill Starter</button>`;
+      }
+
+      // Slot strip
+      document.getElementById('slot-strip').innerHTML = SLOTS.map(sl => {
+        const inst = Boolean(state.setup[sl.id]);
+        return `<button class="${sl.id===state.activeSlot ? 'active' : inst ? 'installed' : ''}" onclick="selectSlot('${sl.id}')">${sl.short}${inst && sl.id!==state.activeSlot ? ' ✓' : ''}</button>`;
+      }).join('');
+
+      // Sidebar
+      document.getElementById('tab-pc').className = state.groupFilter === 'pc' ? 'active' : '';
+      document.getElementById('tab-desk').className = state.groupFilter === 'desk' ? 'active' : '';
+      document.getElementById('slot-pills').innerHTML = SLOTS.filter(s => s.group === state.groupFilter).map(sl => {
+        const filled = Boolean(state.setup[sl.id]);
+        return `<button class="${sl.id===state.activeSlot ? 'active' : filled ? 'filled' : ''}" onclick="selectSlot('${sl.id}')">${sl.short}${filled ? ' ✓' : ''}</button>`;
+      }).join('');
+
+      const activeDef = SLOTS.find(s => s.id === state.activeSlot);
+      const installedPart = state.setup[state.activeSlot];
+      document.getElementById('slot-title').textContent = activeDef.label;
+      document.getElementById('slot-sub').textContent = installedPart ? `Installed: ${installedPart.name}` : (activeDef.req ? 'Required to boot' : 'Optional upgrade');
+      document.getElementById('btn-remove').style.display = installedPart ? 'inline-block' : 'none';
+
+      document.getElementById('parts-list').innerHTML = PARTS.filter(p => p.slot === state.activeSlot).map(p => {
+        const isInst = installedPart?.id === p.id;
+        const compatErr = checkPartCompat(p);
+        const diff = installedPart ? p.price - installedPart.price : p.price;
+        const over = remBudget !== null && diff > remBudget && !isInst;
+        return `
+          <button class="part-card ${isInst ? 'installed' : compatErr ? 'incompat' : ''}" onclick="installPart('${p.id}')">
+            <div class="part-top">
+              <div>
+                <div class="part-brand">${p.brand}${p.rgb ? ' · <span style="color:#FCD34D">RGB</span>' : ''}</div>
+                <div class="part-name">${p.name}</div>
+              </div>
+              <div>
+                <div class="part-price mono">$${p.price}</div>
+                <div class="part-state" style="color:${isInst ? '#F59E0B' : over ? '#FB7185' : '#94A3B8'}">${isInst ? 'Installed' : over ? 'Over budget' : 'Install'}</div>
+              </div>
+            </div>
+            <div class="part-summary">${p.summary}</div>
+            ${compatErr ? `<div class="part-warn">! ${compatErr}</div>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('lighting-name').textContent = LIGHTING_PRESETS.find(l => l.id === state.lighting)?.label || '';
+      document.getElementById('lighting-grid').innerHTML = LIGHTING_PRESETS.map(l => `
+        <button class="${state.lighting===l.id ? 'active' : ''}" title="${l.label}" onclick="setLighting('${l.id}')">
+          <span class="swatch" style="background:${l.hex}"></span>
+        </button>
+      `).join('');
+
+      renderSVG(m);
+    }
+
+    render();
+  </script>
+</body>
+</html>
