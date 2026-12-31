@@ -16,8 +16,6 @@ function mountJumper(el, frozen) {
   const arms = [-1, 1].map((side) => [side, chain(10)]);
   const drops = [[62, 70, 10], [266, 76, 13], [232, 46, 7]].map((p) => [p, make('circle', { cx: p[0], cy: p[1], r: p[2] }, goo)]);
   const face = make('g', {}, all);
-  // each eye is a capsule on a stretchy stalk that reaches toward the cursor
-  const stalks = [133, 187].map((cx) => make('line', { x1: cx, y1: 151, x2: cx, y2: 151, stroke: '#fff', 'stroke-width': 30, 'stroke-linecap': 'round' }, face));
   const eyes = [0, 1].map((i) => make('rect', { x: 118 + i * 54, y: 124, width: 30, height: 54, rx: 15, fill: '#fff' }, face));
   el.appendChild(svg);
   const still = frozen || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,16 +41,9 @@ function mountJumper(el, frozen) {
       put(c, 160 + side * (66 + u * 56), 160 - u * 14 + Math.sin(t * 2.8 + i * 2 - u * 4) * 12 * u, j === 9 ? 17 : 18 - 8 * Math.sin(u * 2.4));
     }));
     drops.forEach(([p, c], i) => { c.setAttribute('cy', p[1] + Math.sin(t * 2 + i * 2) * 7); });
-    face.setAttribute('transform', `translate(${x * 8} ${y * 8})`);
+    face.setAttribute('transform', `translate(${x * 32} ${y * 30})`);
     const blink = !still && (t % 4.2) > 4.05;
-    const reach = Math.min(1, Math.hypot(x, y)), ey = y * 44, h = blink ? 8 : 54 - reach * 24;
-    eyes.forEach((e, i) => {
-      const ex = x * ((i ? x > 0 : x < 0) ? 42 : 22); // the eye on that side reaches further, so they never merge
-      e.setAttribute('x', 118 + i * 54 + ex); e.setAttribute('y', 151 - h / 2 + ey); e.setAttribute('height', h); e.setAttribute('rx', blink ? 4 : 15);
-      const line = stalks[i];
-      line.setAttribute('x2', 133 + i * 54 + ex); line.setAttribute('y2', 151 + ey);
-      line.setAttribute('stroke-width', blink ? 8 : 30);
-    });
+    eyes.forEach((e) => { e.setAttribute('height', blink ? 8 : 54); e.setAttribute('y', blink ? 147 : 124); e.setAttribute('rx', blink ? 4 : 15); });
     if (!still) requestAnimationFrame(frame);
   }
   if (still && !frozen) { addEventListener('pointermove', () => requestAnimationFrame(frame), { passive: true }); }
@@ -79,9 +70,9 @@ function floatJumper(slot) {
     const vw = document.documentElement.clientWidth, vh = innerHeight;
     const margin = Math.max(0, (vw - 1152) / 2) + 24;
     const bob = calm ? 0 : Math.sin(t * 1.4) * 10, drift = calm ? 0 : Math.sin(t * 0.9) * 4;
-    if (margin >= 90) { const w = Math.min(110, margin - 16); return { x: (margin - w) / 2 + drift, y: vh * 0.55 + bob, w, a: 0.95 }; }
-    const w = vw < 700 ? 58 : 76;
-    return { x: 4 + drift * 0.5, y: vh - w - 14 + bob * 0.6, w, a: 0.8 };
+    if (margin >= 130) { const w = Math.min(150, margin - 10); return { x: (margin - w) / 2 + drift, y: vh * 0.5 + bob, w, a: 1 }; }
+    const w = vw < 700 ? 100 : 130;
+    return { x: 2 + drift * 0.5, y: vh - w - 12 + bob * 0.6, w, a: 0.92 };
   }
   const home = () => { const r = slot.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, a: 1 }; };
 
