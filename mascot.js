@@ -10,7 +10,7 @@ function mountJumper(el, frozen) {
   make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 6, result: 'b' }, f);
   make('feColorMatrix', { in: 'b', mode: 'matrix', values: '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11' }, f);
   const goo = make('g', { filter: 'url(#nti-goo)', fill: O }, all);
-  make('rect', { x: 84, y: 90, width: 152, height: 122, rx: 22 }, goo);
+  const torso = make('rect', { x: 84, y: 90, width: 152, height: 122, rx: 22 }, goo);
   const chain = (n) => Array.from({ length: n }, () => make('circle', {}, goo));
   const legs = [99, 140, 180, 221].map((x) => [x, chain(9)]);
   const arms = [-1, 1].map((side) => [side, chain(10)]);
@@ -25,13 +25,23 @@ function mountJumper(el, frozen) {
     tx = (dx / d) * k; ty = (dy / d) * k; seen = performance.now();
   };
   if (!frozen) { addEventListener('pointermove', look, { passive: true }); addEventListener('pointerdown', look, { passive: true }); }
-  function frame(now) {
+  // svg.grow(d): start as a circle d units wide and turn smoothly into the full mascot
+  let born = -1e9, seed = 152;
+  svg.grow = (d) => { born = performance.now(); seed = d; frame.draw(born); };
+  function draw(now) {
     const t = still ? 0 : now / 1000;
+    const u = Math.max(0, Math.min(1, (now - born) / 1100));
+    const m = u * u * (3 - 2 * u);                        // body: circle to block
+    const k = 1 + 2.4 * Math.pow(u - 1, 3) + 1.4 * Math.pow(u - 1, 2); // limbs: pop out and settle
+    const mix = (a, b) => a + (b - a) * m;
+    const w = mix(seed, 152), h = mix(seed, 122);
+    torso.setAttribute('x', 160 - w / 2); torso.setAttribute('y', 151 - h / 2);
+    torso.setAttribute('width', w); torso.setAttribute('height', h); torso.setAttribute('rx', mix(seed / 2, 22));
     if (now - seen > 4000) { tx = Math.sin(t * 0.7) * 0.6; ty = Math.sin(t * 1.1) * 0.25; }
     x += (tx - x) * 0.14; y += (ty - y) * 0.14;
-    all.setAttribute('transform', `translate(${x * 7} ${Math.sin(t * 2) * 7 + y * 5}) rotate(${x * 4 + Math.sin(t * 1.3) * 1.5} 160 160)`);
+    all.setAttribute('transform', `translate(${x * 7 * m} ${(Math.sin(t * 2) * 7 + y * 5) * m}) rotate(${(x * 4 + Math.sin(t * 1.3) * 1.5) * m} 160 160)`);
     // liquid limbs: chains of drops that sway like water, thin in the neck and round at the tip
-    const put = (c, px, py, r) => { c.setAttribute('cx', px); c.setAttribute('cy', py); c.setAttribute('r', r); };
+    const put = (c, px, py, r) => { c.setAttribute('cx', 160 + (px - 160) * k); c.setAttribute('cy', 151 + (py - 151) * k); c.setAttribute('r', Math.max(0, r * m)); };
     legs.forEach(([lx, cs], i) => cs.forEach((c, j) => {
       const u = j / 8, len = 56 + Math.sin(t * 2.6 + i * 1.7) * 7;
       put(c, lx + Math.sin(t * 2.2 + i * 0.35 - u * 3) * 5 * u, 198 + u * len, j === 8 ? 12.5 : 15 - 5 * Math.sin(u * 2.4));
@@ -40,12 +50,16 @@ function mountJumper(el, frozen) {
       const u = j / 9;
       put(c, 160 + side * (66 + u * 56), 160 - u * 14 + Math.sin(t * 2.8 + i * 2 - u * 4) * 12 * u, j === 9 ? 17 : 18 - 8 * Math.sin(u * 2.4));
     }));
-    drops.forEach(([p, c], i) => { c.setAttribute('cy', p[1] + Math.sin(t * 2 + i * 2) * 7); });
+    drops.forEach(([p, c], i) => put(c, p[0], p[1] + Math.sin(t * 2 + i * 2) * 7, p[2]));
     face.setAttribute('transform', `translate(${x * 32} ${y * 30})`);
     const blink = !still && (t % 4.2) > 4.05;
     eyes.forEach((e) => { e.setAttribute('height', blink ? 8 : 54); e.setAttribute('y', blink ? 147 : 124); e.setAttribute('rx', blink ? 4 : 15); });
+  }
+  function frame(now) {
+    draw(now);
     if (!still) requestAnimationFrame(frame);
   }
+  frame.draw = draw;
   requestAnimationFrame(frame);
 }
 
@@ -189,6 +203,20 @@ function pullJumper(svg) {
         if (p.units >= TOTAL && p.t > 0.6) Object.assign(p, { free: false, home: true, t: 0, vx: 0, vy: 0, tail: [] });
         return true;
       }
+      if (p.home && p.units >= TOTAL) {
+        // the whole of him: glide up to his spot, then grow back into the mascot
+        const host = svg.parentNode.getBoundingClientRect(), to = { x: host.left + host.width / 2, y: host.top + host.width * 151 / 320 };
+        if (!p.from) p.from = { x: p.x, y: p.y };
+        const u = Math.min(1, p.t / 0.85), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        p.x = p.from.x + (to.x - p.from.x) * e; p.y = p.from.y + (to.y - p.from.y) * e;
+        const s = Math.sin(Math.PI * e) * 0.22;
+        circle(p, now, r * 2 * (1 - s), r * 2 * (1 + s));
+        if (u < 1) return true;
+        svg.style.transition = 'none'; svg.style.scale = '1';
+        svg.grow(r * 2 * 320 / host.width);
+        requestAnimationFrame(() => { svg.style.transition = 'scale .25s cubic-bezier(.3,2.2,.5,1)'; });
+        return false;
+      }
       if (p.held) {
         // the piece follows your finger a little late, like something thick
         const f = 1 - Math.pow(0.0001, dt), ox = p.x, oy = p.y;
@@ -197,7 +225,7 @@ function pullJumper(svg) {
         if (p.stuck && Math.hypot(p.hx - p.sx, p.hy - p.sy) > tear) p.stuck = false;
       } else {
         // flowing home: pulled toward him, faster the longer it has been loose
-        const pull = p.units >= TOTAL ? 14 + p.t * 40 : 50 + p.t * 200, damp = Math.exp(-(p.units >= TOTAL ? 7 : 15) * dt);
+        const pull = 50 + p.t * 200, damp = Math.exp(-15 * dt);
         p.vx = (p.vx + (me.x - p.x) * pull * dt) * damp; p.vy = (p.vy + (me.y - p.y) * pull * dt) * damp;
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.tail.push({ x: p.x, y: p.y, t: 0 });
