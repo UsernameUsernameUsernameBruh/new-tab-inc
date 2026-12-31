@@ -77,10 +77,10 @@ jobs:
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
           xcrun simctl bootstatus $id -b
           xcrun simctl install $id build/Build/Products/Debug-iphonesimulator/NewTabInc.app
-          shot() { xcrun simctl terminate $id com.newtabinc.app || true; xcrun simctl launch $id com.newtabinc.app "${@:2}"; sleep 25; xcrun simctl io $id screenshot shots/$1.png; }
+          shot() { xcrun simctl terminate $id com.newtabinc.app || true; xcrun simctl launch $id com.newtabinc.app "${@:2}"; sleep ${WAIT:-25}; xcrun simctl io $id screenshot shots/$1.png; }
           shot 1-home
           shot 2-game -startURL "https://newtabinc.com/play.html?g=lemon-adventure"
-          shot 3-offline -startURL "https://newtabinc.com:9/"
+          WAIT=100 shot 3-offline -startURL "https://newtabinc.com:4444/"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots-ios, path: ios-app/shots, if-no-files-found: ignore }

@@ -50,7 +50,7 @@ struct WebScreen: UIViewRepresentable {
 
         func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             let e = error as NSError
-            if e.code == NSURLErrorCancelled || e.domain != NSURLErrorDomain { return }
+            if e.code == NSURLErrorCancelled || (e.domain == "WebKitErrorDomain" && e.code == 102) { return } // stopped on purpose
             let failed = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL
             guard let page = Bundle.main.url(forResource: "offline", withExtension: "html"),
                   var parts = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return }
