@@ -155,19 +155,78 @@ function pullJumper(svg) {
 
   const shape = () => { const r = svg.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.47, w: r.width }; };
 
+  // Pieces dropped on the search bar stay there, each as a little logo with its own face.
+  const bar = () => document.querySelector('.topbar .search-box input');
+  let faces = 0;
+  const nearBar = (x, y) => { const b = bar() && bar().getBoundingClientRect(); return !!b && x > b.left - 50 && x < b.right + 50 && y < b.bottom + 60; };
+  const seat = (p, b) => ({ x: b.left + 16 + p.fx * (b.width - 32), y: b.top - p.r + 5 });
+  const landedAt = (x, y) => pieces.find((p) => p.landed && Math.hypot(x - p.x, y - p.y) < p.r + 6);
+  const run = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
+
+  function land(p) {
+    const b = bar().getBoundingClientRect(), span = b.width - 32, gap = 34 / span;
+    const taken = pieces.filter((q) => q !== p && q.landed).map((q) => q.fx);
+    let want = Math.max(0, Math.min(1, (p.x - b.left - 16) / span)), best = want;
+    for (let i = 0; i < 60; i++) {
+      const c = want + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * gap * 0.5;
+      if (c >= 0 && c <= 1 && taken.every((t) => Math.abs(t - c) >= gap)) { best = c; break; }
+    }
+    p.landed = true; p.stuck = false; p.fx = best; p.t = 0; p.tail = [];
+    const sitting = pieces.filter((q) => q.landed);
+    if (sitting.length > 7) sitting[0].landed = false; // the oldest one goes home
+  }
+  function grab(p, e) {
+    Object.assign(p, { id: e.pointerId, held: true, landed: false, hx: e.clientX, hy: e.clientY, sx: e.clientX, sy: e.clientY, t: 0 });
+    document.documentElement.style.cursor = 'grabbing';
+    run();
+  }
+
   body.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // don't scroll while pulling him
+  addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; if (landedAt(t.clientX, t.clientY)) e.preventDefault(); }, { passive: false, capture: true });
   body.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
     e.preventDefault();
     const me = shape();
-    pieces.push({ id: e.pointerId, held: true, stuck: true, x: e.clientX, y: e.clientY, hx: e.clientX, hy: e.clientY, vx: 0, vy: 0, r: me.w * 0.13, t: 0, tail: [] });
-    document.documentElement.style.cursor = 'grabbing';
-    if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+    const p = { stuck: true, x: e.clientX, y: e.clientY, vx: 0, vy: 0, r: Math.max(14, Math.min(19, me.w * 0.13)), face: faces++ % 7, tail: [] };
+    pieces.push(p); grab(p, e);
   });
+  addEventListener('pointerdown', (e) => {
+    const p = e.button > 0 ? null : landedAt(e.clientX, e.clientY);
+    if (!p) return;
+    e.preventDefault(); e.stopPropagation(); grab(p, e);
+    p.sat = true;
+  }, true);
   addEventListener('pointermove', (e) => pieces.forEach((p) => { if (p.held && p.id === e.pointerId) { p.hx = e.clientX; p.hy = e.clientY; } }), { passive: true });
-  const drop = (e) => { pieces.forEach((p) => { if (p.id === e.pointerId) { p.held = false; p.t = 0; } }); document.documentElement.style.cursor = ''; };
+  const drop = (e) => {
+    pieces.forEach((p) => {
+      if (!p.held || p.id !== e.pointerId) return;
+      p.held = false; p.t = 0;
+      const tapped = p.sat && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 6; // a tap on a sitting piece sends it home
+      p.sat = false;
+      if (e.type === 'pointerup' && !tapped && nearBar(e.clientX, e.clientY)) { p.x = e.clientX; p.y = e.clientY; land(p); }
+    });
+    document.documentElement.style.cursor = '';
+  };
   addEventListener('pointerup', drop);
   addEventListener('pointercancel', drop);
+
+  // the logo look (white eyes, slightly tilted) with a different expression for each piece
+  function face(p, now) {
+    const r = p.r, blink = (now / 1000 + p.face * 0.7) % 3.6 < 0.14;
+    g.save(); g.translate(p.x, p.y); g.rotate([-0.16, 0.14, 0, -0.1, 0.2, 0.05, -0.22][p.face]);
+    g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = r * 0.16; g.lineCap = 'round';
+    const eye = (x, w, h) => { const hh = blink ? r * 0.14 : h; g.beginPath(); g.roundRect(x * r - w / 2, -r * 0.08 - hh / 2, w, hh, Math.min(w, hh) / 2); g.fill(); };
+    const arc = (x, y, rad, a, b) => { g.beginPath(); g.arc(x * r, y * r, rad * r, a * Math.PI, b * Math.PI); g.stroke(); };
+    const W = r * 0.34, H = r * 0.9;
+    if (p.face === 0) { eye(-0.3, W, H); eye(0.3, W, H); }                                             // the logo itself
+    if (p.face === 1) { eye(-0.3, W, H * 0.8); arc(0.34, 0, 0.2, 1.1, 1.9); arc(0, 0.34, 0.24, 0.15, 0.85); } // wink
+    if (p.face === 2) { arc(-0.34, 0, 0.2, 1.1, 1.9); arc(0.34, 0, 0.2, 1.1, 1.9); arc(0, 0.18, 0.34, 0.15, 0.85); } // happy
+    if (p.face === 3) { eye(-0.32, r * 0.46, r * 0.46); eye(0.32, r * 0.46, r * 0.46); arc(0, 0.5, 0.14, 0, 2); } // surprised
+    if (p.face === 4) { eye(-0.3, W, H); eye(0.32, r * 0.24, H * 0.5); }                              // curious
+    if (p.face === 5) { eye(-0.32, r * 0.42, r * 0.16); eye(0.32, r * 0.42, r * 0.16); arc(0, 0.42, 0.14, 0.1, 0.9); } // sleepy
+    if (p.face === 6) { eye(-0.3, W, H * 0.6); eye(0.3, W, H * 0.6); g.beginPath(); g.moveTo(-r * 0.6, -r * 0.62); g.lineTo(-r * 0.16, -r * 0.4); g.moveTo(r * 0.6, -r * 0.62); g.lineTo(r * 0.16, -r * 0.4); g.stroke(); } // grumpy
+    g.restore();
+  }
 
   function frame(now) {
     const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000)); last = now;
@@ -178,6 +237,15 @@ function pullJumper(svg) {
     g.fillStyle = g.strokeStyle = '#ff7a2f'; g.lineCap = 'round';
     pieces = pieces.filter((p) => {
       p.t += dt;
+      if (p.landed) {
+        // hops into its seat on the search bar, squashes, and stays
+        const to = seat(p, bar().getBoundingClientRect()), f = 1 - Math.exp(-16 * dt);
+        p.x += (to.x - p.x) * f; p.y += (to.y - p.y) * f;
+        const squash = Math.sin(p.t * 18) * 0.22 * Math.exp(-p.t * 6);
+        g.beginPath(); g.ellipse(p.x, p.y + p.r * squash, p.r * (1 + squash), p.r * (1 - squash), 0, 0, Math.PI * 2); g.fill();
+        face(p, now); g.fillStyle = g.strokeStyle = '#ff7a2f';
+        return true;
+      }
       if (p.held) {
         // the piece follows your finger a little late, like something thick
         const ox = p.x, oy = p.y, f = 1 - Math.pow(0.0001, dt);
@@ -219,11 +287,12 @@ function pullJumper(svg) {
         // a wobbly drop, stretched the way it is moving
         const v = Math.min(0.5, Math.hypot(p.vx, p.vy) / 2200), wob = Math.sin(now / 70) * 0.06;
         g.beginPath(); g.ellipse(p.x, p.y, p.r * (1 + v + wob), p.r * (1 - v * 0.45 - wob), Math.atan2(p.vy, p.vx), 0, Math.PI * 2); g.fill();
+        if (!p.stuck || d > me.w * 0.5) { face(p, now); g.fillStyle = g.strokeStyle = '#ff7a2f'; }
       }
       return true;
     });
     // he is a bit smaller while a piece is off him, and bounces back when it returns
-    svg.style.scale = String(1 - Math.min(0.2, pieces.filter((p) => !p.stuck || !p.held).length * 0.09));
+    svg.style.scale = String(1 - Math.min(0.12, pieces.filter((p) => !p.stuck || !p.held).length * 0.04));
     if (!pieces.length) { canvas.style.display = 'none'; running = false; return; }
     requestAnimationFrame(frame);
   }
