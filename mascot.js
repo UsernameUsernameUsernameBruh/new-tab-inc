@@ -18,7 +18,7 @@ function mountJumper(el, frozen) {
   const face = make('g', {}, all);
   const eyes = [0, 1].map((i) => make('rect', { x: 118 + i * 54, y: 124, width: 30, height: 54, rx: 15, fill: '#fff' }, face));
   el.appendChild(svg);
-  const still = frozen || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = frozen; // the hero keeps moving even with "reduce motion" on: the owner wants him alive
   let tx = 0, ty = 0, x = 0, y = 0, seen = 0;
   const look = (e) => {
     const b = svg.getBoundingClientRect(), dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 260);
@@ -46,7 +46,6 @@ function mountJumper(el, frozen) {
     eyes.forEach((e) => { e.setAttribute('height', blink ? 8 : 54); e.setAttribute('y', blink ? 147 : 124); e.setAttribute('rx', blink ? 4 : 15); });
     if (!still) requestAnimationFrame(frame);
   }
-  if (still && !frozen) { addEventListener('pointermove', () => requestAnimationFrame(frame), { passive: true }); }
   requestAnimationFrame(frame);
 }
 
@@ -54,7 +53,7 @@ function mountJumper(el, frozen) {
 // Only his body catches the mouse or finger; everything around him clicks through.
 function floatJumper(slot) {
   const svg = slot.querySelector('svg');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = false;
   const box = document.createElement('div'), trail = document.createElement('canvas');
   box.style.cssText = 'position:fixed;left:0;top:0;z-index:31;pointer-events:none;display:none;will-change:transform';
   trail.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none;display:none';
