@@ -51,7 +51,7 @@ function mountJumper(el, frozen) {
 }
 
 // After you scroll, the hero mascot pours out to the left side and floats there.
-// He ignores clicks and taps, so he never blocks anything.
+// Only his body catches the mouse or finger; everything around him clicks through.
 function floatJumper(slot) {
   const svg = slot.querySelector('svg');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -61,9 +61,8 @@ function floatJumper(slot) {
   trail.setAttribute('aria-hidden', 'true');
   document.body.append(trail, box);
   const g = trail.getContext('2d');
-  let out = false, flying = false, start = 0, from = null, last = 0, running = false, px = -1e4, py = -1e4, fade = 1;
+  let out = false, flying = false, start = 0, from = null, last = 0, running = false;
   let tail = [], drops = [], prev = null;
-  addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; }, { passive: true });
 
   // where he rests: in the empty margin if there is one, else small in the bottom corner
   function dock(t) {
@@ -100,12 +99,10 @@ function floatJumper(slot) {
     const cx = pos.x + pos.w / 2, cy = pos.y + pos.w * 0.47;
     if (prev) { sx = (cx - (prev.x + prev.w / 2)) / dt; sy = (cy - (prev.y + prev.w * 0.47)) / dt; }
     prev = pos;
-    // he turns see-through when the mouse is near, so you can see what is behind him
-    fade += ((out && !flying && Math.hypot(px - cx, py - cy) < pos.w ? 0.25 : 1) - fade) * Math.min(1, dt * 10);
     // squash and stretch along the flight path
     const s = flying && !calm ? Math.min(0.45, Math.hypot(sx, sy) / 2600) : 0, ang = Math.atan2(sy, sx);
     box.style.width = pos.w + 'px';
-    box.style.opacity = pos.a * fade;
+    box.style.opacity = pos.a;
     box.style.transform = `translate(${pos.x}px,${pos.y}px) rotate(${ang}rad) scale(${1 + s},${1 - s * 0.55}) rotate(${-ang}rad)`;
     liquid(cx, cy, pos.w, sx, sy, dt);
     if (!out && !flying) {
@@ -142,4 +139,93 @@ function floatJumper(slot) {
 
   addEventListener('scroll', check, { passive: true });
   check();
+}
+
+// Grab the mascot and pull: a piece of him stretches off, then flows back into him.
+function pullJumper(svg) {
+  const body = svg.querySelector('g');
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:80;pointer-events:none;display:none';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
+  const g = canvas.getContext('2d');
+  svg.style.pointerEvents = 'none';
+  svg.style.transition = 'scale .25s cubic-bezier(.3,2.2,.5,1)';
+  body.style.cssText = 'pointer-events:visiblePainted;cursor:grab';
+  let pieces = [], last = 0, running = false;
+
+  const shape = () => { const r = svg.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.47, w: r.width }; };
+
+  body.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // don't scroll while pulling him
+  body.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    const me = shape();
+    pieces.push({ id: e.pointerId, held: true, stuck: true, x: e.clientX, y: e.clientY, hx: e.clientX, hy: e.clientY, vx: 0, vy: 0, r: me.w * 0.13, t: 0, tail: [] });
+    document.documentElement.style.cursor = 'grabbing';
+    if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+  });
+  addEventListener('pointermove', (e) => pieces.forEach((p) => { if (p.held && p.id === e.pointerId) { p.hx = e.clientX; p.hy = e.clientY; } }), { passive: true });
+  const drop = (e) => { pieces.forEach((p) => { if (p.id === e.pointerId) { p.held = false; p.t = 0; } }); document.documentElement.style.cursor = ''; };
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+
+  function frame(now) {
+    const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000)); last = now;
+    const me = shape(), k = Math.min(devicePixelRatio || 1, 2), vw = canvas.clientWidth || innerWidth, vh = canvas.clientHeight || innerHeight;
+    canvas.style.display = 'block';
+    if (canvas.width !== Math.round(vw * k) || canvas.height !== Math.round(vh * k)) { canvas.width = vw * k; canvas.height = vh * k; }
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, vw, vh);
+    g.fillStyle = g.strokeStyle = '#ff7a2f'; g.lineCap = 'round';
+    pieces = pieces.filter((p) => {
+      p.t += dt;
+      if (p.held) {
+        // the piece follows your finger a little late, like something thick
+        const ox = p.x, oy = p.y, f = 1 - Math.pow(0.0001, dt);
+        p.x += (p.hx - p.x) * f; p.y += (p.hy - p.y) * f;
+        p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt;
+      } else {
+        // flowing home: pulled toward him, faster the longer it has been loose
+        const pull = 50 + p.t * 200;
+        p.vx += (me.x - p.x) * pull * dt; p.vy += (me.y - p.y) * pull * dt;
+        const damp = Math.exp(-15 * dt); p.vx *= damp; p.vy *= damp;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.tail.push({ x: p.x, y: p.y, t: 0 });
+      }
+      p.tail.forEach((q) => { q.t += dt; });
+      p.tail = p.tail.filter((q) => q.t < 0.18);
+      const dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy) || 1;
+      if (!p.held && ((d < me.w * 0.18 && p.t > 0.08) || p.t > 2.5)) return false;
+      const snap = me.w * 1.25;
+      if (p.held && d > snap) p.stuck = false;
+      else if (p.held && d < me.w * 0.3) p.stuck = true; // pushed back in: it joins again
+      const inside = d < me.w * 0.24;
+      if (p.stuck && p.held && !inside) {
+        // the neck: thick at both ends, thinner in the middle the further you pull
+        const ux = dx / d, uy = dy / d, ax = me.x + ux * me.w * 0.18, ay = me.y + uy * me.w * 0.18;
+        const thin = Math.max(0.12, 1 - d / snap), nx = -uy, ny = ux, A = p.r * 1.05, B = p.r * 0.85, mx = (ax + p.x) / 2, my = (ay + p.y) / 2 + d * 0.04, M = p.r * thin * 0.8;
+        g.beginPath();
+        g.moveTo(ax + nx * A, ay + ny * A);
+        g.quadraticCurveTo(mx + nx * M, my + ny * M, p.x + nx * B, p.y + ny * B);
+        g.lineTo(p.x - nx * B, p.y - ny * B);
+        g.quadraticCurveTo(mx - nx * M, my - ny * M, ax - nx * A, ay - ny * A);
+        g.closePath(); g.fill();
+      }
+      for (let i = 1; i < p.tail.length; i++) {
+        const a = p.tail[i - 1], b = p.tail[i];
+        g.lineWidth = 1.7 * p.r * (1 - b.t / 0.18);
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      }
+      if (!inside) {
+        // a wobbly drop, stretched the way it is moving
+        const v = Math.min(0.5, Math.hypot(p.vx, p.vy) / 2200), wob = Math.sin(now / 70) * 0.06;
+        g.beginPath(); g.ellipse(p.x, p.y, p.r * (1 + v + wob), p.r * (1 - v * 0.45 - wob), Math.atan2(p.vy, p.vx), 0, Math.PI * 2); g.fill();
+      }
+      return true;
+    });
+    // he is a bit smaller while a piece is off him, and bounces back when it returns
+    svg.style.scale = String(1 - Math.min(0.2, pieces.filter((p) => !p.stuck || !p.held).length * 0.09));
+    if (!pieces.length) { canvas.style.display = 'none'; running = false; return; }
+    requestAnimationFrame(frame);
+  }
 }
