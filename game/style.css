@@ -1,0 +1,20 @@
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#2a160b 0,#0d0908 55%) no-repeat #0d0908;color:#fff5ea;font:1.05rem/1.6 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #3a2a22}
+a{color:#ffb27a}
+header a{color:#fff5ea;text-decoration:none;font-weight:600}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800}
+main{max-width:860px;margin:0 auto;padding:28px 20px 60px}
+h1{margin:0;font-size:clamp(2rem,6vw,3rem);line-height:1.1}
+h2{margin:40px 0 12px}
+.hook{margin:8px 0 20px;font-size:1.2rem;color:#e8cdb8}
+.shot img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid #4a372d}
+.play{display:block;margin:18px 0;padding:16px;border-radius:14px;background:#ff7a2f;color:#1a0f09;font-size:1.25rem;font-weight:800;text-align:center;text-decoration:none}
+.play:hover{background:#ff9457}
+.dim{color:#bfae9f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;padding-bottom:12px;border:1px solid #3a2a22;border-radius:14px;overflow:hidden;background:#1c1411;color:#fff5ea;text-decoration:none}
+.card:hover{border-color:#ff7a2f}
+.card img{width:100%;height:auto;margin-bottom:10px}
+.card b,.card span{padding:0 14px}
+.card span{font-size:.92rem;color:#bfae9f}
