@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,follow">
+<title>Play – New Tab Inc</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0908;color:#fff5ea;font-family:system-ui,sans-serif}
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+  header{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #3a2a22}
+  h1{flex:1;margin:0;font-size:1rem;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button,a{font:600 .9rem system-ui,sans-serif;padding:9px 16px;border-radius:10px;border:1px solid #4a372d;background:#1c1411;color:#fff5ea;cursor:pointer;text-decoration:none;white-space:nowrap}
+  #full{background:#e8a87c;border-color:#e8a87c;color:#1a0f09}
+  iframe{flex:1;width:100%;border:0;background:#fff;min-height:0}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" id="home">&#8962; Home</a>
+  <h1 id="name">New Tab Inc.</h1>
+  <button type="button" id="full">&#9974; Full screen</button>
+</header>
+<iframe id="game" title="Game" allow="fullscreen; autoplay; gamepad; clipboard-write; camera; microphone"></iframe>
+<script src="/sfx.js"></script>
+<script>
+  const slug = new URLSearchParams(location.search).get('g') || '';
+  const frame = document.getElementById('game');
+  const full = document.getElementById('full');
+  const home = document.getElementById('home');
+  const root = document.documentElement;
+  if (!/^[a-z0-9_-]+$/i.test(slug)) location.replace('/');
+  else frame.src = '/games/' + slug + '.html';
+
+  frame.addEventListener('load', () => {
+    let title = '';
+    try { title = frame.contentDocument.title; } catch (e) {}
+    title = title.split(' © ')[0] || slug.replace(/-/g, ' ');
+    document.getElementById('name').textContent = title;
+    document.title = title + ' – New Tab Inc';
+    frame.focus();
+  });
+
+  home.addEventListener('click', (e) => { e.preventDefault(); setTimeout(() => { location.href = '/'; }, 120); });
+
+  const current = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!enter) full.hidden = true;
+  full.addEventListener('click', () => {
+    if (current()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else enter.call(root);
+    frame.focus();
+  });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((n) => document.addEventListener(n, () => {
+    full.innerHTML = current() ? '&#10005; Exit full screen' : '&#9974; Full screen';
+    frame.focus();
+  }));
+</script>
+</body>
+</html>
