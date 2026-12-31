@@ -15,7 +15,7 @@
   }
   // gas streaks; the inside of the disk turns faster than the outside
   float streaks(float r, float phi, float t){
-    float a = phi + t * 5.0 / pow(r, 1.5);
+    float a = phi + t * 10.0 / pow(r, 1.5);
     vec3 q = vec3(cos(a) * 2.2, sin(a) * 2.2, r * 2.6);
     return noise(q) * 0.55 + noise(q * vec3(2.3, 2.3, 2.7)) * 0.3 + noise(q * vec3(4.7, 4.7, 6.1)) * 0.15;
   }

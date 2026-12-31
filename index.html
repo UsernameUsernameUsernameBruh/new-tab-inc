@@ -2492,7 +2492,7 @@ setTimeout(endIntro,10000);
   </div>
 
 <script src="/sfx.js"></script>
-<script src="/blackhole.js?v=1"></script>
+<script src="/blackhole.js?v=2"></script>
 <script>
 (() => {
   const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -3146,8 +3146,8 @@ setTimeout(endIntro,10000);
     for (const fc of floating) {
       if (fc.r === undefined) fc.r = shadow * 1.2 + (far - shadow * 1.2) * Math.min(1, Math.max(0.05, fc.dist - 0.2));
       const near = Math.max(0, Math.min(1, (shadow * 3.4 - fc.r) / (shadow * 2.3)));
-      fc.angle += dt * Math.min(2.6, 0.55 * Math.pow(shadow * 2 / fc.r, 1.5));
-      fc.r -= dt * shadow * (0.14 + 0.2 * near);
+      fc.angle += dt * Math.min(5.5, 1.4 * Math.pow(shadow * 2 / fc.r, 1.5));
+      fc.r -= dt * shadow * (0.7 + 1.0 * near);
       if (fc.r < shadow * 1.05) { fc.r = far * (0.8 + Math.random() * 0.2); fc.angle = Math.random() * Math.PI * 2; }
       const size = 0.55 + 0.55 * Math.min(1, fc.r / far), w = Math.round(fc.w * size), h = Math.round(w * 0.62);
       const alpha = 0.78 * Math.min(1, (fc.r - shadow * 1.05) / (shadow * 0.5)) * Math.min(1, (far - fc.r) / (far * 0.2) + 0.25);
