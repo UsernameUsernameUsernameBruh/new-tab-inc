@@ -1,0 +1,18 @@
+{
+  "windows": {
+    "result": "success",
+    "outputs": {}
+  },
+  "mac": {
+    "result": "success",
+    "outputs": {}
+  },
+  "ios": {
+    "result": "success",
+    "outputs": {}
+  },
+  "android": {
+    "result": "success",
+    "outputs": {}
+  }
+}

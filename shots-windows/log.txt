@@ -1,0 +1,6 @@
+1 home: https://newtabinc.com/ | New Tab Inc – 140+ Free Browser Games, No Download | cards 203
+2 lemon: https://newtabinc.com/games/lemon-adventure.html | WebGL missing message: false
+3 outside link kept app on: https://newtabinc.com/play.html?g=lemon-adventure
+4 offline page: asar/offline.html?to=https%3A%2F%2Fnewtabinc.com%2F%3Foffline-test | No internet
+5 back online: https://newtabinc.com/?offline-test
+6 save kept after restart: kept

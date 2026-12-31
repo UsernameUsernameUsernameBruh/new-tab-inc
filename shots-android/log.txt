@@ -1,0 +1,8 @@
+1-home     topResumedActivity=ActivityRecord{537fcaa u0 com.newtabinc.app/.MainActivity t8}
+2-game     topResumedActivity=ActivityRecord{537fcaa u0 com.newtabinc.app/.MainActivity t8}
+2b-playing     topResumedActivity=ActivityRecord{537fcaa u0 com.newtabinc.app/.MainActivity t8}
+3-back     topResumedActivity=ActivityRecord{537fcaa u0 com.newtabinc.app/.MainActivity t8}
+4-offline     topResumedActivity=ActivityRecord{537fcaa u0 com.newtabinc.app/.MainActivity t8}
+5-online-again     topResumedActivity=ActivityRecord{537fcaa u0 com.newtabinc.app/.MainActivity t8}
+6-after-tap     topResumedActivity=ActivityRecord{537fcaa u0 com.newtabinc.app/.MainActivity t8}
+12-31 23:14:06.161   936   936 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
