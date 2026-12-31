@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,follow">
 <title>Play – New Tab Inc</title>
 <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -14,6 +14,7 @@
   button,a{font:600 .9rem system-ui,sans-serif;padding:9px 16px;border-radius:10px;border:1px solid #4a372d;background:#1c1411;color:#fff5ea;cursor:pointer;text-decoration:none;white-space:nowrap}
   #full{background:#e8a87c;border-color:#e8a87c;color:#1a0f09}
   iframe{flex:1;width:100%;border:0;background:#fff;min-height:0}
+  #pads{display:none}
   #menu{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
   #menu[hidden],iframe[hidden]{display:none}
   #menu h2{margin:0 0 6px;font-size:2rem}
@@ -27,6 +28,7 @@
 <header>
   <a href="/" id="home">&#8962; Home</a>
   <h1 id="name">New Tab Inc.</h1>
+  <button type="button" id="pads" aria-label="Show or hide the touch controls">&#127918;</button>
   <button type="button" id="full">&#9974; Full screen</button>
 </header>
 <div id="menu" hidden>
@@ -37,6 +39,7 @@
 </div>
 <iframe id="game" title="Game" allow="fullscreen; autoplay; gamepad; clipboard-write; camera; microphone"></iframe>
 <script src="/sfx.js"></script>
+<script src="/touch.js?v=1"></script>
 <script>
   const slug = new URLSearchParams(location.search).get('g') || '';
   const frame = document.getElementById('game');
@@ -88,6 +91,8 @@
     frame.hidden = false;
     frame.src = '/games/' + slug + '.html';
   }
+
+  if (valid && window.NTITouch) NTITouch.init(slug, frame);
 
   if (!valid) location.replace('/');
   else if (!long) start();
