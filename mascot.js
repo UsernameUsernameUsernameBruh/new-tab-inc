@@ -215,10 +215,8 @@ function pullJumper(svg) {
     g.fillStyle = '#ff7a2f';
   }
   function brick(p, now, w = S, h = S) {
-    const x = p.x - w / 2, y = p.y - h / 2;
-    g.beginPath(); g.roundRect(x + 4, y - 4, 8, 7, 2); g.roundRect(x + w - 12, y - 4, 8, 7, 2); g.fill(); // studs
-    g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill();
-    g.save(); g.strokeStyle = 'rgba(90,30,0,.55)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 5.5); g.stroke(); g.restore();
+    g.beginPath(); g.ellipse(p.x, p.y, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill();
+    g.save(); g.strokeStyle = 'rgba(90,30,0,.55)'; g.lineWidth = 1; g.beginPath(); g.ellipse(p.x, p.y, w / 2 - 0.5, h / 2 - 0.5, 0, 0, Math.PI * 2); g.stroke(); g.restore();
     eyes(p, now);
   }
 
