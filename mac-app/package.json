@@ -2,38 +2,96 @@
   "name": "new-tab-inc",
   "productName": "New Tab Inc",
   "version": "1.0.0",
-  "description": "New Tab Inc games for Mac. Opens the live newtabinc.com.",
+  "description": "New Tab Inc games. Opens the live newtabinc.com.",
   "author": "New Tab Inc",
   "private": true,
   "main": "main.js",
-  "scripts": { "dist": "electron-builder --mac --publish never" },
-  "devDependencies": { "electron": "45.8.3", "electron-builder": "^26.0.0" },
+  "scripts": {
+    "dist": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "^26.0.0"
+  },
   "build": {
     "appId": "com.newtabinc.app",
     "productName": "New Tab Inc",
-    "files": ["main.js", "offline.html"],
-    "electronLanguages": ["en", "ru", "sr"],
+    "files": [
+      "main.js",
+      "offline.html"
+    ],
+    "electronLanguages": [
+      "en",
+      "ru",
+      "sr"
+    ],
     "mac": {
       "category": "public.app-category.games",
       "icon": "build/icon.icns",
       "identity": "-",
       "hardenedRuntime": false,
-      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Some games can use your microphone if you turn it on in the game.",
         "NSCameraUsageDescription": "Some games can use your camera if you turn it on in the game."
-      }
+      },
+      "artifactName": "New-Tab-Inc-${arch}-app.${ext}"
     },
     "dmg": {
       "title": "New Tab Inc",
       "artifactName": "New-Tab-Inc-${arch}.${ext}",
       "background": "build/background.png",
-      "window": { "width": 600, "height": 400 },
+      "window": {
+        "width": 600,
+        "height": 400
+      },
       "iconSize": 112,
       "contents": [
-        { "x": 160, "y": 210, "type": "file" },
-        { "x": 440, "y": 210, "type": "link", "path": "/Applications" }
+        {
+          "x": 160,
+          "y": 210,
+          "type": "file"
+        },
+        {
+          "x": 440,
+          "y": 210,
+          "type": "link",
+          "path": "/Applications"
+        }
       ]
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "New-Tab-Inc-Setup.${ext}",
+      "shortcutName": "New Tab Inc"
     }
   }
 }

@@ -1,4 +1,4 @@
-// New Tab Inc for Mac: a window onto the live newtabinc.com, so the app always matches the website.
+// New Tab Inc for Mac and Windows: a window onto the live newtabinc.com, so the app always matches the website.
 const { app, BrowserWindow, Menu, shell, session, screen, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,7 @@ function readState() {
 
 function createWindow() {
   win = new BrowserWindow({
-    ...readState(), minWidth: 420, minHeight: 480, title: 'New Tab Inc', backgroundColor: '#0b0705',
+    ...readState(), minWidth: 420, minHeight: 480, title: 'New Tab Inc', autoHideMenuBar: true, backgroundColor: '#0b0705',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   const wc = win.webContents;
@@ -56,14 +56,14 @@ function createWindow() {
 
 const go = (fn) => () => { if (!win) createWindow(); else fn(win.webContents); };
 const menu = () => Menu.buildFromTemplate([
-  { role: 'appMenu' },
+  ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
   { role: 'editMenu' },
   { label: 'Games', submenu: [
-    { label: 'All Games', accelerator: 'Cmd+Shift+H', click: go((wc) => wc.loadURL(HOME)) },
-    { label: 'Back', accelerator: 'Cmd+[', click: go((wc) => wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack()) },
-    { label: 'Forward', accelerator: 'Cmd+]', click: go((wc) => wc.navigationHistory.canGoForward() && wc.navigationHistory.goForward()) },
+    { label: 'All Games', accelerator: 'CmdOrCtrl+Shift+H', click: go((wc) => wc.loadURL(HOME)) },
+    { label: 'Back', accelerator: 'CmdOrCtrl+[', click: go((wc) => wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack()) },
+    { label: 'Forward', accelerator: 'CmdOrCtrl+]', click: go((wc) => wc.navigationHistory.canGoForward() && wc.navigationHistory.goForward()) },
     { type: 'separator' },
-    { label: 'Get Latest Version of This Page', accelerator: 'Cmd+R', click: go((wc) => wc.reloadIgnoringCache()) },
+    { label: 'Get Latest Version of This Page', accelerator: 'CmdOrCtrl+R', click: go((wc) => wc.reloadIgnoringCache()) },
     { type: 'separator' },
     { label: 'Open in Browser', click: go((wc) => openOutside(isOurs(wc.getURL()) ? wc.getURL() : HOME)) }
   ] },
