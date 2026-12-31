@@ -103,7 +103,8 @@ function floatJumper(slot) {
     box.style.width = pos.w + 'px';
     box.style.opacity = pos.a;
     box.style.transform = `translate(${pos.x}px,${pos.y}px) rotate(${ang}rad) scale(${1 + s},${1 - s * 0.55}) rotate(${-ang}rad)`;
-    liquid(cx, cy, pos.w, sx, sy, dt);
+    const left = svg.style.scale === '' ? 1 : +svg.style.scale; // smaller once pieces have been pulled off
+    if (left > 0) liquid(cx, cy, pos.w * left, sx, sy, dt); else { tail = []; drops = []; trail.style.display = 'none'; }
     if (!out && !flying) {
       slot.appendChild(svg); slot.style.height = ''; box.style.display = 'none';
       prev = null; tail = []; drops = []; trail.style.display = 'none'; running = false;
@@ -140,7 +141,8 @@ function floatJumper(slot) {
   check();
 }
 
-// Grab the mascot and pull: a piece of him stretches off, then flows back into him.
+// Grab the mascot and pull: pieces tear off him and stay wherever you leave them.
+// Each piece he loses makes him smaller, until he is gone. Drop a piece back inside him to return it.
 function pullJumper(svg) {
   const body = svg.querySelector('g');
   const canvas = document.createElement('canvas');
@@ -151,57 +153,38 @@ function pullJumper(svg) {
   svg.style.pointerEvents = 'none';
   svg.style.transition = 'scale .25s cubic-bezier(.3,2.2,.5,1)';
   body.style.cssText = 'pointer-events:visiblePainted;cursor:grab';
-  let pieces = [], last = 0, running = false;
+  const S = 30;          // size of a piece
+  const TOTAL = 10;      // after this many pieces there is nothing left of him
+  let pieces = [], last = 0, running = false, quiet = 0;
 
-  const shape = () => { const r = svg.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.47, w: r.width }; };
-
-  // Pieces dropped on the search bar stay as bricks that snap onto it and onto each other.
-  // A brick's place is a grid cell: col counts from the bar's left end, row from its top edge.
-  const S = 30;
-  const bar = () => document.getElementById('searchInput');
-  const seated = () => pieces.filter((p) => p.landed);
-  const seat = (p, b) => ({ x: b.left + (p.col + 0.5) * S, y: b.top - (p.row + 0.5) * S });
-  const landedAt = (x, y) => pieces.find((p) => p.landed && Math.abs(x - p.x) <= S / 2 && Math.abs(y - p.y) <= S / 2);
+  const out = () => pieces.filter((p) => !p.stuck).length;
+  const size = () => Math.max(0, 1 - out() / TOTAL);
+  // where he is and how wide he would be at full size (still known after he has vanished)
+  const shape = () => { const r = svg.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: svg.parentNode.clientWidth }; };
+  const inside = (x, y) => { const me = shape(); return Math.hypot(x - me.x, y - me.y) < me.w * Math.max(0.2, 0.3 * size()); };
   const run = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
-  const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-  // the free cell nearest the drop: on the bar itself, or touching a brick that is already there
-  function spot(x, y) {
-    if (!bar()) return null;
-    const b = bar().getBoundingClientRect(), used = new Set(seated().map((q) => q.col + ',' + q.row)), cells = [];
-    for (let c = 0; c < Math.floor(b.width / S); c++) cells.push([c, 0]);
-    seated().forEach((q) => NEXT.forEach(([dc, dr]) => { if (q.row + dr >= 0) cells.push([q.col + dc, q.row + dr]); }));
-    let best = null, near = 56;
-    cells.forEach(([col, row]) => {
-      const at = seat({ col, row }, b), d = Math.hypot(x - at.x, y - at.y);
-      if (!used.has(col + ',' + row) && d < near && at.x > S / 2 && at.x < document.documentElement.clientWidth - S / 2) { best = { col, row }; near = d; }
+  // A placed piece is pinned to the page (measured from its middle line), or to the screen if left on the header.
+  const spot = (p) => ({ x: document.documentElement.clientWidth / 2 + p.ox, y: p.oy - (p.pinned ? 0 : scrollY) });
+  function place(p, x, y) {
+    // dropped almost touching another piece: they click together
+    pieces.forEach((q) => {
+      if (q === p || !q.landed) return;
+      const d = Math.hypot(x - q.x, y - q.y);
+      if (d > S * 0.7 && d < S + 8) { x = q.x + (x - q.x) * S / d; y = q.y + (y - q.y) * S / d; }
     });
-    return best;
+    const pinned = y < 64;
+    Object.assign(p, { landed: true, pinned, ox: x - document.documentElement.clientWidth / 2, oy: y + (pinned ? 0 : scrollY), t: 0, tail: [] });
   }
-  function land(p, at) {
-    Object.assign(p, at, { landed: true, stuck: false, t: 0, tail: [] });
-    if (seated().length > 30) { seated()[0].landed = false; settle(); } // the oldest one goes home
-  }
-  // bricks that no longer connect down to the bar flow back to him
-  function settle() {
-    const all = seated(), held = new Set(), b = bar().getBoundingClientRect(), cols = Math.floor(b.width / S);
-    const queue = all.filter((q) => q.row === 0 && q.col >= 0 && q.col < cols);
-    queue.forEach((q) => held.add(q));
-    while (queue.length) {
-      const q = queue.pop();
-      all.forEach((o) => { if (!held.has(o) && Math.abs(o.col - q.col) + Math.abs(o.row - q.row) === 1) { held.add(o); queue.push(o); } });
-    }
-    all.forEach((o) => { if (!held.has(o)) { o.landed = false; o.t = 0; o.vx = o.vy = 0; } });
-  }
+  const landedAt = (x, y) => [...pieces].reverse().find((p) => p.landed && Math.hypot(x - p.x, y - p.y) <= S / 2 + 2);
   function grab(p, e) {
-    const was = p.landed;
+    pieces.splice(pieces.indexOf(p), 1); pieces.push(p); // the one in your hand is on top
     Object.assign(p, { id: e.pointerId, held: true, landed: false, hx: e.clientX, hy: e.clientY, sx: e.clientX, sy: e.clientY, t: 0, vx: 0, vy: 0 });
-    if (was) settle();
     document.documentElement.style.cursor = 'grabbing';
     run();
   }
 
-  // every brick has the same two plain eyes, and they follow the cursor
+  // every piece has the same two plain eyes, and they follow the cursor
   let px = 0, py = 0, moved = -1e4;
   const watch = (e) => { px = e.clientX; py = e.clientY; moved = performance.now(); };
   addEventListener('pointermove', watch, { passive: true });
@@ -214,59 +197,40 @@ function pullJumper(svg) {
     [-1, 1].forEach((side) => { g.beginPath(); g.roundRect(p.x + side * 5.5 - 3 + ex * 5, p.y - h / 2 + ey * 6, 6, h, Math.min(3, h / 2)); g.fill(); });
     g.fillStyle = '#ff7a2f';
   }
-  function brick(p, now, w = S, h = S) {
+  function circle(p, now, w = S, h = S) {
     g.beginPath(); g.ellipse(p.x, p.y, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill();
     g.save(); g.strokeStyle = 'rgba(90,30,0,.55)'; g.lineWidth = 1; g.beginPath(); g.ellipse(p.x, p.y, w / 2 - 0.5, h / 2 - 0.5, 0, 0, Math.PI * 2); g.stroke(); g.restore();
     eyes(p, now);
   }
 
   body.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // don't scroll while pulling him
-  addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; if (landedAt(t.clientX, t.clientY)) e.preventDefault(); }, { passive: false, capture: true });
+  addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; if (pieces.some((p) => p.held) || landedAt(t.clientX, t.clientY)) e.preventDefault(); }, { passive: false, capture: true });
   body.addEventListener('pointerdown', (e) => {
-    if (e.button > 0) return;
+    if (e.button > 0 || size() === 0) return;
     e.preventDefault();
-    const me = shape();
-    const p = { stuck: true, x: e.clientX, y: e.clientY, vx: 0, vy: 0, r: S / 2, tail: [] };
+    const p = { stuck: true, x: e.clientX, y: e.clientY, vx: 0, vy: 0, tail: [] };
     pieces.push(p); grab(p, e);
   });
   addEventListener('pointerdown', (e) => {
     const p = e.button > 0 ? null : landedAt(e.clientX, e.clientY);
     if (!p) return;
     e.preventDefault(); e.stopPropagation(); grab(p, e);
-    p.sat = true;
   }, true);
+  // dragging a piece must not also click whatever is underneath it
+  addEventListener('click', (e) => { if (performance.now() < quiet) { e.preventDefault(); e.stopPropagation(); } }, true);
   addEventListener('pointermove', (e) => pieces.forEach((p) => { if (p.held && p.id === e.pointerId) { p.hx = e.clientX; p.hy = e.clientY; } }), { passive: true });
   const drop = (e) => {
     pieces.forEach((p) => {
       if (!p.held || p.id !== e.pointerId) return;
-      p.held = false; p.t = 0;
-      const tapped = p.sat && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 6; // a tap on a sitting piece sends it home
-      p.sat = false;
-      const at = e.type === 'pointerup' && !tapped ? spot(e.clientX, e.clientY) : null;
-      if (at) { p.x = e.clientX; p.y = e.clientY; land(p, at); }
+      p.held = false; p.t = 0; quiet = performance.now() + 60;
+      const x = e.type === 'pointerup' ? e.clientX : p.hx, y = e.type === 'pointerup' ? e.clientY : p.hy;
+      // never torn off, or put back inside him: it flows home. Otherwise it stays right here.
+      if (!p.stuck && !inside(x, y)) { p.x = x; p.y = y; place(p, x, y); }
     });
     document.documentElement.style.cursor = '';
   };
   addEventListener('pointerup', drop);
   addEventListener('pointercancel', drop);
-
-  // the logo look (white eyes, slightly tilted) with a different expression for each piece
-  function face(p, now) {
-    const r = p.r, blink = (now / 1000 + p.face * 0.7) % 3.6 < 0.14;
-    g.save(); g.translate(p.x, p.y); g.rotate([-0.16, 0.14, 0, -0.1, 0.2, 0.05, -0.22][p.face]);
-    g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = r * 0.16; g.lineCap = 'round';
-    const eye = (x, w, h) => { const hh = blink ? r * 0.14 : h; g.beginPath(); g.roundRect(x * r - w / 2, -r * 0.08 - hh / 2, w, hh, Math.min(w, hh) / 2); g.fill(); };
-    const arc = (x, y, rad, a, b) => { g.beginPath(); g.arc(x * r, y * r, rad * r, a * Math.PI, b * Math.PI); g.stroke(); };
-    const W = r * 0.34, H = r * 0.9;
-    if (p.face === 0) { eye(-0.3, W, H); eye(0.3, W, H); }                                             // the logo itself
-    if (p.face === 1) { eye(-0.3, W, H * 0.8); arc(0.34, 0, 0.2, 1.1, 1.9); arc(0, 0.34, 0.24, 0.15, 0.85); } // wink
-    if (p.face === 2) { arc(-0.34, 0, 0.2, 1.1, 1.9); arc(0.34, 0, 0.2, 1.1, 1.9); arc(0, 0.18, 0.34, 0.15, 0.85); } // happy
-    if (p.face === 3) { eye(-0.32, r * 0.46, r * 0.46); eye(0.32, r * 0.46, r * 0.46); arc(0, 0.5, 0.14, 0, 2); } // surprised
-    if (p.face === 4) { eye(-0.3, W, H); eye(0.32, r * 0.24, H * 0.5); }                              // curious
-    if (p.face === 5) { eye(-0.32, r * 0.42, r * 0.16); eye(0.32, r * 0.42, r * 0.16); arc(0, 0.42, 0.14, 0.1, 0.9); } // sleepy
-    if (p.face === 6) { eye(-0.3, W, H * 0.6); eye(0.3, W, H * 0.6); g.beginPath(); g.moveTo(-r * 0.6, -r * 0.62); g.lineTo(-r * 0.16, -r * 0.4); g.moveTo(r * 0.6, -r * 0.62); g.lineTo(r * 0.16, -r * 0.4); g.stroke(); } // grumpy
-    g.restore();
-  }
 
   function frame(now) {
     const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000)); last = now;
@@ -275,63 +239,55 @@ function pullJumper(svg) {
     if (canvas.width !== Math.round(vw * k) || canvas.height !== Math.round(vh * k)) { canvas.width = vw * k; canvas.height = vh * k; }
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, vw, vh);
     g.fillStyle = g.strokeStyle = '#ff7a2f'; g.lineCap = 'round';
-    // lower rows are drawn first so upper bricks sit over their studs; loose pieces go on top
-    pieces.sort((a, b) => (a.landed ? a.row : 1e3) - (b.landed ? b.row : 1e3));
+    const tear = Math.max(22, me.w * size() * 0.24); // how far you pull before a piece rips off
     pieces = pieces.filter((p) => {
       p.t += dt;
       if (p.landed) {
-        // clicks into place with a small squash, then stays glued to the bar while the page scrolls
-        const to = seat(p, bar().getBoundingClientRect()), f = p.t > 0.3 ? 1 : 1 - Math.exp(-18 * dt);
+        const to = spot(p), f = p.t > 0.3 ? 1 : 1 - Math.exp(-18 * dt);
         p.x += (to.x - p.x) * f; p.y += (to.y - p.y) * f;
         const squash = Math.sin(p.t * 20) * 0.18 * Math.exp(-p.t * 7);
-        if (p.y > 64 + S / 2) brick(p, now, S * (1 + squash), S * (1 - squash)); // never over the header
+        if (p.pinned || p.y > 64 + S / 2) circle(p, now, S * (1 + squash), S * (1 - squash)); // otherwise it has scrolled under the header
         return true;
       }
       if (p.held) {
         // the piece follows your finger a little late, like something thick
-        const ox = p.x, oy = p.y, f = 1 - Math.pow(0.0001, dt);
+        const f = 1 - Math.pow(0.0001, dt), ox = p.x, oy = p.y;
         p.x += (p.hx - p.x) * f; p.y += (p.hy - p.y) * f;
         p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt;
+        if (p.stuck && Math.hypot(p.hx - p.sx, p.hy - p.sy) > tear) p.stuck = false;
       } else {
         // flowing home: pulled toward him, faster the longer it has been loose
-        const pull = 50 + p.t * 200;
-        p.vx += (me.x - p.x) * pull * dt; p.vy += (me.y - p.y) * pull * dt;
-        const damp = Math.exp(-15 * dt); p.vx *= damp; p.vy *= damp;
+        const pull = 50 + p.t * 200, damp = Math.exp(-15 * dt);
+        p.vx = (p.vx + (me.x - p.x) * pull * dt) * damp; p.vy = (p.vy + (me.y - p.y) * pull * dt) * damp;
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.tail.push({ x: p.x, y: p.y, t: 0 });
       }
       p.tail.forEach((q) => { q.t += dt; });
       p.tail = p.tail.filter((q) => q.t < 0.18);
       const dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy) || 1;
-      if (!p.held && ((d < me.w * 0.18 && p.t > 0.08) || p.t > 2.5)) return false;
-      const snap = me.w * 1.25;
-      if (p.held && d > snap) p.stuck = false;
-      else if (p.held && d < me.w * 0.3) p.stuck = true; // pushed back in: it joins again
-      const inside = d < me.w * 0.24;
-      if (p.stuck && p.held && !inside) {
-        // the neck: thick at both ends, thinner in the middle the further you pull
-        const ux = dx / d, uy = dy / d, ax = me.x + ux * me.w * 0.18, ay = me.y + uy * me.w * 0.18;
-        const thin = Math.max(0.12, 1 - d / snap), nx = -uy, ny = ux, A = p.r * 1.05, B = p.r * 0.85, mx = (ax + p.x) / 2, my = (ay + p.y) / 2 + d * 0.04, M = p.r * thin * 0.8;
+      if (!p.held && (d < me.w * 0.18 || p.t > 2.5)) return false;
+      if (p.held && p.stuck) {
+        // the neck that still joins it to him, thinning until it tears
+        const ux = dx / d, uy = dy / d, ax = me.x + ux * me.w * size() * 0.15, ay = me.y + uy * me.w * size() * 0.15;
+        const thin = Math.max(0.25, 1 - Math.hypot(p.hx - p.sx, p.hy - p.sy) / tear), nx = -uy, ny = ux, A = S * 0.55, B = S * 0.45, mx = (ax + p.x) / 2, my = (ay + p.y) / 2;
         g.beginPath();
         g.moveTo(ax + nx * A, ay + ny * A);
-        g.quadraticCurveTo(mx + nx * M, my + ny * M, p.x + nx * B, p.y + ny * B);
+        g.quadraticCurveTo(mx + nx * S * 0.35 * thin, my + ny * S * 0.35 * thin, p.x + nx * B, p.y + ny * B);
         g.lineTo(p.x - nx * B, p.y - ny * B);
-        g.quadraticCurveTo(mx - nx * M, my - ny * M, ax - nx * A, ay - ny * A);
+        g.quadraticCurveTo(mx - nx * S * 0.35 * thin, my - ny * S * 0.35 * thin, ax - nx * A, ay - ny * A);
         g.closePath(); g.fill();
-      }
-      for (let i = 1; i < p.tail.length; i++) {
-        const a = p.tail[i - 1], b = p.tail[i];
-        g.lineWidth = 1.7 * p.r * (1 - b.t / 0.18);
-        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-      }
-      if (!inside) {
-        if (!p.stuck) brick(p, now); // broken off: it is a little brick now
-        else { g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r, 0, 0, Math.PI * 2); g.fill(); }
+        g.beginPath(); g.arc(p.x, p.y, S / 2, 0, Math.PI * 2); g.fill();
+      } else {
+        for (let i = 1; i < p.tail.length; i++) {
+          const a = p.tail[i - 1], b = p.tail[i];
+          g.lineWidth = S * 0.8 * (1 - b.t / 0.18);
+          g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+        }
+        if (!p.stuck) circle(p, now);
       }
       return true;
     });
-    // he is a bit smaller while a piece is off him, and bounces back when it returns
-    svg.style.scale = String(1 - Math.min(0.12, pieces.filter((p) => !p.stuck || !p.held).length * 0.04));
+    svg.style.scale = String(size());
     if (!pieces.length) { canvas.style.display = 'none'; running = false; return; }
     requestAnimationFrame(frame);
   }
