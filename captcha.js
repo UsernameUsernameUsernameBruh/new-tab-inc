@@ -1,9 +1,12 @@
 // The "I am not a robot" box by New Tab Industries. Just for fun: it protects nothing and sends nothing.
 // Wiggle the mouse (or a finger) in curls before ticking it and you are in. Move straight, or not at all,
 // and you get a "find our mascot" puzzle. After 5 misses there is a Skip button.
-// It is shown once per visit (per browser tab).
+// It shows on every visit and reload, and half the time when you come back from a game.
+// Even a curly mover gets the puzzle now and then.
 (function () {
-  try { if (sessionStorage.getItem('ntiHuman')) return; } catch (e) { /* storage blocked: just show it */ }
+  const nav = performance.getEntriesByType('navigation')[0];
+  const comingBack = (nav && nav.type === 'back_forward') || (nav && nav.type === 'navigate' && document.referrer.startsWith(location.origin + '/'));
+  try { if (comingBack && sessionStorage.getItem('ntiHuman') && Math.random() < 0.5) return; } catch (e) { /* storage blocked: just show it */ }
 
   const O = '#ff7a2f', NS = 'http://www.w3.org/2000/svg';
   const css = document.createElement('style');
@@ -122,7 +125,7 @@
       }
       angle = a; from = p; length += d;
     }
-    return length > 150 && turned > 3.2;
+    return length > 250 && turned > 5.5; // about one full loop
   }
 
   // the liquid trail that follows the pointer
@@ -159,7 +162,7 @@
   const box = gate.querySelector('.nti-check');
   box.addEventListener('click', () => {
     if (box.classList.contains('busy') || box.classList.contains('ok')) return;
-    const human = curly();
+    const human = curly() && Math.random() < 0.5; // half of the curly ones still get the puzzle
     box.classList.add('busy');
     setTimeout(() => {
       if (!human) { puzzle(); return; }
