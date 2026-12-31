@@ -13,6 +13,13 @@
   button,a{font:600 .9rem system-ui,sans-serif;padding:9px 16px;border-radius:10px;border:1px solid #4a372d;background:#1c1411;color:#fff5ea;cursor:pointer;text-decoration:none;white-space:nowrap}
   #full{background:#e8a87c;border-color:#e8a87c;color:#1a0f09}
   iframe{flex:1;width:100%;border:0;background:#fff;min-height:0}
+  #menu{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+  #menu[hidden],iframe[hidden]{display:none}
+  #menu h2{margin:0 0 6px;font-size:2rem}
+  #menu button{width:min(260px,80vw);font-size:1.05rem;padding:14px}
+  #cont{background:#e8a87c;border-color:#e8a87c;color:#1a0f09}
+  #menu button:disabled{opacity:.4;cursor:default}
+  #menu p{margin:0;font-size:.85rem;color:#bfae9f}
 </style>
 </head>
 <body>
@@ -21,6 +28,12 @@
   <h1 id="name">New Tab Inc.</h1>
   <button type="button" id="full">&#9974; Full screen</button>
 </header>
+<div id="menu" hidden>
+  <h2 id="menuName"></h2>
+  <button type="button" id="cont">&#9654; Continue</button>
+  <button type="button" id="newGame">&#10010; New game</button>
+  <p>Progress is saved in this browser.</p>
+</div>
 <iframe id="game" title="Game" allow="fullscreen; autoplay; gamepad; clipboard-write; camera; microphone"></iframe>
 <script src="/sfx.js"></script>
 <script>
@@ -29,10 +42,85 @@
   const full = document.getElementById('full');
   const home = document.getElementById('home');
   const root = document.documentElement;
-  if (!/^[a-z0-9_-]+$/i.test(slug)) location.replace('/');
-  else frame.src = '/games/' + slug + '.html';
+  // Long games get a start menu. Each entry is the name and where the game keeps its save.
+  const LONG = {
+    'lemon-adventure': ['Lemon Adventure', 'lemon_saucer_save_v2'],
+    'my-ordinary-nti-life': ['My Ordinary NTi Life', 'nti_tool_stack_ai_crew_v1'],
+    'copy-of-nti-clicker': ['Tabminers', 'tabminers_save_data'],
+    'press-the-butin': ['Press the Butin', 'impossible_button_5stages_v4'],
+    'tamagotchi': ['Tamagotchi', 'nti_save_tamagotchi'],
+    'stock-game': ['Stock Game', 'nti_save_stock'],
+    'momo-factory': ['Momo Factory', 'nti_save_momo']
+  };
+  // Games that could not save on their own: what to remember and how to put it back.
+  // These run inside the game page.
+  const ADD_SAVE = {
+    'tamagotchi': {
+      read: 'isGameOver ? null : { hunger, happy, pet: currentEmoji }',
+      write: "hunger = s.hunger; happy = s.happy; currentEmoji = s.pet; document.getElementById('pet-emoji').innerText = s.pet; document.getElementById('pet-select').value = s.pet; updateUI();"
+    },
+    'stock-game': {
+      read: '({ user, prices: Object.fromEntries(Object.keys(assets).map((k) => [k, assets[k].price])) })',
+      write: "Object.assign(user, s.user); for (const k in s.prices) { assets[k].price = s.prices[k]; document.getElementById('price-' + k).innerText = '$' + formatMoney(s.prices[k]); document.getElementById('owned-' + k).innerText = user.portfolio[k]; } updateDashboard();"
+    },
+    'momo-factory': {
+      read: '({ score })',
+      write: "score = s.score; document.getElementById('score').innerText = score;"
+    }
+  };
+  const menu = document.getElementById('menu');
+  const valid = /^[a-z0-9_-]+$/i.test(slug);
+  const long = Object.prototype.hasOwnProperty.call(LONG, slug) ? LONG[slug] : null;
+  let started = false;
+
+  function saveNow() {
+    const add = ADD_SAVE[slug];
+    if (!add || !started) return;
+    try {
+      const data = frame.contentWindow.eval(add.read);
+      if (data) localStorage.setItem(long[1], JSON.stringify(data));
+      else localStorage.removeItem(long[1]);
+    } catch (e) {}
+  }
+  function start() {
+    menu.hidden = true;
+    frame.hidden = false;
+    frame.src = '/games/' + slug + '.html';
+  }
+
+  if (!valid) location.replace('/');
+  else if (!long) start();
+  else {
+    frame.hidden = true;
+    menu.hidden = false;
+    document.getElementById('menuName').textContent = long[0];
+    document.getElementById('name').textContent = long[0];
+    const cont = document.getElementById('cont');
+    const fresh = document.getElementById('newGame');
+    let saved = null;
+    try { saved = localStorage.getItem(long[1]); } catch (e) {}
+    cont.disabled = !saved;
+    cont.addEventListener('click', start);
+    let sure = false;
+    fresh.addEventListener('click', () => {
+      if (saved && !sure) { sure = true; fresh.textContent = 'Erase save? Click again'; return; }
+      try { localStorage.removeItem(long[1]); } catch (e) {}
+      start();
+    });
+  }
+  setInterval(saveNow, 2000);
+  addEventListener('pagehide', saveNow);
 
   frame.addEventListener('load', () => {
+    if (!frame.getAttribute('src')) return;
+    const add = ADD_SAVE[slug];
+    if (add) {
+      try {
+        const data = localStorage.getItem(long[1]);
+        if (data) frame.contentWindow.eval('(function (s) { ' + add.write + ' })(' + data + ')');
+      } catch (e) {}
+      started = true;
+    }
     let title = '';
     try { title = frame.contentDocument.title; } catch (e) {}
     title = title.split(' © ')[0] || slug.replace(/-/g, ' ');
@@ -41,7 +129,7 @@
     frame.focus();
   });
 
-  home.addEventListener('click', (e) => { e.preventDefault(); setTimeout(() => { location.href = '/'; }, 120); });
+  home.addEventListener('click', (e) => { e.preventDefault(); saveNow(); setTimeout(() => { location.href = '/'; }, 120); });
 
   const current = () => document.fullscreenElement || document.webkitFullscreenElement;
   const enter = root.requestFullscreen || root.webkitRequestFullscreen;
