@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://newtabinc.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=Dela+Gothic+One&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
 <style>
   :root {
     --bg: #060403;
@@ -815,6 +815,19 @@
   @media (prefers-reduced-motion: reduce) {
     .tile-wrap.launch-selected, #launchFlash.on { animation: none !important; }
   }
+
+  /* Tidier layout */
+  .show-all { display: flex; justify-content: center; margin-top: 24px; }
+  .show-all .btn-ghost { padding: 12px 22px; font-size: 0.9rem; }
+  .az-list { border-top: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .az-row { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 14px; gap: 10px; flex-wrap: nowrap; }
+  .az-left > div { min-width: 0; }
+  .az-left h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .az-left .card-meta, .az-actions .btn-ghost { display: none; }
+  .az-actions { flex-shrink: 0; }
+  @media (max-width: 600px) { .topbar-inner { gap: 10px; padding: 0 14px; } .brand { font-size: 0.95rem; } .nav-links { display: flex !important; gap: 11px; font-size: 0.8rem; } #openPortalInfoBtn { display: none; } }
+  @media (max-width: 420px) { .nav-links a[href="#featured"] { display: none; } }
+  @media (max-width: 360px) { .az-list { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -973,7 +986,7 @@
         <tr><td>name</td><td>JSCraft</td></tr>
         <tr><td>description</td><td>Mine and Place</td></tr>
         <tr><td>info</td><td>Game</td></tr>
-        <tr><td>link</td><td>https://www.newtabinc.com/live-player-map-count/</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/jscraft/</td></tr>
         <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjUsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjZmZmNWU5IiwiIzhmNjczOSIsIiNmMGE0NmUiLCIjNjQ3NDhiIiwiIzM4YmRmOCIsIiM4ZjY3MzgiXSwiZnJhbWVzIjpbIjU5LjNhMjAuYS5iLmEyMS5iMTUuN2MuYjE1LjNjYWNhYy5jLjVkOS4zY2FjYTJjMi4yZDJlZDkuN2MzLjVkOS5jLmMuYy5jMy5kMmUyZDkuYy5jLmMuYzMuNWQxMDEuIiwiNjEuMmEyNC5hMjIuZi5hLmE5LjdjMi5mMi5hMTEuM2NhY2FjLmYuNWQ5LjNjYWNhM2MuMmQyZWQ5LjdjMy41ZDkuYy5jLmMuYzMuZDJlMmQ5LmMuYy5jLmMzLjVkMTAxLiJdfQ</td></tr>
       </table>
     </td></tr>
@@ -1124,7 +1137,7 @@
         <tr><td>name</td><td>Redstone Studio PRO</td></tr>
         <tr><td>description</td><td>Launch Redstone Studio PRO directly from this portal.</td></tr>
         <tr><td>info</td><td>Beat it!</td></tr>
-        <tr><td>link</td><td>https://www.newtabinc.com/rock-paper-scissors-rps/</td></tr>
+        <tr><td>link</td><td>https://www.newtabinc.com/redstone-studio-pro/</td></tr>
         <tr><td>animation</td><td>A618:eyJ2IjoxLCJmcHMiOjgsImJnIjpbIiMxMjBiMGEiLCIjNGYyNDE5IiwiI2M5NmY0NCJdLCJ3IjoyNCwiaCI6MTUsInBhbCI6WyIjYjUxYTAwIiwiI2YwYTQ2ZSIsIiMxNzEyMTQiLCIjZmZmNWU5IiwiIzU1MDAwMCIsIiNlMzI0MDAiLCIjNjQ3NDhiIiwiI2UyMjQwMCIsIiMzOGJkZjgiXSwiZnJhbWVzIjpbIjExMy42YTIuN2I5LjJjZDNjMi4zYmRiZGI5LmQ0Y2QyLjNiZGJkYjkuZGNkMmNkMi43YjQuZS5lLmVkY2QyY2QyLmIuYi5iLmIzLmUuZS5lLjZhMi5iLmIuYi5iMTEyLiIsIjExMy42YTIuN2I5LjJjZDNjMi4zYmRiZDJiOC5kNGNkMi4zYmRiZGI5LmRjZDJjZDIuN2I0LmUuZS5lZGNkMmNkMi5iLmIuYi5iMy5lLmUuZS42YTIuYi5iLmIuYjExMi4iLCI4MS5mMjMuZzcuNmEyLjdiLmc3LjJjZDNjMi4zYmRiZDJiZzcuZDRjZDIuM2JkYmRiOS5kY2QyY2QyLjdiNC5lLmUuZWRjZDJjZDIuYi5iLmIuYjMuZS5lLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmUuZS5lZGNkMmNkMi5iLmIuYi5iMi5nZi5lLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguZS5lZGNkMmNkMi5iLmIuYi5iMi5nZi5lLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguZS5lZGNkMmNkMi5iLmIuYi5iMi5nZi5oLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguaC5lZGNkMmNkMi5iLmIuYi5iMi5nZi5oLmUuNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZhMi43YjkuMmNkM2MyLjNiZGJkYjIuZjYuZDRjZDIuM2JkYmQyYi5nNi5kY2QyY2QyLjdiMi5nLmguaC5lZGNkMmNkMi5iLmIuYi5iMi5nZi5oLmguNmEyLmIuYi5iLmIxMTIuIiwiMTEzLjZkMi43YjkuNmQyLjNiZGJkYjIuZjYuNmQyLjNiZGJkMmIuZzYuNmQyLjdiMi5nLmguaC5oNmQyLmIuYi5iLmIyLmdmLmguaC42ZDIuYi5iLmIuYjExMi4iLCIxMTMuNmEyLjdiOS4yY2QzYzIuM2JkYmRiMi5mNi5kNGNkMi4zYmRiZDJiLmc2LmRjZDJjZDIuN2IyLmcuaC5oLmhkY2QyY2QyLmIuYi5iLmIyLmdmLmguaC42YTIuYi5iLmIuYjExMi4iLCIxMTMuNmQyLjdiOS42ZDIuM2JkYmRiMi5mNi42ZDIuM2JkYmQyYi5nNi42ZDIuN2IyLmcuaC5oLmg2ZDIuYi5iLmIuYjIuZ2YuaC5oLjZkMi5iLmIuYi5iMTEyLiIsIjExMy42YTIuN2I5LjJjZDNjMi4zYmRiZGIyLmY2LmQ0Y2QyLjNiZGJkMmIuZzYuZGNkMmNkMi43YjIuZy5oLmguaGRjZDJjZDIuYi5iLmIuYjIuZ2YuaC5oLjZhMi5iLmIuYi5iMTEyLiIsIjE3LjNkMjAuMmQuNGQxMy4xMGQuZDEyLjZkLjVkMTEuNGQuOGQuN2IzLjEzZC4zYmRiZGIyLmY0ZC44ZC4zYmRiZDJiLmQyLjExZC43YjIuZC5oZGg5ZC5iLmIuYi5iMi5kZi4xMWQuYi5iLmIuYjIuNWQuOGQxNS45ZDE1LjdkMTguNGQyOC4iLCIzZC5kMTIuM2Q0LmQ1LjdkMy4yZC40ZC5kNi4yZDIuMTFkLjJkMy41ZC44ZC43ZC4yZDIuMTdkLmIyZDNiZC4xNWQuMzVkLjEyZGIzZGI4ZGgxMGRiNGQuYjE3ZGI0ZC5iLjE2ZDIuNGQyLjE1ZC4yZC4xOGQ3LjdkMi44ZDkuNGQ0LmQzLjRkLiIsIjM2MGQiLCIxMjEuN2kxNy5pMmJkYmRpMTcuM2JkYmRiMTcuN2kxNy5pLmkuaS5pMTcuaS5pLmkuaTExMi4iLCIxMjEuN2kxNy5pMmJkYmRpMTcuM2JkYmRiMTcuN2kxNy5pLmkuaS5pMTcuaS5pLmkuaTExMi4iLCIxMjEuN2IxNy4zYmRiZGIxNy4zYmRiZGIxNy43aTE3LmkuaS5pLmkxNy5pLmkuaS5pMTEyLiIsIjEyMS43YjE3LjNiZGJkYjE3LjNiZGJkYjE3LjdiMTcuYi5iLmIuYjE3LmIuYi5iLmIxMTIuIiwiMTIxLjdiMTcuM2JkYmRiMTcuM2JkYmRiMTcuN2IxNy5iLmIuYi5iMTcuYi5iLmIuYjExMi4iXX0</td></tr>
       </table>
     </td></tr>
@@ -2413,10 +2426,50 @@
 
   <canvas id="cosmos" aria-hidden="true"></canvas>
   <div class="vignette" aria-hidden="true"></div>
-  <div id="launchFlash" aria-hidden="true"></div>
+  <canvas id="ntiIntro" aria-hidden="true" title="Click to skip" style="position:fixed;inset:0;width:100%;height:100%;z-index:1000;cursor:pointer;display:none"></canvas>
+<script>
+(()=>{
+const ic=document.getElementById('ntiIntro');
+let seen=false;try{seen=sessionStorage.getItem('ntiIntro')==='1'}catch(e){}
+if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches){ic.remove();return}
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,TAU=Math.PI*2,ig=ic.getContext('2d');
+if(!ig||!ig.roundRect){ic.remove();return}
+const hex={};
+const col=c=>hex[c]||(hex[c]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255));
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const FN={N:['1...1','11..1','1.1.1','1..11','1...1'],T:['11111','..1..','..1..','..1..','..1..'],i:['.1.','...','.1.','.1.','.1.']};
+const CUBES=[];{let ox=0;const r=rng(4);for(const ch of'NTi'){const g=FN[ch];g.forEach((row,y)=>[...row].forEach((c,x)=>{if(c==='1')CUBES.push({x:ox+x,y:4-y,c:{N:'#5a3f8c',T:'#fff3dc',i:'#7fe0c0'}[ch],d:r()*.7+(4-y)*.1,a:r()*TAU})}));ox+=g[0].length+1}CUBES.forEach(c=>c.x-=(ox-2)/2);CUBES.sort((a,b)=>a.y-b.y||a.x-b.x)}
+const shade=(c,f)=>{const q=col(c);return`rgb(${q.map(v=>v*f*255|0)})`};
+function isoCube(g,x,y,s,c){const k=s*.34,p=(f,...a)=>{g.fillStyle=shade(c,f);g.beginPath();for(let i=0;i<a.length;i+=2)g.lineTo(x+a[i],y+a[i+1]);g.closePath();g.fill()},h=s/2+.5;p(1,-h,-h,-h+k,-h-k,h+k,-h-k,h,-h);p(.55,h,-h,h+k,-h-k,h+k,h-k,h,h);p(.86,-h,-h,h,-h,h,h,-h,h);p(.94,-h*.72,-h*.72,h*.72,-h*.72,h*.72,h*.72,-h*.72,h*.72)}
+function winBox(g,x,y,w,h,i,t){const r=Math.min(w,h)*.06,C=['#ff6b3d','#7fe0c0','#ffe07a','#ff7fae','#8f7cf0','#3d9fc4'];g.fillStyle='#fff3dc';g.beginPath();g.roundRect(x,y,w,h,r);g.fill();g.fillStyle=C[i%6];g.beginPath();g.roundRect(x+r,y-h*.09,w*.36,h*.2,[r,r,0,0]);g.fill();g.fillStyle='#cdb9cf';g.beginPath();g.roundRect(x+w*.05,y+h*.14,w*.9,h*.09,h*.05);g.fill();
+ g.save();g.beginPath();g.rect(x+w*.05,y+h*.28,w*.9,h*.66);g.clip();g.fillStyle='#33204a';g.fillRect(x,y+h*.28,w,h);const cx=x+w/2,cy=y+h*.61,u=h*.06,T2=t*3+i;g.fillStyle=C[(i+2)%6];const k=i%6;
+ if(k===0){g.fillRect(x+w*.1,cy+Math.sin(T2)*u*3-u*2,u*.7,u*4);g.fillRect(x+w*.87,cy-Math.sin(T2)*u*3-u*2,u*.7,u*4);g.beginPath();g.arc(cx+Math.sin(T2*1.3)*w*.3,cy+Math.cos(T2*1.7)*u*3,u*.7,0,TAU);g.fill()}
+ else if(k===1)for(let a=0;a<9;a++){g.fillStyle=C[a%6];g.fillRect(cx-u*4.5+a%5*u*1.8,cy+u*(a<5?3:1.2)-(a===8?(T2%3)*u*2:0),u*1.6,u*1.6)}
+ else if(k===2)for(let a=0;a<12;a++){g.fillStyle=C[(a*5+(T2|0))%6];g.beginPath();g.arc(cx+(a%4-1.5)*u*2.6,cy+((a/4|0)-1)*u*2.6,u,0,TAU);g.fill()}
+ else if(k===3){g.save();g.translate(cx,cy);g.rotate(Math.sin(T2)*.5);g.beginPath();g.roundRect(-u*3,-u*3,u*6,u*6,u);g.fill();g.fillStyle='#21132f';for(const[a,b]of[[-1,-1],[1,1],[0,0],[-1,1],[1,-1]]){g.beginPath();g.arc(a*u*1.7,b*u*1.7,u*.6,0,TAU);g.fill()}g.restore()}
+ else if(k===4){for(let a=0;a<7;a++)g.fillRect(cx-u*6+a*u*1.8,cy+u*3,u*1.3,-u*(2+3*Math.abs(Math.sin(T2+a))))}
+ else{g.beginPath();g.moveTo(cx+Math.sin(T2)*u*3,cy-u*2);g.lineTo(cx+Math.sin(T2)*u*3+u*1.6,cy+u*3);g.lineTo(cx+Math.sin(T2)*u*3-u*1.6,cy+u*3);g.fill();for(let a=0;a<5;a++)g.fillRect(x+w*(.15+a*.17),cy-u*5+(T2*u*3+a*17)%(h*.6),u*.5,u*.5)}g.restore()}
+let it=0,last=0,done=false;
+function endIntro(){if(done)return;done=true;ic.remove();removeEventListener('keydown',endIntro);try{sessionStorage.setItem('ntiIntro','1')}catch(e){}}
+function intro(dt){const w=ic.width=innerWidth*Math.min(devicePixelRatio||1,2)|0,h=ic.height=innerHeight*Math.min(devicePixelRatio||1,2)|0,g=ig,U=Math.min(w,h*1.5)/100,e=t=>{t=clamp(t,0,1);return 1-(1-t)**3};if(it>=0)it+=dt;const t=it;g.fillStyle='#ff6b3d';g.fillRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';
+ if(t<3.5){// one tab becomes a wall of tabs
+  const z=1/(1+e((t-1.5)/1.7)*4.2),W0=U*50*z,H0=U*32*z,gx=W0*1.14,gy=H0*1.34,nx=Math.ceil(w/gx/2)+1,ny=Math.ceil(h/gy/2)+1;let i=0;for(let y=-ny;y<=ny;y++)for(let x=-nx;x<=nx;x++){i++;const d=Math.hypot(x,y),a=x||y?e((t-1.55-d*.16)/.35):e(t/.4);if(a<=0)continue;const out=e((t-3-d*.03)/.45);const s=a*(1-out);if(s>.01)winBox(g,w/2+x*gx-W0*s/2,h/2+y*gy-H0*s/2,W0*s,H0*s,(x*7+y*11+602)%6,t)}
+  if(t<1.75){const q='www.newtabinc.com',n=clamp((t-.35)*22|0,0,q.length);g.fillStyle='#21132f';g.textAlign='left';g.font=`700 ${H0*.065}px system-ui,sans-serif`;g.fillText(q.slice(0,n)+(t%.4<.2?'|':''),w/2-W0*.42,h/2-H0/2+H0*.187);}
+ }
+ if(t>3.1){const s=U*4.2,Y=h/2-U*4;for(const c of CUBES){const a=clamp((t-3.1-c.d)/.6,0,1);if(!a)continue;const b=a<.75?(a/.75)**2:1-Math.sin((a-.75)*4*Math.PI)*.06*(1-a)*4,X=w/2+c.x*s,yy=Y+(2-c.y)*s,far=(1-b)*h;isoCube(g,X+Math.cos(c.a)*far*.3,yy-far,s,c.c)}
+  const a=e((t-4.4)/.5);g.globalAlpha=a;g.fillStyle='#21132f';g.font=`400 ${U*5.2}px "Dela Gothic One",Impact,sans-serif`;g.fillText('New Tab Inc.',w/2,h/2+U*13+(1-a)*U*3);g.globalAlpha=e((t-5)/.5);g.font=`700 ${U*2.1}px system-ui,sans-serif`;g.fillText('A home for browser games opens one more tab',w/2,h/2+U*18);g.globalAlpha=1}
+ if(t>6.6){const a=e((t-6.6)/.8);g.save();g.globalCompositeOperation='destination-out';g.beginPath();const W1=w*a*1.1,H1=h*a*1.1;g.roundRect(w/2-W1/2,h/2-H1/2,W1,H1,U*3*(1-a)+1);g.fill();g.restore()}
+ if(t>7.4)endIntro()}
+ic.style.display='block';ic.onclick=endIntro;addEventListener('keydown',endIntro);
+setTimeout(endIntro,10000);
+(function loop(n){if(done)return;const dt=last?Math.max(0,Math.min(.05,(n-last)/1000)):0;last=n;intro(dt);if(!done)requestAnimationFrame(loop)})(performance.now());
+})();
+</script>
+<div id="launchFlash" aria-hidden="true"></div>
 
   <header class="topbar">
     <div class="topbar-inner">
+      <a class="brand" href="/">New Tab Inc.</a>
       <nav class="nav-links" aria-label="Primary navigation" style="display:flex">
         <a href="#featured">Featured</a>
         <a href="#popular">Popular</a>
@@ -2787,6 +2840,8 @@
 
   function safeGameUrl(raw) {
     const s = (raw || '').trim();
+    const own = s.match(/^https?:\/\/(?:www\.)?newtabinc\.com\/([a-z0-9_-]+)\/?$/i);
+    if (own) return `/games/${({ page_1: 'untitled', page_2: 'untitled-2', page_3: 'untitled-3', 'dont-be-like-granny': 'don-t-be-like-granny', 'five-nights-at-zofreds': 'five-nights-at-zofred-s', 'five-nights-at-zondies': 'five-nights-at-zondie-s', 'squario-mario-nintendo-pls-dont-ban': 'squario-mario-nintendo-pls-don-t-ban', splakaplakatoon: 'splatpen-3d' })[own[1]] || own[1]}.html`;
     if (/^https?:\/\//i.test(s)) return s;
     return '#';
   }
@@ -2886,7 +2941,7 @@
   }
 
   // App state
-  const popularAll = sortPopular(GAMES);
+  const popularAll = sortPopular(GAMES).slice(0, 14);
   const availableLetters = new Set(GAMES.map((g) => getLetter(g.name)));
   const genres = ['All', ...Array.from(new Set(GAMES.map((g) => g.genre))).sort((a, b) => collator.compare(a, b))];
 
@@ -3402,6 +3457,7 @@
       }).join('');
   }
 
+  let showAllGames = false;
   function renderLists() {
     const isFiltering = query.trim().length > 0 || selectedGenre !== 'All' || selectedLetter !== null;
     resetBtn.style.display = isFiltering ? 'inline-block' : 'none';
@@ -3423,7 +3479,8 @@
       popularContainer.innerHTML = `<div class="empty-state"><h3>No matching games found</h3><p class="hero-tagline" style="margin:8px auto 16px">Try a different search or clear filters.</p><button type="button" class="btn-primary" id="emptyResetBtn">Show all games</button></div>`;
       document.getElementById('emptyResetBtn')?.addEventListener('click', resetFilters);
     } else {
-      popularContainer.innerHTML = `<div class="card-grid">${mainList.map((g, i) => {
+      const capped = !isFiltering && sortMode === 'popular' && !showAllGames && mainList.length > 24;
+      popularContainer.innerHTML = `<div class="card-grid">${(capped ? mainList.slice(0, 24) : mainList).map((g, i) => {
         const isSaved = savedIds.includes(g.id);
         return `
           <article class="game-card">
@@ -3448,7 +3505,8 @@
               </div>
             </div>
           </article>`;
-      }).join('')}</div>`;
+      }).join('')}</div>` + (capped ? `<div class="show-all"><button type="button" class="btn-ghost" id="showAllBtn">Show all ${mainList.length} games</button></div>` : '');
+      document.getElementById('showAllBtn')?.addEventListener('click', () => { showAllGames = true; renderLists(); });
     }
 
     const groups = groupByLetter(isFiltering ? filteredGames() : GAMES);
@@ -3461,7 +3519,6 @@
             return `
               <div class="az-row">
                 <div class="az-left">
-                  <div class="az-thumb"><canvas data-clip="${g.clip}" data-game-id="${g.id}" data-offset="${(idx * 1.1).toFixed(2)}"></canvas></div>
                   <div style="min-width:0">
                     <h3 style="font-size:1rem;font-weight:700">${g.name}</h3>
                     <div class="card-meta" style="margin-top:3px"><span>${g.genre}</span><span aria-hidden="true">·</span><span>${g.mode}</span>${g.sessionLength ? `<span aria-hidden="true">·</span><span>${g.sessionLength}</span>` : ''}</div>
