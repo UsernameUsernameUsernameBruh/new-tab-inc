@@ -49,100 +49,8 @@ function mountJumper(el, frozen) {
   requestAnimationFrame(frame);
 }
 
-// After you scroll, the hero mascot pours out to the left side and floats there.
-// Only his body catches the mouse or finger; everything around him clicks through.
-function floatJumper(slot) {
-  const svg = slot.querySelector('svg');
-  const calm = false;
-  const box = document.createElement('div'), trail = document.createElement('canvas');
-  box.style.cssText = 'position:fixed;left:0;top:0;z-index:31;pointer-events:none;display:none;will-change:transform';
-  trail.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none;display:none';
-  trail.setAttribute('aria-hidden', 'true');
-  document.body.append(trail, box);
-  const g = trail.getContext('2d');
-  let out = false, flying = false, start = 0, from = null, last = 0, running = false;
-  let tail = [], drops = [], prev = null;
-
-  // where he rests: in the empty margin if there is one, else small in the bottom corner
-  function dock(t) {
-    const vw = document.documentElement.clientWidth, vh = innerHeight;
-    const margin = Math.max(0, (vw - 1152) / 2) + 24;
-    const bob = calm ? 0 : Math.sin(t * 1.4) * 10, drift = calm ? 0 : Math.sin(t * 0.9) * 4;
-    if (margin >= 130) { const w = Math.min(150, margin - 10); return { x: (margin - w) / 2 + drift, y: vh * 0.5 + bob, w, a: 1 }; }
-    const w = vw < 700 ? 100 : 130;
-    return { x: 2 + drift * 0.5, y: vh - w - 12 + bob * 0.6, w, a: 0.92 };
-  }
-  const home = () => { const r = slot.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, a: 1 }; };
-
-  function check() {
-    const want = out ? scrollY > 40 : scrollY > 90;
-    if (want === out) return;
-    from = flying ? prev : (out ? dock(performance.now() / 1000) : home());
-    if (out) from = { x: from.x, y: Math.max(40, from.y), w: from.w, a: from.a };
-    if (!out && !flying) { slot.style.height = slot.offsetHeight + 'px'; box.appendChild(svg); box.style.display = 'block'; }
-    out = want; flying = true; start = performance.now();
-    if (!running) { running = true; last = start; requestAnimationFrame(frame); }
-  }
-
-  function frame(now) {
-    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
-    const to = out ? dock(now / 1000) : home();
-    let pos = to, sx = 0, sy = 0;
-    if (flying) {
-      const u = calm ? 1 : Math.min(1, (now - start) / 950);
-      const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-      const arc = Math.sin(Math.PI * e) * (out ? 90 : -60);
-      pos = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e + arc, w: from.w + (to.w - from.w) * e, a: from.a + (to.a - from.a) * e };
-      if (u >= 1) flying = false;
-    }
-    const cx = pos.x + pos.w / 2, cy = pos.y + pos.w * 0.47;
-    if (prev) { sx = (cx - (prev.x + prev.w / 2)) / dt; sy = (cy - (prev.y + prev.w * 0.47)) / dt; }
-    prev = pos;
-    // squash and stretch along the flight path
-    const s = flying && !calm ? Math.min(0.45, Math.hypot(sx, sy) / 2600) : 0, ang = Math.atan2(sy, sx);
-    box.style.width = pos.w + 'px';
-    box.style.opacity = pos.a;
-    box.style.transform = `translate(${pos.x}px,${pos.y}px) rotate(${ang}rad) scale(${1 + s},${1 - s * 0.55}) rotate(${-ang}rad)`;
-    const left = svg.style.scale === '' ? 1 : +svg.style.scale; // smaller once pieces have been pulled off
-    if (left > 0) liquid(cx, cy, pos.w * left, sx, sy, dt); else { tail = []; drops = []; trail.style.display = 'none'; }
-    if (!out && !flying) {
-      slot.appendChild(svg); slot.style.height = ''; box.style.display = 'none';
-      prev = null; tail = []; drops = []; trail.style.display = 'none'; running = false;
-      return;
-    }
-    requestAnimationFrame(frame);
-  }
-
-  // the liquid he leaves behind: a tapering orange stream and falling drops
-  function liquid(cx, cy, w, sx, sy, dt) {
-    if (flying && !calm) {
-      tail.push({ x: cx, y: cy + w * 0.08, r: w * 0.2, t: 0 });
-      if (Math.random() < 0.6) drops.push({ x: cx + (Math.random() - 0.5) * w * 0.5, y: cy + w * 0.1, vx: sx * 0.15 + (Math.random() - 0.5) * 140, vy: sy * 0.15 - Math.random() * 90, r: w * (0.03 + Math.random() * 0.05), t: 0 });
-    }
-    tail.forEach((p) => { p.t += dt; });
-    tail = tail.filter((p) => p.t < 0.4);
-    drops.forEach((d) => { d.t += dt; d.vy += 620 * dt; d.x += d.vx * dt; d.y += d.vy * dt; });
-    drops = drops.filter((d) => d.t < 0.7);
-    if (!tail.length && !drops.length) { trail.style.display = 'none'; return; }
-    trail.style.display = 'block';
-    const k = Math.min(devicePixelRatio || 1, 2), vw = trail.clientWidth, vh = trail.clientHeight;
-    if (trail.width !== Math.round(vw * k) || trail.height !== Math.round(vh * k)) { trail.width = vw * k; trail.height = vh * k; }
-    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, vw, vh);
-    g.fillStyle = g.strokeStyle = '#ff7a2f'; g.lineCap = 'round';
-    for (let i = 1; i < tail.length; i++) {
-      const a = tail[i - 1], b = tail[i];
-      g.lineWidth = 2 * b.r * (1 - b.t / 0.4);
-      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-    }
-    drops.forEach((d) => { g.beginPath(); g.arc(d.x, d.y, d.r * (1 - d.t / 0.7), 0, Math.PI * 2); g.fill(); });
-  }
-
-  addEventListener('scroll', check, { passive: true });
-  check();
-}
-
-// Grab the mascot and pull: pieces tear off him and stay wherever you leave them.
-// Each piece he loses makes him smaller, until he is gone. Drop a piece back inside him to return it.
+// Grab the mascot and pull: pieces tear off him and fall. Pieces that touch merge into a bigger one.
+// Each piece he loses makes him smaller. When all of him is merged into one blob, it flows up and is him again.
 function pullJumper(svg) {
   const body = svg.querySelector('g');
   const canvas = document.createElement('canvas');
@@ -153,35 +61,63 @@ function pullJumper(svg) {
   svg.style.pointerEvents = 'none';
   svg.style.transition = 'scale .25s cubic-bezier(.3,2.2,.5,1)';
   body.style.cssText = 'pointer-events:visiblePainted;cursor:grab';
-  const S = 30;          // size of a piece
-  const TOTAL = 10;      // after this many pieces there is nothing left of him
+  const S = 30;          // size of a single piece
+  const TOTAL = 6;       // he is made of this many pieces
   let pieces = [], last = 0, running = false, quiet = 0;
 
-  const out = () => pieces.filter((p) => !p.stuck).length;
+  const out = () => pieces.reduce((n, p) => n + (p.stuck ? 0 : p.units), 0);
   const size = () => Math.max(0, 1 - out() / TOTAL);
+  const rad = (p) => (S / 2) * Math.sqrt(p.units); // merged pieces keep their total area
   // where he is and how wide he would be at full size (still known after he has vanished)
   const shape = () => { const r = svg.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: svg.parentNode.clientWidth }; };
   const inside = (x, y) => { const me = shape(); return Math.hypot(x - me.x, y - me.y) < me.w * Math.max(0.2, 0.3 * size()); };
   const run = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
 
-  // A placed piece is pinned to the page (measured from its middle line), or to the screen if left on the header.
-  const spot = (p) => ({ x: document.documentElement.clientWidth / 2 + p.ox, y: p.oy - (p.pinned ? 0 : scrollY) });
-  function place(p, x, y) {
-    // dropped almost touching another piece: they click together
-    pieces.forEach((q) => {
-      if (q === p || !q.landed) return;
-      const d = Math.hypot(x - q.x, y - q.y);
-      if (d > S * 0.7 && d < S + 8) { x = q.x + (x - q.x) * S / d; y = q.y + (y - q.y) * S / d; }
-    });
-    const pinned = y < 64;
-    Object.assign(p, { landed: true, pinned, ox: x - document.documentElement.clientWidth / 2, oy: y + (pinned ? 0 : scrollY), t: 0, tail: [] });
+  // A free piece lives in page coordinates (ox is measured from the middle of the page, wy from its top).
+  const mid = () => document.documentElement.clientWidth / 2;
+  const freeAt = (x, y) => [...pieces].reverse().find((p) => p.free && Math.hypot(x - p.x, y - p.y) <= rad(p) + 4);
+  function release(p, x, y) {
+    Object.assign(p, { free: true, x, y, ox: x - mid(), wy: y + scrollY, floor: scrollY + innerHeight - 4, onBar: false, t: 0, tail: [] });
+    p.vx = Math.max(-300, Math.min(300, p.vx * 0.3)); p.vy = Math.max(-300, Math.min(300, p.vy * 0.3)); // only a gentle toss
   }
-  const landedAt = (x, y) => [...pieces].reverse().find((p) => p.landed && Math.hypot(x - p.x, y - p.y) <= S / 2 + 2);
   function grab(p, e) {
     pieces.splice(pieces.indexOf(p), 1); pieces.push(p); // the one in your hand is on top
-    Object.assign(p, { id: e.pointerId, held: true, landed: false, hx: e.clientX, hy: e.clientY, sx: e.clientX, sy: e.clientY, t: 0, vx: 0, vy: 0 });
+    Object.assign(p, { id: e.pointerId, held: true, free: false, home: false, hx: e.clientX, hy: e.clientY, sx: e.clientX, sy: e.clientY, t: 0, vx: 0, vy: 0 });
     document.documentElement.style.cursor = 'grabbing';
     run();
+  }
+
+  // gravity: pieces fall onto the search bar or the bottom of the screen, and merge when they touch
+  function physics(dt) {
+    const input = document.getElementById('searchInput'), b = input && input.getBoundingClientRect(), free = pieces.filter((p) => p.free);
+    free.forEach((p) => {
+      const r = rad(p), top = b ? b.top + scrollY : 0, over = !!b && Math.abs(mid() + p.ox - (b.left + b.width / 2)) <= b.width / 2 + 4;
+      const before = p.wy + r;
+      p.vy += 1500 * dt; p.wy += p.vy * dt; p.ox += p.vx * dt;
+      const edge = Math.max(0, mid() - r);
+      if (Math.abs(p.ox) > edge) { p.ox = Math.sign(p.ox) * edge; p.vx *= -0.4; }
+      let ground = null;
+      if (over && (p.onBar || before <= top + 2) && p.wy + r >= top) ground = top;
+      else if (p.wy + r >= p.floor) ground = p.floor;
+      p.onBar = over && ground === top;
+      if (ground !== null) {
+        p.wy = ground - r;
+        if (p.vy > 220) { p.vy *= -0.28; p.t = 0; } else p.vy = 0;
+        p.vx *= Math.exp(-6 * dt);
+      }
+    });
+    for (let i = 0; i < free.length; i++) {
+      for (let j = i + 1; j < free.length; j++) {
+        const a = free[i], c = free[j];
+        if (a.gone || c.gone || Math.hypot(a.ox - c.ox, a.wy - c.wy) > rad(a) + rad(c) + 1) continue;
+        const [big, small] = a.units >= c.units ? [a, c] : [c, a], n = big.units + small.units, f = small.units / n;
+        big.ox += (small.ox - big.ox) * f; big.wy += (small.wy - big.wy) * f;
+        big.vx += (small.vx - big.vx) * f; big.vy += (small.vy - big.vy) * f;
+        big.floor = Math.max(big.floor, small.floor); big.onBar = big.onBar || small.onBar;
+        big.units = n; big.t = 0; small.gone = true;
+      }
+    }
+    if (pieces.some((p) => p.gone)) pieces = pieces.filter((p) => !p.gone);
   }
 
   // every piece has the same two plain eyes, and they follow the cursor
@@ -190,29 +126,30 @@ function pullJumper(svg) {
   addEventListener('pointermove', watch, { passive: true });
   addEventListener('pointerdown', watch, { passive: true });
   function eyes(p, now) {
+    const z = Math.sqrt(p.units);
     let ex = Math.sin(now / 1400) * 0.6, ey = Math.sin(now / 900) * 0.25;
     if (now - moved < 4000) { const dx = px - p.x, dy = py - p.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160); ex = (dx / d) * k; ey = (dy / d) * k; }
     const h = now % 4200 > 4050 ? 2 : 11;
     g.fillStyle = '#fff';
-    [-1, 1].forEach((side) => { g.beginPath(); g.roundRect(p.x + side * 5.5 - 3 + ex * 5, p.y - h / 2 + ey * 6, 6, h, Math.min(3, h / 2)); g.fill(); });
+    [-1, 1].forEach((side) => { g.beginPath(); g.roundRect(p.x + (side * 5.5 - 3 + ex * 5) * z, p.y + (ey * 6 - h / 2) * z, 6 * z, h * z, Math.min(3, h / 2) * z); g.fill(); });
     g.fillStyle = '#ff7a2f';
   }
-  function circle(p, now, w = S, h = S) {
+  function circle(p, now, w = rad(p) * 2, h = rad(p) * 2) {
     g.beginPath(); g.ellipse(p.x, p.y, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill();
     g.save(); g.strokeStyle = 'rgba(90,30,0,.55)'; g.lineWidth = 1; g.beginPath(); g.ellipse(p.x, p.y, w / 2 - 0.5, h / 2 - 0.5, 0, 0, Math.PI * 2); g.stroke(); g.restore();
     eyes(p, now);
   }
 
   body.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // don't scroll while pulling him
-  addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; if (pieces.some((p) => p.held) || landedAt(t.clientX, t.clientY)) e.preventDefault(); }, { passive: false, capture: true });
+  addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; if (pieces.some((p) => p.held) || freeAt(t.clientX, t.clientY)) e.preventDefault(); }, { passive: false, capture: true });
   body.addEventListener('pointerdown', (e) => {
     if (e.button > 0 || size() === 0) return;
     e.preventDefault();
-    const p = { stuck: true, x: e.clientX, y: e.clientY, vx: 0, vy: 0, tail: [] };
+    const p = { stuck: true, units: 1, x: e.clientX, y: e.clientY, vx: 0, vy: 0, tail: [] };
     pieces.push(p); grab(p, e);
   });
   addEventListener('pointerdown', (e) => {
-    const p = e.button > 0 ? null : landedAt(e.clientX, e.clientY);
+    const p = e.button > 0 ? null : freeAt(e.clientX, e.clientY);
     if (!p) return;
     e.preventDefault(); e.stopPropagation(); grab(p, e);
   }, true);
@@ -224,8 +161,8 @@ function pullJumper(svg) {
       if (!p.held || p.id !== e.pointerId) return;
       p.held = false; p.t = 0; quiet = performance.now() + 60;
       const x = e.type === 'pointerup' ? e.clientX : p.hx, y = e.type === 'pointerup' ? e.clientY : p.hy;
-      // never torn off, or put back inside him: it flows home. Otherwise it stays right here.
-      if (!p.stuck && !inside(x, y)) { p.x = x; p.y = y; place(p, x, y); }
+      // never torn off, or put back inside him: it flows home. Otherwise gravity takes it.
+      if (!p.stuck && !inside(x, y)) release(p, x, y); else p.home = true;
     });
     document.documentElement.style.cursor = '';
   };
@@ -240,13 +177,16 @@ function pullJumper(svg) {
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, vw, vh);
     g.fillStyle = g.strokeStyle = '#ff7a2f'; g.lineCap = 'round';
     const tear = Math.max(22, me.w * size() * 0.24); // how far you pull before a piece rips off
+    physics(dt);
     pieces = pieces.filter((p) => {
       p.t += dt;
-      if (p.landed) {
-        const to = spot(p), f = p.t > 0.3 ? 1 : 1 - Math.exp(-18 * dt);
-        p.x += (to.x - p.x) * f; p.y += (to.y - p.y) * f;
+      const r = rad(p);
+      if (p.free) {
+        p.x = mid() + p.ox; p.y = p.wy - scrollY;
         const squash = Math.sin(p.t * 20) * 0.18 * Math.exp(-p.t * 7);
-        if (p.pinned || p.y > 64 + S / 2) circle(p, now, S * (1 + squash), S * (1 - squash)); // otherwise it has scrolled under the header
+        if (p.y > 64 + r) circle(p, now, r * 2 * (1 + squash), r * 2 * (1 - squash)); // otherwise it has scrolled under the header
+        // all of him in one blob: it lifts off and flows back up
+        if (p.units >= TOTAL && p.t > 0.6) Object.assign(p, { free: false, home: true, t: 0, vx: 0, vy: 0, tail: [] });
         return true;
       }
       if (p.held) {
@@ -257,7 +197,7 @@ function pullJumper(svg) {
         if (p.stuck && Math.hypot(p.hx - p.sx, p.hy - p.sy) > tear) p.stuck = false;
       } else {
         // flowing home: pulled toward him, faster the longer it has been loose
-        const pull = 50 + p.t * 200, damp = Math.exp(-15 * dt);
+        const pull = p.units >= TOTAL ? 14 + p.t * 40 : 50 + p.t * 200, damp = Math.exp(-(p.units >= TOTAL ? 7 : 15) * dt);
         p.vx = (p.vx + (me.x - p.x) * pull * dt) * damp; p.vy = (p.vy + (me.y - p.y) * pull * dt) * damp;
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.tail.push({ x: p.x, y: p.y, t: 0 });
@@ -265,22 +205,22 @@ function pullJumper(svg) {
       p.tail.forEach((q) => { q.t += dt; });
       p.tail = p.tail.filter((q) => q.t < 0.18);
       const dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy) || 1;
-      if (!p.held && (d < me.w * 0.18 || p.t > 2.5)) return false;
+      if (!p.held && (d < me.w * 0.18 || p.t > 3)) return false;
       if (p.held && p.stuck) {
         // the neck that still joins it to him, thinning until it tears
         const ux = dx / d, uy = dy / d, ax = me.x + ux * me.w * size() * 0.15, ay = me.y + uy * me.w * size() * 0.15;
-        const thin = Math.max(0.25, 1 - Math.hypot(p.hx - p.sx, p.hy - p.sy) / tear), nx = -uy, ny = ux, A = S * 0.55, B = S * 0.45, mx = (ax + p.x) / 2, my = (ay + p.y) / 2;
+        const thin = Math.max(0.25, 1 - Math.hypot(p.hx - p.sx, p.hy - p.sy) / tear), nx = -uy, ny = ux, A = r * 1.1, B = r * 0.9, mx = (ax + p.x) / 2, my = (ay + p.y) / 2;
         g.beginPath();
         g.moveTo(ax + nx * A, ay + ny * A);
-        g.quadraticCurveTo(mx + nx * S * 0.35 * thin, my + ny * S * 0.35 * thin, p.x + nx * B, p.y + ny * B);
+        g.quadraticCurveTo(mx + nx * r * 0.7 * thin, my + ny * r * 0.7 * thin, p.x + nx * B, p.y + ny * B);
         g.lineTo(p.x - nx * B, p.y - ny * B);
-        g.quadraticCurveTo(mx - nx * S * 0.35 * thin, my - ny * S * 0.35 * thin, ax - nx * A, ay - ny * A);
+        g.quadraticCurveTo(mx - nx * r * 0.7 * thin, my - ny * r * 0.7 * thin, ax - nx * A, ay - ny * A);
         g.closePath(); g.fill();
-        g.beginPath(); g.arc(p.x, p.y, S / 2, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
       } else {
         for (let i = 1; i < p.tail.length; i++) {
           const a = p.tail[i - 1], b = p.tail[i];
-          g.lineWidth = S * 0.8 * (1 - b.t / 0.18);
+          g.lineWidth = r * 1.6 * (1 - b.t / 0.18);
           g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
         }
         if (!p.stuck) circle(p, now);
