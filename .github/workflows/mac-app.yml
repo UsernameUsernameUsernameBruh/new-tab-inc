@@ -3,7 +3,7 @@ on:
   push:
     branches: [mac-app]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: macos-latest
@@ -35,6 +35,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: mac-app/shots, if-no-files-found: ignore }
+      - name: Save test pictures to the mac-app-shots branch
+        if: always()
+        run: |
+          cd shots && git init -q -b mac-app-shots && git add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Mac app test pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mac-app-shots
       - uses: actions/upload-artifact@v4
         with: { name: dmg-arm64, path: mac-app/dist/New-Tab-Inc-arm64.dmg, compression-level: 0 }
       - uses: actions/upload-artifact@v4
