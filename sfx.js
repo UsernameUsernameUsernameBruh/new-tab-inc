@@ -35,7 +35,7 @@
   document.addEventListener('click', (e) => {
     const el = e.target.closest && e.target.closest('a, button');
     if (!el) return;
-    if (/^save/i.test(el.getAttribute('aria-label') || el.textContent.trim())) sfx.save();
+    if (el.matches('[data-save], #heroSaveBtn, #modalSaveBtn')) sfx.save();
     else if (el.matches('[data-launch], #heroPlayBtn')) sfx.play();
     else sfx.click();
   }, true);

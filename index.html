@@ -859,6 +859,10 @@
   .az-list > *:hover { border-color: var(--accent); background: rgba(255,238,220,0.06); }
   .hero-actions .btn-primary { padding: 13px 30px; font-size: 1rem; }
 
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  #langPick { background: #120f0d; color: var(--cream); border: 1px solid var(--line-strong); border-radius: 10px; font: 600 0.8rem var(--font-sans); padding: 8px; cursor: pointer; }
+  @media (max-width: 600px) { .topbar-inner .brand { font-size: 0; } .topbar-inner .brand img { margin: 0 !important; } #langPick { width: 86px; padding: 6px 2px; } }
+
   /* search bar sits under the mascot, with room above it to stack mascot bricks */
   .hero-head .search-box { max-width: 460px; margin: 74px auto 22px; text-align: left; }
   .search-box input::-webkit-search-cancel-button { display: none; }
@@ -2509,17 +2513,18 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
     </div>
   </div>
 
+<script src="/i18n.js?v=1"></script>
 <script src="/sfx.js"></script>
 <script src="/blackhole.js?v=2"></script>
 <script>
 (() => {
-  const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+  const collator = new Intl.Collator(window.ntiLang || 'en', { numeric: true, sensitivity: 'base' });
   const VALID_CLIPS = new Set(['tetris','2048','wordle','geoguessr','slowroads','lichess','sandspiel','quickdraw','arcade','gradient']);
   const ANIM_PREFIX = 'A618:';
   const DEFAULT_BG = ['#120b0a', '#4f2419', '#c96f44'];
   const PAL_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   const HEX_RE = /^#[0-9a-fA-F]{6}$/;
-  const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
+  let ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
   const SAVED_KEY = 'astral-hub-saved-v1';
   const RECENT_KEY = 'astral-hub-recent-v1';
 
@@ -2713,7 +2718,7 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
   }
   function getLetter(name) {
     const ch = name.trim().charAt(0).toUpperCase();
-    return /^[A-Z]$/.test(ch) ? ch : '#';
+    return /^\p{L}$/u.test(ch) ? ch : '#';
   }
 
   function safeGameUrl(raw) {
@@ -2752,7 +2757,8 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
 
     return {
       id: fields.id || slugify(name),
-      name,
+      name: window.ntiName ? window.ntiName(name) : name,
+      original: name,
       url,
       genre,
       popularRank: Number.isFinite(popNum) ? popNum : undefined,
@@ -2822,7 +2828,7 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
       if (!map.has(l)) map.set(l, []);
       map.get(l).push(g);
     }
-    return Array.from(map.keys()).sort((a, b) => a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b))
+    return Array.from(map.keys()).sort((a, b) => a === '#' ? -1 : b === '#' ? 1 : collator.compare(a, b))
       .map((letter) => ({ letter, games: map.get(letter) }));
   }
 
@@ -2831,6 +2837,8 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
   FEATURED.forEach((slug, i) => { const g = GAMES.find((x) => x.url === `/play.html?g=${slug}`); if (g) g.popularRank = i + 1; });
   const popularAll = sortPopular(GAMES).slice(0, 14);
   const availableLetters = new Set(GAMES.map((g) => getLetter(g.name)));
+  // Translated names can start with other letters: list the ones in use
+  if (window.ntiName) ALPHABET = ['#', ...[...availableLetters].filter((l) => l !== '#').sort(collator.compare)];
   const genres = ['All', ...Array.from(new Set(GAMES.map((g) => g.genre))).sort((a, b) => collator.compare(a, b))];
 
   let savedIds = readIds(SAVED_KEY);
@@ -3365,7 +3373,8 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
       if (selectedGenre !== 'All' && g.genre !== selectedGenre) return false;
       if (selectedLetter && getLetter(g.name) !== selectedLetter) return false;
       if (q) {
-        const hay = `${g.name} ${g.genre} ${g.tagline} ${g.description}`.toLowerCase();
+        const shown = window.ntiText ? [g.genre, g.tagline, g.description].map(window.ntiText).join(' ') : '';
+        const hay = `${g.name} ${g.original} ${g.genre} ${g.tagline} ${g.description} ${shown}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -3686,7 +3695,7 @@ if(window.ntiGate)window.ntiGate.then(startIntro);else startIntro();
     const ecX = cw * 0.5 + (smx - 0.5) * -18, ecY = ch * 0.44 + (smy - 0.5) * -12;
     const ecR = Math.min(cw * 0.36, ch * 0.34) * (1 + lp * 0.35), tilt = -0.17;
     // the black hole only stops when the Pause button is pressed
-    const frozen = document.getElementById('pauseBtn').textContent === 'Resume';
+    const frozen = document.getElementById('pauseBtn').getAttribute('aria-pressed') === 'true';
     const step = frozen ? 0 : Math.min(0.05, (now - (holeLast || now)) / 1000);
     holeLast = now; holeTime += step;
     const shadow = Math.min(cw * (cw < 640 ? 0.21 : 0.16), ch * 0.2) * (1 + lp * 0.35);
